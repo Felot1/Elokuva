@@ -41,6 +41,39 @@ function M.soita(nimi, voimakkuus, savel, alku, pituus)
 	return s
 end
 
+---------------------------------------------------------------- siansaksa (puheääni tavuittain)
+-- hahmon puheääni: rivin siansaksa > asetukset.puheaanet[nimi] > asetukset.siansaksa (nimi) > oletus nimen mukaan
+function M.puheaani(m, rivi)
+	local as = C.asetukset
+	local v = rivi
+	if v == nil or v == true then v = (as.puheaanet and as.puheaanet[m.Name]) or (type(as.siansaksa) == "string" and as.siansaksa) or nil end
+	local hajautus = 0
+	for i = 1, #m.Name do hajautus += m.Name:byte(i) * i end
+	if v == nil then v = K.PUHEAANI_OLETUS[hajautus % #K.PUHEAANI_OLETUS + 1] end
+	local spec = type(v) == "table" and v or K.PUHEAANET[v]
+	if not spec then error("tuntematon puheääni: " .. tostring(v)) end
+	-- sama hahmo kuulostaa aina samalta, eri hahmot eri korkeuksilta
+	return spec, 1 + ((hajautus % 7) - 3) * 0.04
+end
+
+function M.siansaksa(m, tavut, rivi, huuto)
+	if C.esikelaus then return end
+	local spec, kerroin = M.puheaani(m, rivi)
+	local id = spec.aani
+	local vol = (spec.voimakkuus or 0.4) * (huuto and 1.5 or 1) * (C.asetukset.puhevoimakkuus or 1)
+	local oma = C.ajoId
+	for _, tv in ipairs(tavut) do
+		C.viive(tv.t, function()
+			if oma ~= C.ajoId then return end
+			local savel = (spec.savel or 1) * kerroin * (1 + (math.random() * 2 - 1) * (spec.vaihtelu or 0.2))
+			if tv.kys then savel *= 1.18 end
+			if tv.p then savel *= 1.08 end
+			local alku = spec.alku and (spec.alku[1] + math.random() * (spec.alku[2] - spec.alku[1])) or nil
+			M.soita(id, vol * (tv.p and 1.2 or 1), savel, alku, math.min(spec.pituus or 0.08, tv.d * 0.9))
+		end)
+	end
+end
+
 function M.musiikki(ev)
 	local kesto = ev.kesto or 0.5
 	if ev.musiikki == false or ev.musiikki == "pois" then
@@ -91,6 +124,10 @@ function M.init(c)
 			end
 		end
 		lisaa(as.musiikki)
+		if as.siansaksa then
+			for _, spec in pairs(K.PUHEAANET) do lisaa(spec.aani) end
+			for _, spec in pairs(as.puheaanet or {}) do lisaa(type(spec) == "table" and spec.aani or (K.PUHEAANET[spec] or {}).aani) end
+		end
 		for _, x in ipairs(C.laajenna((kohtaus and kohtaus.tapahtumat) or {})) do
 			lisaa(x.ev.aani)
 			lisaa(x.ev.musiikki)
@@ -124,6 +161,7 @@ function M.init(c)
 	end)
 
 	C.tarkistaja(function(ev, v)
+		if type(ev.siansaksa) == "string" and not K.PUHEAANET[ev.siansaksa] then v("tuntematon puheääni '" .. ev.siansaksa .. "'") end
 		for _, a in ipairs({ "aani", "musiikki" }) do
 			local x = ev[a]
 			if type(x) == "string" and x ~= "pois" and not tonumber(x) and not K.AANET[x] and not x:find("rbxasset") then

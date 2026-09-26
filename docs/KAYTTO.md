@@ -30,7 +30,7 @@ return {
 	asetukset = { pystyruutu = true, kellonaika = 12, aloitaMustasta = true, fov = 70, automaattinen = 2,
 		idle = true, kasivara = 0.25, otsikko = "Caption <font color='#FF2B2B'>red</font>", otsikkotyyli = "tiktok",
 		musiikki = nil, musiikkiVoimakkuus = 0.35, filtteri = nil, saa = nil, sumu = nil,
-		rapytys = true, huulet = true, automaattitarkennus = true, alku = nil, pysahdy = nil, kelausnopeus = nil },
+		rapytys = true, huulet = true, automaattitarkennus = true, siansaksa = true, kuuntelijat = true, alku = nil, pysahdy = nil, kelausnopeus = nil },
 	tapahtumat = {
 		{ t = 0, kamera = { kohde = "Kettu", rajaus = "puoli", kulma = "vino" } },
 		{ t = 0.8, hahmo = "Kettu", poosi = "kadet_poskille", napakka = true, ilme = "shokki", reaktio = "!", kombo = "vineboom" },
@@ -61,7 +61,11 @@ return {
 - Poosi: `poosi = "nimi", kesto = 0.2, napakka = true (ylilyönti), tyyli, voima = 0.7, pida = 1.5 (pidä ja vapauta), dy = -0.3` | `poosi = false`. Poosi kerrostuu animaation päälle vain määritellyissä nivelissä (esim. `zombi_kadet` + `kavele`).
 - Ele: `ele = "nimi", kerrat = 3, kesto, looppi = true, tempo = 1.5, pida = true` | `ele = false`.
 - Ilme: `ilme = "nimi"|{JawDrop=0.5,...}, kesto`. Räpytys ja puheen suunliike ovat automaattisia; `suu = 2` liikuttaa suuta ilman kuplaa (voiceover).
-- `katse = "X"|"kamera"|false` (pää seuraa; yli 70° kääntää myös vartaloa) | `vapina = 0.6, kesto` | `reaktio = "!"` | `puhu = "teksti", kesto, huuto = true | ajatus = true | tekstitys = true (+ nimi) | kirjoitus = true, koko`.
+- `katse = "X"|"kamera"|false` (pää seuraa; yli 70° kääntää myös vartaloa) | `vapina = 0.6, kesto` | `reaktio = "!", puoli = "vasen"|"oikea", koko` | `puhu = "teksti", kesto, huuto = true | ajatus = true | tekstitys = true (+ nimi) | kirjoitus = true, koko, tempo = 1, siansaksa = "nimi"|false, vari, tekstivari`.
+- Puhe: teksti tavutetaan → suu aukeaa tavuittain vokaalin muotoon (a/o/e), pää nyökkää painotuksille (`!`, ISOT sanat) ja kallistuu kysymyksissä, kulmat nousevat. `kirjoitus = true` paljastaa tekstin puheen tahdissa. Ilman `kesto`a kupla kestää puheen verran (väh. 2 s); `kesto` tiivistää puheen mahtumaan. `tempo = 1.3` = nopeampi.
+- Kuplat ja reaktiomerkit piirretään 9:16-kuvan sisään: ne seuraavat päätä, pysyvät reunojen ja otsikon/laskurin sisäpuolella, eivät mene päällekkäin, ja häntä osoittaa puhujaa (piiloutuu, jos puhuja on kuvan ulkopuolella). Reaktio tulee pään viereen ruudun keskustan puolelle.
+- Siansaksa (TTS:n tilalle): `asetukset.siansaksa = true` (tai puheäänen nimi) → jokainen tavu soittaa lyhyen äänen, jokainen hahmo kuulostaa omalta. Äänet: piippi matala lapsi mumina hirvio robotti haamu. Hahmokohtaisesti `asetukset.puheaanet = { Kettu = "lapsi", Max = { aani = 1234567, savel = 1.2, alku = {0, 0.3}, pituus = 0.09 } }`, voimakkuus `asetukset.puhevoimakkuus = 1`. Rivillä `siansaksa = false` vaientaa.
+- Elävöitys (oletuksena päällä, `asetukset.elavoitys = false` pois): hahmot hengittävät ja ylävartalo huojuu hieman. `asetukset.kuuntelijat = true`: lähellä olevat hahmot kääntävät katseen puhujaan puheen ajaksi (jos niiden katse on vapaa).
 - Fysiikka/rekvisiitta: `ragdoll = true, isku = "Kettu"|Vector3, voima = 20` | `ragdoll = false` (nousee) | `pitele = "Esine", kasi = "vasen", siirto = CFrame` (esineeseen voi lisätä Attachmentin "Kahva") | `irrota = true` | `heita = "Kohde"|true|Vector3, voima = 30, esine`.
 - Muut: `hohto = "punainen"|Color3|false, lapinakyvyys, kesto` | `muunnu = "Hahmo2", efekti = "savu"` | `kasvot = decalId|false` | `efekti = "nimi"` (hahmon kohdalla).
 - Joukko: `{ joukko = "Zombi", maara = 10, paikka = "Piste", sade = 8, muoto = "satunnainen"|"ympyra"|"rivi"|"ruudukko", vali = 3, kohti = "Kettu", hajontakulma = 20, piilotapohja = true, siemen }` → kloonit Zombi_1… (`hahmo = "Zombi_*"`). Pohjan on oltava Hahmot-kansiossa.

@@ -218,6 +218,21 @@ K.AANET = {
 	auts = "rbxasset://sounds/Kid saying Ouch.wav", paintball = "rbxasset://sounds/paintball.wav",
 }
 
+---------------------------------------------------------------- PUHEÄÄNET (siansaksa: lyhyt pätkä ääntä jokaisella tavulla)
+-- aani = nimi/id, savel = perussävel, vaihtelu = satunnainen sävelero, alku = {min, max} (mistä kohtaa näytettä pätkä otetaan),
+-- pituus = pätkän pituus (s), voimakkuus. Oma ääni: asetukset.puheaanet = { Kettu = { aani = 1234567, savel = 1.2 } }
+K.PUHEAANET = {
+	piippi = { aani = "ding", savel = 2.1, vaihtelu = 0.35, pituus = 0.07, voimakkuus = 0.3 },
+	matala = { aani = "ding", savel = 1.25, vaihtelu = 0.2, pituus = 0.08, voimakkuus = 0.35 },
+	lapsi = { aani = "auts", savel = 1.25, vaihtelu = 0.25, alku = { 0.02, 0.2 }, pituus = 0.09, voimakkuus = 0.55 },
+	mumina = { aani = "oof", savel = 1.1, vaihtelu = 0.25, alku = { 0.03, 0.3 }, pituus = 0.1, voimakkuus = 0.5 },
+	hirvio = { aani = "oof", savel = 0.6, vaihtelu = 0.12, alku = { 0.03, 0.3 }, pituus = 0.13, voimakkuus = 0.6 },
+	robotti = { aani = "klik", savel = 0.9, vaihtelu = 0.05, pituus = 0.06, voimakkuus = 0.5 },
+	haamu = { aani = "haamu", savel = 1.4, vaihtelu = 0.3, alku = { 0.1, 0.8 }, pituus = 0.12, voimakkuus = 0.45 },
+}
+-- oletusäänet, joista hahmolle valitaan nimen perusteella oma (sävel vaihtelee hahmoittain)
+K.PUHEAANI_OLETUS = { "piippi", "matala" }
+
 ---------------------------------------------------------------- FILTTERIT (ColorCorrection + lisät)
 K.FILTTERIT = {
 	normaali = {},

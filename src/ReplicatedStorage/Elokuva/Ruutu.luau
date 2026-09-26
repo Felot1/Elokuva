@@ -198,17 +198,144 @@ function M.otsikko(ev)
 	otsikkoLabel.Name = "Otsikko"
 end
 
+---------------------------------------------------------------- ruudun tason sijoittelu (kuplat ja reaktiot pysyvät 9:16-kuvan sisällä)
+local kuplat, reaktiot = {}, {}
+
+-- maailman piste -> ruutu-kehyksen paikallinen piste (pikseleinä), onko kameran edessä
+local function ruutuPiste(p)
+	local v = C.cam:WorldToViewportPoint(p)
+	local ap = C.ui.ruutu.AbsolutePosition
+	return Vector2.new(v.X - ap.X, v.Y - ap.Y), v.Z > 0
+end
+
+-- pään yläreuna ja pään säde ruudulla
+local function paaRuudulla(head)
+	local yla = head.Position + Vector3.new(0, head.Size.Y * 0.55, 0)
+	local p, naky = ruutuPiste(yla)
+	local sivu = ruutuPiste(yla + C.cam.CFrame.RightVector * head.Size.X * 0.5)
+	return p, naky, math.abs(sivu.X - p.X)
+end
+
+-- alue, jonka alle kuplat eivät nouse (otsikko, laskuri)
+local function ylaRaja(H)
+	local raja = H * 0.045
+	local r0 = C.ui.ruutu.AbsolutePosition.Y
+	if otsikkoLabel and otsikkoLabel.Parent and otsikkoLabel.TextTransparency < 0.9 then
+		local sc = otsikkoLabel:FindFirstChildOfClass("UIScale")
+		local th = math.min(otsikkoLabel.AbsoluteSize.Y, otsikkoLabel.TextBounds.Y * (sc and sc.Scale or 1))
+		raja = math.max(raja, otsikkoLabel.AbsolutePosition.Y - r0 + otsikkoLabel.AbsoluteSize.Y / 2 + th / 2 + H * 0.015)
+	end
+	if laskuriLabel and laskuriLabel.Parent then
+		raja = math.max(raja, laskuriLabel.AbsolutePosition.Y - r0 + laskuriLabel.AbsoluteSize.Y + H * 0.01)
+	end
+	return raja
+end
+
+local function paallekkain(a, b)
+	return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h
+end
+
+local function paivitaKuplat()
+	if (#kuplat == 0 and #reaktiot == 0) or not C.ui.ruutu then return end
+	local W, H = C.ui.ruutu.AbsoluteSize.X, C.ui.ruutu.AbsoluteSize.Y
+	local marg = W * 0.035
+	local yla, ala = ylaRaja(H), H * 0.76
+	local varatut = {}
+	for i = #kuplat, 1, -1 do
+		if not kuplat[i].f.Parent then table.remove(kuplat, i) end
+	end
+	for _, k in ipairs(kuplat) do
+		local p, naky, sade = paaRuudulla(k.head)
+		naky = naky and k.head.Parent ~= nil and p.X > -W * 0.1 and p.X < W * 1.1
+		if naky then k.viim = p elseif k.viim then p = k.viim else p = Vector2.new(W / 2, H * 0.45) end
+		local w, h = k.w, k.h
+		local rako = k.hanta + sade * 0.2
+		local x = math.clamp(p.X - w / 2, marg, math.max(marg, W - marg - w))
+		local y = math.clamp(p.Y - rako - h, yla, math.max(yla, ala - h))
+		-- ei päällekkäin aiempien kuplien kanssa
+		local rect = { x = x, y = y, w = w, h = h }
+		for _ = 1, 3 do
+			local siirretty = false
+			for _, o in ipairs(varatut) do
+				if paallekkain(rect, o) then
+					local ylos = o.y - h - H * 0.012
+					rect.y = ylos >= yla and ylos or (o.y + o.h + H * 0.012)
+					siirretty = true
+				end
+			end
+			if not siirretty then break end
+		end
+		table.insert(varatut, rect)
+		local dx, dy = 0, 0
+		if k.huuto and os.clock() < k.loppu then dx, dy = math.random(-3, 3), math.random(-2, 2) end
+		k.f.Position = UDim2.fromOffset(rect.x + w / 2 + dx, rect.y + h + dy)
+		-- häntä osoittaa puhujaan; piiloon jos puhuja ei näy
+		local hx = math.clamp(p.X - rect.x, w * 0.18, w * 0.82)
+		if k.hantaOsa then
+			k.hantaOsa.Visible = naky
+			k.peite.Visible = naky
+			k.hantaOsa.Position = UDim2.fromOffset(hx, h)
+			k.peite.Position = UDim2.fromOffset(hx, h + k.peiteY)
+		end
+		for i, d in ipairs(k.pisteet) do
+			local t = i / (#k.pisteet + 1)
+			local alku = Vector2.new(hx, h)
+			local loppu = p - Vector2.new(rect.x, rect.y)
+			local q = alku:Lerp(loppu, t * 0.7)
+			d.Position = UDim2.fromOffset(q.X, q.Y)
+			d.Visible = naky
+		end
+		if k.tavutKesto and k.label.MaxVisibleGraphemes ~= -1 then
+			local e = (C.aika() - k.puheAlku) / k.tavutKesto
+			local n = utf8.len(k.label.ContentText) or 0
+			if e >= 1 then k.label.MaxVisibleGraphemes = -1 else k.label.MaxVisibleGraphemes = math.floor(n * e + 1) end
+		end
+	end
+	-- reaktiomerkit pään viereen, ruudun keskustan puolelle (ja kuplan ohi)
+	for i = #reaktiot, 1, -1 do
+		local k = reaktiot[i]
+		if not k.l.Parent then
+			table.remove(reaktiot, i)
+		else
+			local p, naky, sade = paaRuudulla(k.head)
+			k.l.Visible = naky and k.head.Parent ~= nil
+			local koko = math.clamp(sade * 2.6 * (k.koko or 1), H * 0.045, H * 0.13)
+			local puoli = k.puoli or ((p.X > W * 0.62) and -1 or 1)
+			k.l.Size = UDim2.fromOffset(koko, koko)
+			local x = p.X + puoli * (sade * 1.1 + koko * 0.45)
+			local y = p.Y - koko * 0.35
+			local rect = { x = x - koko / 2, y = y - koko / 2, w = koko, h = koko }
+			for _, o in ipairs(varatut) do
+				if paallekkain(rect, o) then rect.y = o.y + o.h + 2 end
+			end
+			x = math.clamp(rect.x + koko / 2, marg + koko / 2, W - marg - koko / 2)
+			y = math.clamp(rect.y + koko / 2, yla + koko / 2, H * 0.8)
+			k.l.Position = UDim2.fromOffset(x, y)
+		end
+	end
+end
+
 ---------------------------------------------------------------- puhekupla
 function M.puhu(m, ev)
 	local teksti = tostring(ev.puhu)
-	local kesto = ev.kesto or 2
+	local kesto = ev.kesto
+	-- tavutus: suu, ääni ja kirjoitus samaan tahtiin
+	local tavut, puheKesto
+	if not ev.ajatus and C.Ilmaisu and C.Ilmaisu.tavuta then
+		tavut, puheKesto = C.Ilmaisu.tavuta(teksti, ev.tempo)
+		if kesto and puheKesto > kesto * 0.9 and puheKesto > 0 then
+			local k = kesto * 0.9 / puheKesto
+			for _, tv in ipairs(tavut) do tv.t *= k tv.d *= k end
+			puheKesto = kesto * 0.9
+		end
+	end
+	kesto = kesto or math.max(2, (puheKesto or 0) + 0.8)
+	local head = m:FindFirstChild("Head") or C.juuri(m)
 	if ev.tekstitys then
 		M.teksti({ teksti = "<b>" .. (ev.nimi or m.Name) .. ":</b> " .. teksti, kesto = kesto, tyyli = "tekstitys", kirjoitus = ev.kirjoitus })
-	else
-		local head = m:FindFirstChild("Head") or C.juuri(m)
-		if not head then return end
-		for _, c in ipairs(pgui():GetChildren()) do
-			if c.Name == "Kupla_" .. m.Name then c:Destroy() end
+	elseif head then
+		for _, k in ipairs(kuplat) do
+			if k.m == m and k.f.Parent then k.f:Destroy() end
 		end
 		local rk = ruutuKoko()
 		local fontSize = math.floor(rk.Y * 0.03 * (ev.huuto and 1.3 or 1) * (ev.koko or 1))
@@ -218,73 +345,102 @@ function M.puhu(m, ev)
 		local tk = TextService:GetTextSize(puhdas, fontSize, fnt, Vector2.new(maxW, 2000))
 		local pad = fontSize * 0.7
 		local w, hgt = tk.X + pad * 2, tk.Y + pad * 1.4
+		local tausta = ev.ajatus and Color3.fromRGB(235, 240, 250) or C.vari(ev.vari, Color3.new(1, 1, 1))
+		local reunaVari = ev.huuto and Color3.fromRGB(220, 20, 20) or Color3.fromRGB(40, 40, 40)
 
-		local bb = Instance.new("BillboardGui")
-		bb.Name = "Kupla_" .. m.Name
-		bb.Adornee = head
-		bb.AlwaysOnTop = true
-		bb.LightInfluence = 0
-		bb.Size = UDim2.fromOffset(w, hgt + (ev.ajatus and fontSize * 1.2 or 0))
-		bb.StudsOffsetWorldSpace = Vector3.new(0, 1.9, 0)
-		bb.ResetOnSpawn = false
+		local kehys = Instance.new("Frame")
+		kehys.Name = "Kupla_" .. m.Name
+		kehys.BackgroundTransparency = 1
+		kehys.AnchorPoint = Vector2.new(0.5, 1)
+		kehys.Size = UDim2.fromOffset(w, hgt)
+		kehys.Position = UDim2.fromOffset(-w, -hgt)
+		kehys.ZIndex = 4
 
 		local f = Instance.new("TextLabel")
-		f.Size = UDim2.new(1, 0, 0, hgt)
-		f.AnchorPoint = Vector2.new(0.5, 0)
-		f.Position = UDim2.fromScale(0.5, 0)
-		f.BackgroundColor3 = ev.ajatus and Color3.fromRGB(235, 240, 250) or Color3.new(1, 1, 1)
-		f.TextColor3 = ev.huuto and Color3.fromRGB(200, 0, 0) or Color3.fromRGB(20, 20, 20)
+		f.Size = UDim2.fromScale(1, 1)
+		f.BackgroundColor3 = tausta
+		f.TextColor3 = ev.huuto and Color3.fromRGB(200, 0, 0) or C.vari(ev.tekstivari, Color3.fromRGB(20, 20, 20))
 		f.Font = fnt
 		f.TextSize = fontSize
 		f.TextWrapped = true
 		f.RichText = true
 		f.Text = teksti
-		f.Parent = bb
+		f.ZIndex = 4
+		f.Parent = kehys
 		local c = Instance.new("UICorner")
 		c.CornerRadius = UDim.new(0, math.floor(fontSize * (ev.ajatus and 1.2 or 0.6)))
 		c.Parent = f
 		local st = Instance.new("UIStroke")
 		st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		st.Thickness = ev.huuto and 4 or 2
-		st.Color = ev.huuto and Color3.fromRGB(220, 20, 20) or Color3.fromRGB(40, 40, 40)
+		st.Color = reunaVari
 		st.Parent = f
+
+		local k = { m = m, head = head, f = kehys, label = f, w = w, h = hgt, hanta = fontSize * 0.55, pisteet = {},
+			huuto = ev.huuto, loppu = os.clock() + kesto }
 		if ev.ajatus then
-			for i, s in ipairs({ 0.45, 0.28 }) do
+			for _, sk in ipairs({ 0.42, 0.3, 0.2 }) do
 				local d = Instance.new("Frame")
-				local r = fontSize * s
+				local r = fontSize * sk
 				d.Size = UDim2.fromOffset(r * 2, r * 2)
-				d.AnchorPoint = Vector2.new(0.5, 0)
-				d.Position = UDim2.new(0.5, -i * fontSize * 0.5, 0, hgt + (i - 1) * fontSize * 0.55 + 2)
-				d.BackgroundColor3 = f.BackgroundColor3
-				d.Parent = bb
+				d.AnchorPoint = Vector2.new(0.5, 0.5)
+				d.BackgroundColor3 = tausta
+				d.ZIndex = 4
+				d.Parent = kehys
 				local dc = Instance.new("UICorner") dc.CornerRadius = UDim.new(0.5, 0) dc.Parent = d
-				local ds = Instance.new("UIStroke") ds.ApplyStrokeMode = Enum.ApplyStrokeMode.Border ds.Thickness = 2 ds.Color = st.Color ds.Parent = d
+				local ds = Instance.new("UIStroke") ds.ApplyStrokeMode = Enum.ApplyStrokeMode.Border ds.Thickness = 2 ds.Color = reunaVari ds.Parent = d
+				table.insert(k.pisteet, d)
 			end
+			k.hanta = fontSize * 1.6
+		else
+			-- häntä: vinoneliö kuplan alareunassa, peite piilottaa liitoskohdan reunaviivan
+			local sivu = fontSize * 0.55
+			local hn = Instance.new("Frame")
+			hn.Size = UDim2.fromOffset(sivu, sivu)
+			hn.AnchorPoint = Vector2.new(0.5, 0.5)
+			hn.Rotation = 45
+			hn.BackgroundColor3 = tausta
+			hn.ZIndex = 5
+			hn.Parent = kehys
+			local hs = Instance.new("UIStroke") hs.ApplyStrokeMode = Enum.ApplyStrokeMode.Border hs.Thickness = st.Thickness hs.Color = reunaVari hs.Parent = hn
+			local pe = Instance.new("Frame")
+			local diag = sivu * 1.414
+			pe.Size = UDim2.fromOffset(diag + 1, diag / 2 + st.Thickness)
+			pe.AnchorPoint = Vector2.new(0.5, 1)
+			pe.BackgroundColor3 = tausta
+			pe.BorderSizePixel = 0
+			pe.ZIndex = 6
+			pe.Parent = kehys
+			k.hantaOsa, k.peite, k.peiteY = hn, pe, st.Thickness
 		end
 		local sc = Instance.new("UIScale")
 		sc.Scale = 0.3
-		sc.Parent = f
-		bb.Parent = pgui()
+		sc.Parent = kehys
+		kehys.Parent = C.ui.ruutu
+		table.insert(kuplat, k)
 		TweenService:Create(sc, TweenInfo.new(0.2, Enum.EasingStyle.Back), { Scale = 1 }):Play()
-		if ev.kirjoitus then kirjoituskone(f, 45) end
-		if ev.huuto then
-			task.spawn(function()
-				local loppu = os.clock() + kesto
-				while bb.Parent and os.clock() < loppu do
-					f.Position = UDim2.new(0.5, math.random(-3, 3), 0, math.random(-2, 2))
-					task.wait(0.03)
-				end
-			end)
+		if ev.kirjoitus then
+			if tavut and puheKesto and puheKesto > 0 then
+				f.MaxVisibleGraphemes = 0
+				k.tavutKesto, k.puheAlku = puheKesto, C.aika()
+			else
+				kirjoituskone(f, 45)
+			end
 		end
+		paivitaKuplat()
 		task.delay(kesto, function()
-			if not bb.Parent then return end
+			if not kehys.Parent then return end
 			TweenService:Create(sc, TweenInfo.new(0.12), { Scale = 0 }):Play()
 			task.wait(0.13)
-			bb:Destroy()
+			kehys:Destroy()
 		end)
 	end
-	if not ev.ajatus and C.asetukset.huulet ~= false and C.Ilmaisu and C.Ilmaisu.puhe then
-		C.Ilmaisu.puhe(m, math.min(kesto * 0.85, 0.07 * #teksti + 0.3))
+	if tavut and C.asetukset.huulet ~= false and C.Ilmaisu and C.Ilmaisu.puheTeksti then
+		C.Ilmaisu.puheTeksti(m, teksti, { tavut = tavut, huuto = ev.huuto })
+		if C.asetukset.kuuntelijat and C.Ilmaisu.kuuntele then C.Ilmaisu.kuuntele(m, puheKesto) end
+	end
+	if tavut and ev.siansaksa ~= false and (ev.siansaksa or C.asetukset.siansaksa) and C.Aani and C.Aani.siansaksa then
+		C.Aani.siansaksa(m, tavut, ev.siansaksa, ev.huuto)
 	end
 end
 
@@ -583,33 +739,31 @@ local function paivitaViivat(dt)
 	end
 end
 
----------------------------------------------------------------- reaktiomerkki pään yläpuolelle
+---------------------------------------------------------------- reaktiomerkki pään viereen
+-- ev.puoli = "vasen"|"oikea" pakottaa puolen (muuten ruudun keskustan puolelle), ev.koko skaalaa
 function M.reaktio(m, ev, onLisa)
 	local head = m:FindFirstChild("Head") or C.juuri(m)
 	if not head then return end
 	local spec = C.K.REAKTIOT[ev.reaktio] or { tostring(ev.reaktio) }
-	for _, c in ipairs(pgui():GetChildren()) do
-		if c.Name == "Reaktio_" .. m.Name then c:Destroy() end
+	for _, k in ipairs(reaktiot) do
+		if k.m == m and k.l.Parent then k.l:Destroy() end
 	end
-	local bb = Instance.new("BillboardGui")
-	bb.Name = "Reaktio_" .. m.Name
-	bb.Adornee = head
-	bb.AlwaysOnTop = true
-	bb.LightInfluence = 0
-	bb.Size = UDim2.fromScale(2.2, 2.2)
-	bb.StudsOffsetWorldSpace = Vector3.new(0.9, 1.9, 0)
 	local l = Instance.new("TextLabel")
+	l.Name = "Reaktio_" .. m.Name
 	l.BackgroundTransparency = 1
-	l.Size = UDim2.fromScale(1, 1)
+	l.AnchorPoint = Vector2.new(0.5, 0.5)
+	l.Position = UDim2.fromOffset(-500, -500)
 	l.TextScaled = true
 	l.Font = Enum.Font.LuckiestGuy
 	l.Text = spec[1]
 	l.TextColor3 = C.vari(spec[2], Color3.new(1, 1, 1))
-	l.Parent = bb
-	local st = Instance.new("UIStroke") st.Thickness = 3 st.Parent = l
-	bb.Parent = pgui()
+	l.ZIndex = 6
+	l.Parent = C.ui.ruutu
+	local st = Instance.new("UIStroke") st.Thickness = math.max(3, ruutuKoko().Y * 0.004) st.Parent = l
+	local puoli = (ev.puoli == "vasen" and -1) or (ev.puoli == "oikea" and 1) or nil
+	table.insert(reaktiot, { m = m, head = head, l = l, puoli = puoli, koko = (not onLisa and ev.koko) or nil })
+	paivitaKuplat()
 	poppaa(l, (not onLisa and ev.kesto) or 1.2, true)
-	task.delay(((not onLisa and ev.kesto) or 1.2) + 0.3, function() if bb.Parent then bb:Destroy() end end)
 end
 
 ---------------------------------------------------------------- init
@@ -630,6 +784,10 @@ function M.init(c)
 		for _, d in ipairs(pg and pg:GetChildren() or {}) do
 			if d.Name == "ElokuvaRengas" or d.Name:sub(1, 6) == "Kupla_" or d.Name:sub(1, 8) == "Reaktio_" then d:Destroy() end
 		end
+		for _, k in ipairs(kuplat) do k.f:Destroy() end
+		for _, k in ipairs(reaktiot) do k.l:Destroy() end
+		table.clear(kuplat)
+		table.clear(reaktiot)
 	end)
 
 	C.kun("aloita", function(kohtaus, as)
@@ -637,9 +795,11 @@ function M.init(c)
 	end)
 
 	C.kun("paivitys", function(dts, dt) paivitaViivat(dt) end)
+	-- kuplat ja reaktiot sijoitetaan kameran päivityksen jälkeen, ettei ne laahaa
+	task.defer(function() C.kun("kamera", paivitaKuplat) end)
 
 	C.parametrit({ "kesto", "paikka", "koko", "ylin", "pop", "tyyli", "kirjoitus", "vari", "tekstivari", "fontti",
-		"huuto", "ajatus", "tekstitys", "nimi", "voima", "heilu", "maara", "teksti" })
+		"huuto", "ajatus", "tekstitys", "nimi", "voima", "heilu", "maara", "teksti", "siansaksa", "puoli" })
 
 	C.rekisteroiHahmo("puhu", function(m, ev) M.puhu(m, ev) end)
 	C.rekisteroiHahmo("reaktio", function(m, ev, id, i, n, onLisa) M.reaktio(m, ev, onLisa) end, { lisa = true })
