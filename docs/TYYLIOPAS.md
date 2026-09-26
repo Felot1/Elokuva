@@ -168,3 +168,51 @@ Hae äänet mieluiten näistä (lisenssi kunnossa Shortsissa):
 - [Looping Structure in Viral Shorts – virvid](https://virvid.ai/blog/looping-structure-shorts-retention-2026)
 - [Short-Form Video Storytelling: 60-Second Arc – CapCut](https://www.capcut.com/create/short-form-video-storytelling-60-second-arc)
 - [Short-Form Video Storytelling: 5 Structures – Shortzly](https://shortzly.com/blog/short-form-video-storytelling-structures)
+
+## Tutkimus 2026: mikä toimii (käsikirjoitus, kuvaus, tyyli)
+
+Koottu syyskuussa 2026 noin 30 lähteestä: retentio- ja algoritmitutkimukset, elokuvailmaisun oppaat, komiikan kirjoittaminen, Roblox-kehittäjäfoorumi ja trendiraportit. Suluissa on se Elokuvan ominaisuus, jolla asian saa tehtyä.
+
+### Käsikirjoitus
+1. **Kolme ensimmäistä sekuntia ratkaisevat.** Yleisin virhe on 30–50 %:n pudotus sekuntien 1 ja 3 välillä. Avaa kysymyksellä tai visuaalisella yllätyksellä ensimmäisen sekunnin aikana, ja näytä lopputulos jo alkupuoliskolla. (Pohjat `reaktio` ja `sarja` alkavat lopun hetkestä.)
+2. **Jotain uutta 1,5–2 sekunnin välein.** Pysyvyys romahtaa, jos silmällä ei ole seuraavaa kiintopistettä sekuntien 1,5 ja 3,5 välillä. Hyvin toimivissa videoissa on kuvaa, zoomia, tekstiä tai efektiä joka 1,5–2 sekunti. (`elavakamera`, `liike`, `zoomi`, `tekstitys = "sanoittain"`)
+3. **Tekstitykset.** Poltetut tekstitykset nostavat pysyvyyttä 15–25 %. Sanoittain korostettujen tekstitysten on raportoitu nostavan ensimmäisten viiden sekunnin pysyvyyttä vielä 25–40 %. Iso osa katsoo äänettömänä. (`kertoja`, `tekstitys = "sanoittain"`)
+4. **Looppi.** Joko kuvallinen (viimeinen kuva ≈ ensimmäinen) tai kerronnallinen (loppu muuttaa alun merkityksen). Parhaissa shortseissa yli 40 % katsojista katsoo uudelleen, ja uusintakatselu lasketaan katselukerraksi (maaliskuusta 2025).
+5. **Kommentit painavat nyt enemmän kuin tykkäykset (2026).** Pitkät kommentit ja vastausketjut painavat eniten, pelkät emojit vähiten. Kysy yksi tarkka kysymys tarinan sisällä, ei "kerro mielipiteesi" lopussa. (Pohjat `kysymys`: "A vai B?" ja `tyypit`: "Which one are YOU?")
+6. **Sarjat.** YouTube avasi syyskuussa 2026 Shorts-sarjat (jaksot ja kaudet). Hyvä cliffhanger antaa merkityksellisen vastauksen ja avaa uuden kysymyksen. Runko: 0–3 s koukku, 4–15 s tilanne, 16–40 s eskalaatio, 41–55 s huippu, 56–60 s katkaisu. (Pohja `sarja`)
+7. **Kolmen sääntö.** Kaksi samanlaista, kolmas yllättää. Käytä kerran per video, toistettuna se on ennalta arvattava. (Pohjat `haaste` ja `tyypit`)
+8. **Samaistuttavuus.** Koulu-POV:t toimivat, koska katsoja tunnistaa itsensä: ensimmäinen päivä, oppilastyypit, opettaja, koejännitys. Tunnistettava video jaetaan.
+9. **Trendipelien parodiat.** Brainrot-pelit hallitsivat Robloxia: Steal a Brainrot oli ainoa yli 25 miljoonan samanaikaisen pelaajan peli. Se hiipuu 2026, ja seuraajia ovat mm. Plants vs Brainrots ja Escape a Brainrot. Parodia juuri nyt suositusta pelistä saa hakuliikennettä, joten tarkista trendi ennen käsikirjoitusta.
+10. **TTS-komiikka on kontrastia.** Vakava syvä ääni typerälle asialle tai lapsen ääni uhkaavalle repliikille. (`tts = "sigma"`, `"orava"`, `"lapsi"`)
+11. **Tarina ja sad story.** Vihjeet ennen käännettä, jotta käänne tuntuu ansaitulta. Käytä takaumia ja katkeransuloista loppua, jossa on toivoa. (`kertoja`, `filtteri = "muisto"`, pohja `sad_story`)
+
+### Kuvaus ja leikkaus
+- **Kuvakattavuus.** Aloita yleiskuvalla, vuorottele puolilähikuvia ja mene lähikuviin, kun tunteet nousevat. Näytä myös muiden reaktiot. (`kamera = { kohde = {"A","B"} }` = kaksikko, `yli` = olan yli, `erlahi` reaktioihin)
+- **180°-sääntö.** Kamera pysyy hahmojen välisen linjan samalla puolella, jotta katseiden suunnat täsmäävät. (Ryhmäkuva valitsee puolen itse.)
+- **Kameraliikkeet.** Kaaret ja käyrät ovat parempia kuin suorat. Easing estää nykäisyt. Kaari luo jännitettä ja tunnetta, nosto paljastaa ja liukuva tarkennus ohjaa katseen. (`liike = "kaari"|"nosto"|"tyonto"|"sivuliuku"`, `tarkennus = "B", liuku = 0.6`, `rata`)
+- **Komiikan leikkaus.** Hyppyleikkaukset, snap zoom (2–4 ruutua), pysäytyskuva tekstillä ja whip pan. Rytmi on tärkeämpää kuin informaatio. Pidä tauko ennen reaktiota. (`zoomi`, `kombo = "pysaytyskuva"`, `siirtyma`)
+- **Tuplakatse (double take).** Katse, pois, pieni tauko, äkkiä takaisin ja iso reaktio. Oikein ajoitettuna se naurattaa lähes aina. (`kombo = "tuplakatse"`)
+- **Katse kameraan (The Office).** Komiikka syntyy hahmon omakuvan ja kameran näyttämän todellisuuden erosta. Katse kameraan luo yhteyden katsojaan. (`kombo = "kameraan"`)
+- **Syvyys.** Käytä etualaa, keskialaa ja taustaa, kehystä ovella tai ikkunalla, ja sommittele kolmanneksen säännöllä. (`sommittelu`, lavasteen esineet etualalla)
+- **Elokuvakaistat.** Mustat palkit liitetään eeppisyyteen, joten meemeissä arkinen hetki muuttuu niillä eeppiseksi. (`kaistat`, `kombo = "eepos"`)
+- **Sigma edit.** Hidastus, mustavalko, phonk ja katse kameraan. Phonkin lisäät editissä. (`kombo = "sigma"`)
+
+### Visuaalinen tyyli ja lavastus
+- **Sarjakuvamainen ilme.** Käytä hahmoille ääriviivoja (Highlight) sekä neutraalia ja pehmeää valaistusta vähillä varjoilla ja vahvemmilla väreillä, kuten Adopt Me ja MeepCity. (`aariviivat = true`, `valaistus = "sarjakuva"`)
+- **Reunavalo** erottaa hahmon taustasta. (`kasvovalot`, reunavalo mukana)
+- **Asuttu lavaste.** Matot, verhot, pöytien pikkutavarat, taulut, kirjat, julisteet ja kasvit saavat tilan näyttämään asutulta eikä lavastetulta. Esineet myös kertovat tarinaa ilman repliikkejä, esimerkiksi kiireisestä aamusta. (`L:sisusta`, `L:valmisHuone(..., { sisusta = true })`)
+- **Poseeraus.** Toimintalinja, selkeä siluetti ja liioittelu. R15-nivelten yli 90°:n taivutus rikkoo mallin, joten käytä valmiita pooseja ja `napakka = true`.
+- **Julkaisutahti.** 3–5 shortsia viikossa voittaa harvemman "täydellisen" julkaisun. Julkaise sama video myös TikTokiin.
+
+### Lähteet (tutkimus 2026)
+- Retentio ja koukut: [TubeAnalytics: Shorts retention guide](https://www.tubeanalytics.net/blog/youtube-shorts-retention-guide), [YT SEO Architect: first 3 seconds](https://yt-seo-architect.vercel.app/blog/youtube-intro-hook-first-3-seconds), [OpusClip: Shorts length & format](https://www.opus.pro/blog/ideal-youtube-shorts-length-format-retention), [Eklipse: Roblox Shorts strategy 2026](https://blog.eklipse.gg/beginner-guide-2/roblox-youtube-shorts-strategy.html)
+- Tekstitykset: [EMAX Studio: word-by-word captions](https://emax.studio/blog/word-by-word-ai-captions-vs-static-subtitles), [OpusClip: caption best practices](https://www.opus.pro/blog/youtube-shorts-caption-subtitle-best-practices), [Kapwing: subtitles 2026](https://www.kapwing.com/resources/how-many-people-use-subtitles-in-2026-2/)
+- Loopit: [Neal Schaffer: Shorts looping](https://nealschaffer.com/youtube-shorts-looping/), [virvid: looping structure](https://virvid.ai/blog/looping-structure-shorts-retention-2026)
+- Algoritmi ja kommentit: [Social Champ: Shorts algorithm 2026](https://www.socialchamp.com/blog/youtube-shorts-algorithm/), [OutlierKit: algorithm updates](https://outlierkit.com/resources/youtube-algorithm-updates/)
+- Sarjat: [TechCrunch: Shorts series](https://techcrunch.com/2026/09/23/youtubes-new-short-series-feature-brings-episodic-viewing-to-shorts/), [Influencers Time: cliffhanger playbook](https://www.influencers-time.com/tiktok-cliffhanger-format-playbook-for-three-act-series/), [CapCut: cliffhanger endings](https://www.capcut.com/create/cliffhanger-endings-short-form-video-series)
+- Komiikka: [Highbrow: rule of three](https://gohighbrow.com/add-a-take-of-three-twos-company-threes-a-punchline/), [Stand-Up Writer: joke structure](https://stand.app/en/guides/joke-structure-101), [Wikipedia: Double-take](https://en.wikipedia.org/wiki/Double-take_(comedy)), [School of Motion: character takes](https://www.schoolofmotion.com/blog/how-to-animate-character-takes), [No Film School: The Office cinematography](https://nofilmschool.com/tips-and-tricks-office-cinematography), [Flow: camera looks](https://www.flowjournal.org/2025/04/camera-looks/), [GOLD Comedy: comedy video quality](https://goldcomedy.com/resources/simple-changes-to-improve-your-comedy-video-quality/), [Backstage: reaction shot](https://www.backstage.com/magazine/article/reaction-shot-explained-77723/)
+- Leikkaus: [Morphic: snap zoom](https://morphic.com/ai-glossary/snap-zoom), [AIR Media-Tech: editing tricks](https://air.io/en/youtube-hacks/editing-tricks-for-fast-paced-funny-videos)
+- Kamera: [MasterClass: camera moves](https://www.masterclass.com/articles/guide-to-camera-moves), [StudioBinder: camera movements](https://www.studiobinder.com/blog/different-types-of-camera-movements-in-film/), [Wikipedia: cinematic techniques (180°)](https://en.wikipedia.org/wiki/Cinematic_techniques), [PremiumBeat: foreground/background](https://www.premiumbeat.com/blog/mastering-foreground-middleground-background-in-cinematography/), [Techtalkhome: Moon Animator camera](https://techtalkhome.com/how-to-animate-camera-in-moon-animator/), [StudioBinder: letterboxing](https://www.studiobinder.com/blog/what-is-letterboxing-in-film-definition/)
+- Tyyli: [DevForum: Player Outliner](https://devforum.roblox.com/t/player-outliner-add-a-cartoony-style-to-your-games-players/1800013), [DevForum: cartoony lighting](https://devforum.roblox.com/t/lighting-settings-for-cartoony-style/2167959), [Animation Mentor: exaggeration](https://www.animationmentor.com/blog/exaggeration-the-12-basic-principles-of-animation/), [Lexraa: sigma meme](https://lexraa.com/sigma-meme-meaning/)
+- Lavastus: [Film Lifestyle: set dressing](https://filmlifestyle.com/set-dressing-guide/), [StudioBinder: set dressing](https://www.studiobinder.com/blog/set-dressing-definition/)
+- Aiheet ja trendit: [Mobicip: POV trend](https://www.mobicip.com/blog/inside-the-pov-trend-kids-short-videos), [Wikipedia: Steal a Brainrot](https://en.wikipedia.org/wiki/Steal_a_Brainrot), [Bloomberg: Steal a Brainrot imitators](https://www.bloomberg.com/news/articles/2026-03-24/roblox-s-hit-game-steal-a-brainrot-battles-its-many-imitators), [Wavel: Roblox TTS memes](https://wavel.ai/solutions/text-to-speech/roblox-text-to-speech)

@@ -462,6 +462,12 @@ K.VALAISTUKSET = {
 		{ Density = 0.2, Haze = 0.3, Glare = 0, Offset = 0, Color = { 220, 215, 205 }, Decay = { 150, 140, 130 } },
 		{ Intensity = 0.45, Size = 26, Threshold = 1.4 }, nil,
 		{ Brightness = 0.02, Contrast = 0.12, Saturation = 0.1, TintColor = { 255, 246, 235 } }),
+	-- sarjakuva: kirkas, pehmeät varjot, vahvat värit (Adopt Me- / cartoon-tyyli; sopii ääriviivojen kanssa)
+	sarjakuva = valaistus({ ClockTime = 14, Brightness = 2.2, Ambient = { 140, 140, 150 }, OutdoorAmbient = { 170, 172, 182 }, ExposureCompensation = 0.1,
+		EnvironmentDiffuseScale = 1, EnvironmentSpecularScale = 0.2, ShadowSoftness = 1, GeographicLatitude = 20 },
+		{ Density = 0.12, Haze = 0, Glare = 0, Offset = 0, Color = { 225, 235, 250 }, Decay = { 200, 210, 230 } },
+		{ Intensity = 0.25, Size = 20, Threshold = 2.2 }, nil,
+		{ Brightness = 0.04, Contrast = 0.08, Saturation = 0.35, TintColor = { 255, 252, 245 } }),
 	studio = valaistus({ ClockTime = 12, Brightness = 2.6, Ambient = { 125, 125, 130 }, OutdoorAmbient = { 150, 150, 155 }, ExposureCompensation = 0.05,
 		EnvironmentDiffuseScale = 1, EnvironmentSpecularScale = 0.6, ShadowSoftness = 0.6, GeographicLatitude = 20 },
 		{ Density = 0.15, Haze = 0, Glare = 0, Offset = 0, Color = { 230, 235, 240 }, Decay = { 190, 195, 205 } },
@@ -583,6 +589,16 @@ K.KOMBOT = {
 		{ hahmo = "$toinen", kosketa = "$hahmo", kohta = "selka", kasi = "molemmat", kesto = 0.4, pida = "$kesto|1.5" },
 		{ hahmo = "$hahmo", ilme = "tyytyvainen" }, { hahmo = "$toinen", ilme = "tyytyvainen" }, { dt = 0.3, efekti = "sydamet", paikka = "$hahmo" } },
 	kaatuminen = { { hahmo = "$hahmo", ragdoll = true, isku = "$isku", voima = "$voima|14" }, { aani = "oof", dt = 0.1 }, { heilunta = 1, kesto = 0.2, dt = 0.1 } },
+	-- komiikan ja meemien perusliikkeet: tuplakatse (double take), katse kameraan (mockumentary), sigma edit, eepos ("cinematic bars")
+	tuplakatse = { { hahmo = "$hahmo", katse = "$kohde" }, { dt = 0.5, hahmo = "$hahmo", katse = false },
+		{ dt = 1.0, hahmo = "$hahmo", katse = "$kohde", kesto = 0.08 }, { dt = 1.0, hahmo = "$hahmo", ilme = "shokki", reaktio = "?!" },
+		{ dt = 1.0, hahmo = "$hahmo", poosi = "sapsahdys", kesto = 0.1, napakka = true, pida = 0.6 }, { dt = 1.0, zoomi = 1.25, kesto = 0.06, palaa = 0.9 } },
+	kameraan = { { hahmo = "$hahmo", katse = "kamera", kesto = "$kesto|0.9" }, { hahmo = "$hahmo", ilme = "$ilme|bruh" },
+		{ dt = 0.3, zoomi = 1.15, kesto = 1.4, tyyli = "Sine", palaa = 2.4 } },
+	sigma = { { kaistat = true, kesto = "$kesto|3" }, { filtteri = "mustavalko", kesto = 0.2, pois = "$kesto|3" }, { hidastus = 0.5, kesto = "$kesto|3", liuku = 0.25 },
+		{ hahmo = "$hahmo", katse = "kamera", kesto = 0.6 }, { hahmo = "$hahmo", ilme = "omahyvainen" } },
+	eepos = { { kaistat = true, kesto = "$kesto|2.5" }, { hidastus = 0.35, kesto = "$kesto|2.5", liuku = 0.2 },
+		{ zoomi = 1.12, kesto = 2, tyyli = "Sine", palaa = "$kesto|2.5" } },
 }
 
 ---------------------------------------------------------------- peilikuvat

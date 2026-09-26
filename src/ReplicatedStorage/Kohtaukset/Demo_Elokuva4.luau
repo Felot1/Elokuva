@@ -142,6 +142,30 @@ L({
 	{ jalkeen = 0.3, hahmo = "Max", puhu = "Hehe... oops 💀", lausu = "Hehe... oops", tts = "orava", tekstitys = "sanoittain" },
 	{ jalkeen = 0.2, hahmo = "Max", ilme = "nolo", reaktio = "hiki" },
 	{ t = "+1", haivytys = "mustaan", kesto = 0.8 },
+
+	-- v4.5: sarjakuvavalaistus + ääriviivat, ryhmäkuva + kaari, liukuva tarkennus, eepos (kaistat), tuplakatse, glitch, istu/nouse + nosto, katse kameraan
+	{ t = "+1.2", valaistus = "sarjakuva", kesto = 0 },
+	{ t = "+0", hahmo = "Max", siirra = "Juliste_Eteen" },
+	{ t = "+0", hahmo = "Max", kaanny = "Max2_1", kesto = 0 },
+	{ t = "+0", hahmo = "Max2_1", kaanny = "Max", kesto = 0 },
+	{ t = "+0", hahmo = { "Max", "Max2_1" }, aariviiva = true },
+	{ t = "+0", kamera = { kohde = { "Max", "Max2_1" } }, liike = "kaari", kesto = 3, tarkennus = "Max2_1" },
+	{ t = "+0.1", haivytys = "auki", kesto = 0.4 },
+	{ t = "+0.3", hahmo = "Max2_1", puhu = "Bro... why do we have outlines now?" },
+	{ jalkeen = 0.2, tarkennus = "Max", liuku = 0.6 },
+	{ t = "+0.3", hahmo = "Max", puhu = "It's called STYLE.", ilme = "omahyvainen" },
+	{ t = "+0", kombo = "eepos", kesto = 2 },
+	{ jalkeen = 0.4, kamera = { kohde = "Max", rajaus = "lahi", kulma = "vino" } },
+	{ t = "+0", kombo = "tuplakatse", hahmo = "Max", kohde = "Max2_1" },
+	{ t = "+0.6", efekti = "glitch", kesto = 0.5 },
+	{ t = "+1.4", kamera = { kohde = "Max", rajaus = "koko", kulma = "vino" }, liike = "nosto", kesto = 2.5 },
+	{ t = "+0", hahmo = "Max", istu = true, asento = "istuu_maassa" },
+	{ t = "+0.6", hahmo = "Max", puhu = "I need to sit down." },
+	{ t = "+0", hahmo = "Max", ele = "hengastyy" },
+	{ jalkeen = 0.3, hahmo = "Max", nouse = true },
+	{ t = "+0.5", kamera = { kohde = "Max", rajaus = "puoli", kulma = "edesta" } },
+	{ t = "+0", kombo = "kameraan", hahmo = "Max" },
+	{ t = "+2", haivytys = "mustaan", kesto = 0.8 },
 })
 
 return {

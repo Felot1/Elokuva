@@ -283,6 +283,22 @@ function M.poosi(m, nimi, kesto, tyyli, voima, suunta)
 	if P.ilme then M.ilme(m, P.ilme, math.max(0.1, kesto or 0.2)) end
 end
 
+-- pohja-asento (istuminen ym.): poosi jää pohjaksi, eleet ja puhe-eleet kerrostuvat päälle; poistaPohja palauttaa seisomaan
+function M.asetaPohja(m, nimi, kesto)
+	local s = tila(m)
+	s.eleId = (s.eleId or 0) + 1
+	s.pohja, s.pohjaNimi = nil, nil
+	M.poosi(m, nimi, kesto or 0.4, "Quad")
+	s.pohja, s.pohjaNimi = laske(m, nimi), nimi
+end
+
+function M.poistaPohja(m, kesto)
+	local s = tila(m)
+	s.eleId = (s.eleId or 0) + 1
+	s.pohja, s.pohjaNimi = nil, nil
+	M.vapauta(m, kesto or 0.35)
+end
+
 -- nykyisen poosin nimi (tai nil)
 function M.poosiNimi(m)
 	local s = tilat[m]

@@ -37,7 +37,7 @@ Luau-koodi, joka ajaa Roblox Studiossa kohtauksia aikajanalta YouTube Shorts -vi
 
 ## Säännöt
 
-- **Robloxia ei voi ajaa pilvessä.** Omistaja testaa Studiossa. Aja ennen committia `bash tools/tarkista_syntaksi.sh` (luau-compile; tarkistaa vain syntaksin) ja `bash tools/tarkista_kirjasto.sh` (Kirjaston ristiviittaukset: eleiden poosit, kombot, ilmeiden FACS-nimet) sekä `bash tools/testit.sh` (ydin ja moduulit Roblox-tyngillä: ajoitus, TTS-äänet, avainten tarkistus; lisää testi uudelle logiikalle). Robloxista riippumatonta logiikkaa voi testata `~/.cache/luau/luau`-tulkilla.
+- **Robloxia ei voi ajaa pilvessä.** Omistaja testaa Studiossa. Aja ennen committia `bash tools/tarkista_syntaksi.sh` (luau-compile; tarkistaa vain syntaksin) ja `bash tools/tarkista_kirjasto.sh` (Kirjaston ristiviittaukset: eleiden poosit, kombot, ilmeiden FACS-nimet) sekä `bash tools/testit.sh` (ydin ja moduulit Roblox-tyngillä: ajoitus, TTS-äänet, avainten tarkistus, kaikki kohtaukset ja kombot, kameran laskenta oikealla Vector3/CFrame-matematiikalla `tools/roblox_mat.luau`, lavasteapurit ja pohjat kevyellä Instance-mallilla; lisää testi uudelle logiikalle). Robloxista riippumatonta logiikkaa voi testata `~/.cache/luau/luau`-tulkilla.
 - Vanhojen kohtausten (`Kohtaukset/`) on toimittava edelleen: älä poista tai nimeä uudelleen olemassa olevia avaimia, poosien nimiä tai oletusarvoja. Tarkista käyttö `grep`illä.
 - Älä muokkaa valmiita kohtaustiedostoja ominaisuustyössä. Poikkeus: lisää uudesta ominaisuudesta esimerkkirivi `Demo_Elokuva4.luau`:hun.
 - Vain Robloxin omia API:ja, ei ulkoisia kirjastoja eikä HttpServiceä. Äänet ja assetit: vain lisenssiturvallisia (Robloxin omia).

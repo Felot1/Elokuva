@@ -7,7 +7,8 @@ TMP="$(mktemp -d)"
 python3 - "$TMP/testit.luau" <<'PY'
 import sys
 t = open("tools/testit.luau", encoding="utf-8").read()
-for n in ["init", "Kirjasto", "Ruutu", "Kamera", "Keho", "Ilmaisu", "Efektit", "Aani", "Lavaste"]:
+t = t.replace("--MAT--", open("tools/roblox_mat.luau", encoding="utf-8").read(), 1)
+for n in ["init", "Kirjasto", "Ruutu", "Kamera", "Keho", "Ilmaisu", "Efektit", "Aani", "Lavaste", "Tyokalut"]:
     k = open(f"src/ReplicatedStorage/Elokuva/{n}.luau", encoding="utf-8").read()
     t = t.replace(f"--{n}--", k, 1)
 import glob, os

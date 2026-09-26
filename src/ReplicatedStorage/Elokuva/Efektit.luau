@@ -383,6 +383,12 @@ ERIKOIS.iskuruutu = function(_, ev)
 	if C.Kamera and C.Kamera.heilunta then C.Kamera.heilunta(ev.voima or 1.8, 0.3) end
 	if C.Ruutu and C.Ruutu.vauhtiviivat then C.Ruutu.vauhtiviivat({ vauhtiviivat = true, kesto = kesto + 0.12, vari = "musta", voima = 1.2, maara = 36 }) end
 end
+-- glitch: digitaalinen häiriö (siirtyvät kaistaleet, värivälähdykset, tärinä) – anomalia-, kauhu- ja "järjestelmävirhe"-hetkiin
+ERIKOIS.glitch = function(_, ev)
+	if C.esikelaus then return end
+	C.Ruutu.glitch(ev.kesto, ev.voima)
+	if C.Kamera and C.Kamera.heilunta then C.Kamera.heilunta(1.2 * (ev.voima or 1), ev.kesto or 0.45) end
+end
 M.ERIKOIS = ERIKOIS
 
 function M.aja(nimi, kohde, ev)
@@ -601,6 +607,36 @@ local function kasvovalo(m, v)
 	end
 end
 
+---------------------------------------------------------------- ääriviivat: sarjakuvamainen reunaviiva hahmoille (Highlight kamerassa, ei kopioidu klooneihin)
+local aariviivat = {} -- m -> Highlight
+local function aariviiva(m, v)
+	local h = aariviivat[m]
+	if v == false then
+		if h then h:Destroy() end
+		aariviivat[m] = nil
+		return
+	end
+	if not (h and h.Parent) then
+		local n = 0
+		for _ in pairs(aariviivat) do n += 1 end
+		if n >= 25 then
+			warn("Elokuva: ääriviivoja voi olla enintään 25 (Robloxin Highlight-raja 31)")
+			return
+		end
+		h = Instance.new("Highlight")
+		h.Name = "ElokuvaAariviiva"
+		h.DepthMode = Enum.HighlightDepthMode.Occluded
+		h.FillTransparency = 1
+		h.Adornee = m
+		h.Parent = C.cam
+		aariviivat[m] = h
+	end
+	local o = type(v) == "table" and v or {}
+	h.OutlineColor = C.vari(type(v) == "table" and o.vari or v, Color3.new(0, 0, 0))
+	h.OutlineTransparency = o.lapinakyvyys or 0
+end
+M.aariviiva = aariviiva
+
 ---------------------------------------------------------------- init
 function M.init(c)
 	C = c
@@ -653,7 +689,11 @@ function M.init(c)
 			sumu = nil
 		end
 		palautaValaistus()
-		for _, d in ipairs(Lighting:GetChildren()) do if d.Name == "ElokuvaIskuruutu" then d:Destroy() end end
+		for _, h in pairs(aariviivat) do h:Destroy() end
+		table.clear(aariviivat)
+		for _, d in ipairs(Lighting:GetChildren()) do
+			if d.Name == "ElokuvaIskuruutu" or d.Name == "ElokuvaGlitch" then d:Destroy() end
+		end
 		local f = workspace:FindFirstChild("ElokuvaTilapaiset")
 		if f then f:ClearAllChildren() end
 		local pgui = pg()
@@ -670,6 +710,12 @@ function M.init(c)
 				if m:IsA("Model") then kasvovalo(m, as.kasvovalot) end
 			end
 		end
+		if as.aariviivat then
+			local fo = C.kansio("Hahmot")
+			for _, m in ipairs(fo and fo:GetChildren() or {}) do
+				if m:IsA("Model") then aariviiva(m, as.aariviivat) end
+			end
+		end
 		if as.filtteri then asetaFiltteri({ filtteri = as.filtteri, kesto = 0 }) end
 		if as.saa then asetaSaa({ saa = as.saa }) end
 		if as.sumu then asetaSumu({ sumu = as.sumu, kesto = 0 }) end
@@ -684,6 +730,7 @@ function M.init(c)
 	C.rekisteroi("sumu", asetaSumu)
 	C.rekisteroi("valaistus", function(ev) M.asetaValaistus(ev.valaistus, ev.kesto or 1.5) end)
 	C.rekisteroiHahmo("kasvovalo", function(m, ev) kasvovalo(m, ev.kasvovalo) end)
+	C.rekisteroiHahmo("aariviiva", function(m, ev) aariviiva(m, ev.aariviiva) end, { lisa = true })
 	C.rekisteroi("rajahdys", function(ev)
 		local pos = sijainti(ev.rajahdys, "keski")
 		if ev.rikas then

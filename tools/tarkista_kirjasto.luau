@@ -50,7 +50,7 @@ for nimi, rivit in pairs(K.KOMBOT) do
 		if type(r.reaktio) == "string" and r.reaktio:sub(1, 1) ~= "$" and not K.REAKTIOT[r.reaktio] then v("kombo " .. nimi .. ": tuntematon reaktio " .. r.reaktio) end
 		if type(r.aani) == "string" and r.aani:sub(1, 1) ~= "$" and not K.AANET[r.aani] then v("kombo " .. nimi .. ": tuntematon ääni " .. r.aani) end
 		if type(r.efekti) == "string" and r.efekti:sub(1, 1) ~= "$" and not (K.PARTIKKELIT[r.efekti] or K.KELLUJAT[r.efekti]
-			or ({ vinjetti = 1, vinjetti_pois = 1, iskuruutu = 1, rajahdys = 1, shokkiaalto = 1, salama = 1, kyyneleet = 1, valahdys = 1, rewind = 1 })[r.efekti]) then
+			or ({ vinjetti = 1, vinjetti_pois = 1, iskuruutu = 1, rajahdys = 1, shokkiaalto = 1, salama = 1, kyyneleet = 1, valahdys = 1, rewind = 1, glitch = 1 })[r.efekti]) then
 			v("kombo " .. nimi .. ": tuntematon efekti " .. r.efekti)
 		end
 	end

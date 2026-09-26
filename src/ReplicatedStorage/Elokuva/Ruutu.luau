@@ -8,6 +8,7 @@ local TextService = game:GetService("TextService")
 local Lighting = game:GetService("Lighting")
 
 local laskuriLabel, otsikkoLabel, viivat
+local kaistat -- elokuvakaistat { yla, ala, korkeus }
 
 local function ruutuKoko()
 	local r = C.ui.ruutu
@@ -269,7 +270,7 @@ end
 
 -- alue, jonka alle kuplat eivät nouse (otsikko, laskuri)
 local function ylaRaja(H)
-	local raja = H * (turva() and 0.08 or 0.045)
+	local raja = H * math.max(turva() and 0.08 or 0.045, kaistat and (kaistat.korkeus + 0.015) or 0)
 	local r0 = C.ui.ruutu.AbsolutePosition.Y
 	if otsikkoLabel and otsikkoLabel.Parent and otsikkoLabel.TextTransparency < 0.9 then
 		local sc = otsikkoLabel:FindFirstChildOfClass("UIScale")
@@ -291,7 +292,7 @@ local function paivitaKuplat()
 	local W, H = C.ui.ruutu.AbsoluteSize.X, C.ui.ruutu.AbsoluteSize.Y
 	local marg = W * 0.035
 	local margO = turva() and W * 0.14 or marg -- oikea reuna (Shortsin painikkeet)
-	local yla, ala = ylaRaja(H), H * (turva() and 0.7 or 0.76)
+	local yla, ala = ylaRaja(H), H * math.min(turva() and 0.7 or 0.76, kaistat and (0.985 - kaistat.korkeus) or 1)
 	local varatut = {}
 	for i = #kuplat, 1, -1 do
 		if not kuplat[i].f.Parent then table.remove(kuplat, i) end
@@ -1063,6 +1064,77 @@ function M.reaktio(m, ev, onLisa)
 	poppaa(l, (not onLisa and ev.kesto) or 1.2, true)
 end
 
+---------------------------------------------------------------- elokuvakaistat (letterbox): mustat palkit ylös ja alas, "cinematic bars" -meemi
+-- kaistat = true | 0.14 (korkeus osuutena) | false, liuku = 0.35, kesto (näkyvissä s, reaaliaikaa)
+function M.kaistat(ev)
+	local liuku = ev.liuku or 0.35
+	if ev.kaistat ~= false and not (kaistat and kaistat.yla.Parent) then
+		kaistat = { korkeus = 0 }
+		for _, puoli in ipairs({ "yla", "ala" }) do
+			local f = Instance.new("Frame")
+			f.Name = "Kaista_" .. puoli
+			f.BackgroundColor3 = Color3.new(0, 0, 0)
+			f.BorderSizePixel = 0
+			f.AnchorPoint = Vector2.new(0, puoli == "yla" and 0 or 1)
+			f.Position = UDim2.fromScale(0, puoli == "yla" and 0 or 1)
+			f.Size = UDim2.fromScale(1, 0)
+			f.ZIndex = 12
+			f.Parent = C.ui.ruutu
+			kaistat[puoli] = f
+		end
+	end
+	if not kaistat then return end
+	local korkeus = ev.kaistat == false and 0 or (type(ev.kaistat) == "number" and ev.kaistat or 0.11)
+	kaistat.korkeus = korkeus
+	for _, f in ipairs({ kaistat.yla, kaistat.ala }) do
+		TweenService:Create(f, TweenInfo.new(liuku, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), { Size = UDim2.fromScale(1, korkeus) }):Play()
+	end
+	local oma = {}
+	kaistat.id = oma
+	if ev.kaistat ~= false and ev.kesto then
+		task.delay(ev.kesto, function()
+			if kaistat and kaistat.id == oma then M.kaistat({ kaistat = false, liuku = liuku }) end
+		end)
+	end
+end
+
+---------------------------------------------------------------- glitch: siirtyvät kaistaleet ja värivälähdykset (Efektit: efekti = "glitch")
+function M.glitch(kesto, voima)
+	kesto, voima = kesto or 0.45, voima or 1
+	local f = Instance.new("Frame")
+	f.Name = "Glitch"
+	f.Size = UDim2.fromScale(1, 1)
+	f.BackgroundTransparency = 1
+	f.ZIndex = 18
+	f.Parent = C.ui.ruutu
+	local cc = Instance.new("ColorCorrectionEffect")
+	cc.Name = "ElokuvaGlitch"
+	cc.Parent = Lighting
+	local varit = { Color3.fromRGB(255, 0, 90), Color3.fromRGB(0, 255, 230), Color3.new(1, 1, 1), Color3.new(0, 0, 0) }
+	task.spawn(function()
+		local t0 = os.clock()
+		while os.clock() - t0 < kesto and f.Parent do
+			f:ClearAllChildren()
+			for _ = 1, math.random(3, 7) do
+				local k = Instance.new("Frame")
+				k.BorderSizePixel = 0
+				k.BackgroundColor3 = varit[math.random(1, #varit)]
+				k.BackgroundTransparency = 0.25 + math.random() * 0.5
+				k.Position = UDim2.fromScale(math.random() * 0.3 - 0.15, math.random())
+				k.Size = UDim2.fromScale(0.7 + math.random() * 0.6, (0.005 + math.random() * 0.05) * voima)
+				k.ZIndex = 18
+				k.Parent = f
+			end
+			cc.TintColor = math.random() > 0.5 and Color3.fromRGB(255, 200, 225) or Color3.fromRGB(195, 255, 250)
+			cc.Contrast = 0.3 * voima
+			cc.Saturation = math.random() > 0.5 and -0.6 or 0.4
+			task.wait(0.04 + math.random() * 0.05)
+		end
+		f:Destroy()
+		cc:Destroy()
+	end)
+end
+
 ---------------------------------------------------------------- turva-alueen näyttö (asetukset.turvaalue = "nayta"; testiajoihin, poista ennen nauhoitusta)
 function M.turvaalue()
 	local f = Instance.new("Frame")
@@ -1105,7 +1177,7 @@ function M.init(c)
 	end)
 
 	C.kun("palauta", function()
-		laskuriLabel, otsikkoLabel, viivat, chat = nil, nil, nil, nil
+		laskuriLabel, otsikkoLabel, viivat, chat, kaistat = nil, nil, nil, nil, nil
 		for _, d in ipairs(Lighting:GetChildren()) do if d.Name == "ElokuvaRewind" then d:Destroy() end end
 		for _, d in ipairs(workspace:GetChildren()) do if d.Name == "ElokuvaKorostus" then d:Destroy() end end
 		local pg = pgui()
@@ -1144,6 +1216,7 @@ function M.init(c)
 	C.rekisteroi("vauhtiviivat", function(ev) M.vauhtiviivat(ev) end)
 	C.rekisteroi({ "viesti", "viestit" }, function(ev) M.viesti(ev) end)
 	C.rekisteroi("haivytys", function(ev) M.haivytys(ev.haivytys, ev.kesto, ev.vari) end)
+	C.rekisteroi("kaistat", function(ev) M.kaistat(ev) end)
 	C.rekisteroi("teksti", function(ev)
 		if ev.sanoittain then
 			M.sanoittain(ev)
