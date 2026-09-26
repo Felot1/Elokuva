@@ -5,7 +5,7 @@
 --   local L = T.rakentaja("Lavaste") ; L:osa(nimi, koko, cf, vari, materiaali, {ryhma=, muoto="kiila"|"pallo"|"sylinteri", tormays=false})
 --     L:huone(nimi, keskiLattialla, Vector3(leveys, korkeus, syvyys), {ovi={seina="etu", leveys=4, korkeus=7}, katto=true, ...})
 --     L:valo(osa, "piste"|"pinta"|"spotti", vari, kirkkaus, kantama) ; L:teksti(osa, teksti, pinta, vari, tausta)
---     L:kaluste(tyyppi, nimi, paikka, {kierto=, skaala=, vari=, vari2=}) ; T.valaistus("elokuva")
+--     L:kaluste(tyyppi, nimi, paikka, {kierto=, skaala=, vari=, vari2=}) ; T.valaistus("elokuva") ; T.aanilista(nimi)
 --   T.siivoa(malli) poistaa skriptit, T.yhteenveto() listaa hahmot/pisteet/kamerat
 --   T.kohtaus(nimi, lahde) ; T.valitse(nimi) ; T.tarkista(nimi)
 --   T.arkistoi(nimi) / T.palautaArkistosta(nimi)  (ServerStorage.Video_<nimi>)
@@ -743,6 +743,83 @@ local function asettelu(E, kohtaus)
 	return out
 end
 T.asettelu = asettelu
+
+---------------------------------------------------------------- äänilista editointiin (CapCut): aikaleimat + hakusanat
+local AANIVIHJEET = {
+	kombo = {
+		vineboom = "vine boom, bass boom meme", isku = "punch impact, bonk", jumpscare = "jumpscare scream, horror sting",
+		dramaattinen = "dramatic zoom sound, dun dun dun", pysaytyskuva = "record scratch freeze frame", meemiloppu = "record scratch, awkward silence meme",
+		oof = "roblox oof", paljastus = "reveal sparkle, anime wow", voitto = "victory fanfare, crowd cheer", muutos = "magic poof, transformation sound",
+		nolo = "awkward cricket, bruh sound effect", vauhti = "whoosh, cartoon zoom", kauhu_paljastus = "horror sting, creepy reveal",
+		kaatuminen = "cartoon fall, bonk, oof", tajuaa = "anime wow, realization ding", hammennys = "huh sound, confused sound effect",
+		raivostuu = "angry growl meme, rage sound", rakastuu = "romantic harp, heartbeat, anime love", sus = "sus sound effect, suspicious pizzicato",
+		kauhistuu = "shock scream, dramatic sting", helpotus = "relief sigh, phew", juoni = "evil laugh, villain music sting",
+	},
+	reaktio = {
+		["!"] = "anime wow, alert ding", ["!!"] = "shock sting, vine boom", ["?"] = "huh sound, question sound", ["?!"] = "surprised huh, record scratch",
+		["..."] = "awkward cricket", vihainen = "angry grunt", hiki = "nervous gulp, awkward sound", sydan = "love sound, heartbeat",
+		zzz = "snoring sound", idea = "idea ding, lightbulb", kallo = "bruh sound effect", tuli = "fire whoosh", raha = "cash register ka-ching",
+		silmat = "sus sound effect", kauhu = "scream sound effect", nuotti = "happy humming",
+	},
+	ilme = { shokki = "shock sound, vine boom", kauhu = "scream, horror sting", itku = "sad violin meme", suru = "sad piano, sad trombone",
+		raivo = "angry growl", naurava = "laugh track, kids laughing", irvistys = "awkward cringe sound", bruh = "bruh sound effect" },
+	ele = { lyo = "punch sound", lyo_sarja = "punch combo, fight sounds", potkaisee = "kick impact", taputtaa = "clapping", nauraa = "laughing sound",
+		itkee = "crying sound", kaatuu_taakse = "cartoon fall, thud", hyppii_ilosta = "boing, yay", paniikki = "panic scream, alarm", facepalm = "facepalm slap" },
+	efekti = { rajahdys = "explosion", salama = "thunder crack", savu = "poof", konfetti = "party popper", shokkiaalto = "shockwave boom",
+		valahdys = "camera flash", rewind = "rewind sound, vhs rewind", kyyneleet = "sad violin" },
+}
+
+local function mmss(t) return ("%d:%04.1f"):format(math.floor(t / 60), t % 60) end
+
+-- palauttaa markdown-taulukon: Kohta videossa | Aika | Hakusanat
+function T.aanilista(nimi)
+	local ms = RS.Kohtaukset:FindFirstChild(nimi)
+	if not ms then error("kohtausta '" .. tostring(nimi) .. "' ei löydy") end
+	local kohtaus = require(ms:Clone())
+	local as = kohtaus.asetukset or {}
+	local rivit, nahty = {}, {}
+	local function lisaa(t, kohta, sanat)
+		local avain = ("%.1f|%s"):format(t, sanat)
+		if nahty[avain] then return end
+		nahty[avain] = true
+		table.insert(rivit, { t = t, kohta = kohta, sanat = sanat })
+	end
+	local tausta = { "room tone / ambience paikan mukaan (esim. classroom ambience, city ambience, office ambience)" }
+	if as.saa == "sade" then table.insert(tausta, "rain ambience") end
+	if as.valaistus == "yo" then table.insert(tausta, "night crickets ambience") end
+	if as.valaistus == "kauhu" or as.filtteri == "kauhu" then table.insert(tausta, "horror drone ambience, creepy background music") end
+	table.insert(tausta, "musiikki: funny background music no copyright / sneaky music / tension music tunnelman mukaan")
+	local hahmo = function(ev) return type(ev.hahmo) == "string" and ev.hahmo or "hahmot" end
+	local puhujat = {}
+	for _, ev in ipairs(kohtaus.tapahtumat or {}) do
+		local t = ev.t or 0
+		local V = AANIVIHJEET
+		if ev.kombo and V.kombo[ev.kombo] then lisaa(t, (ev.hahmo and (ev.hahmo .. ": ") or "") .. ev.kombo, V.kombo[ev.kombo]) end
+		if ev.reaktio ~= nil and V.reaktio[ev.reaktio] then lisaa(t, hahmo(ev) .. " reagoi " .. tostring(ev.reaktio), V.reaktio[ev.reaktio])
+		elseif type(ev.ilme) == "string" and V.ilme[ev.ilme] then lisaa(t, hahmo(ev) .. ": " .. ev.ilme, V.ilme[ev.ilme]) end
+		if type(ev.ele) == "string" and V.ele[ev.ele] then lisaa(t, hahmo(ev) .. ": " .. ev.ele, V.ele[ev.ele]) end
+		if type(ev.efekti) == "string" and V.efekti[ev.efekti] then lisaa(t, "efekti " .. ev.efekti, V.efekti[ev.efekti]) end
+		if ev.rajahdys then lisaa(t, "räjähdys", "explosion") end
+		if ev.ragdoll == true then lisaa(t, hahmo(ev) .. " kaatuu", "bonk, cartoon fall, oof") end
+		if ev.hyppaa then lisaa(t, hahmo(ev) .. " hyppää", "cartoon jump, boing") end
+		if ev.juokse then lisaa(t, hahmo(ev) .. " juoksee", "cartoon running, whoosh") end
+		if ev.siirtyma or ev.pyyhkaisy then lisaa(t, "kuvasiirtymä", "whoosh transition") end
+		if ev.valikortti then lisaa(t, "välikortti: " .. tostring(ev.valikortti), "time skip transition sound") end
+		if ev.teksti and ev.pop then lisaa(t, "teksti", "pop sound") end
+		if ev.puhu and not ev.ajatus and not as.siansaksa then
+			local h = hahmo(ev)
+			if not puhujat[h] then
+				puhujat[h] = true
+				lisaa(t, h .. " puhuu (ensimmäinen repliikki)", "gibberish talking sound, animal crossing voice (tai oma voiceover)")
+			end
+		end
+		if ev.puhu and ev.huuto then lisaa(t, hahmo(ev) .. " huutaa: " .. tostring(ev.puhu):sub(1, 25), "angry yell, shout sound") end
+	end
+	table.sort(rivit, function(a, b) return a.t < b.t end)
+	local out = { "| Kohta videossa | Aika | Hakusanat |", "|---|---|---|", "| Taustalla koko ajan | 0:00– | " .. table.concat(tausta, "; ") .. " |" }
+	for _, r in ipairs(rivit) do table.insert(out, ("| %s | %s | %s |"):format(r.kohta, mmss(r.t), r.sanat)) end
+	return table.concat(out, "\n")
+end
 
 -- palauttaa virheiden määrän, viestit (virheet + asetteluvaroitukset) ja kohtauksen pituuden
 function T.tarkista(nimi)

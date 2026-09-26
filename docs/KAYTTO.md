@@ -18,7 +18,7 @@ Käyttäjä tekee YouTube Shorts -videoita (9:16, englanniksi) Roblox-animaatioi
 ## Työtapa (Roblox Studio MCP -työkalut)
 1. `list_roblox_studios` → studio_id. `get_studio_state`: muokkaukset vain Edit-tilassa (`multi_edit` ei toimi Playssä).
 2. Apurit (Edit, `execute_luau`): `local T = require(game.ReplicatedStorage.Elokuva.Tyokalut:Clone())` (Clone ohittaa require-välimuistin).
-3. Tutustu lavasteeseen halvalla: `return T.yhteenveto()` (hahmot, pisteet, kamerat sijainteineen).
+3. Tutustu lavasteeseen halvalla: `return T.yhteenveto()` (hahmot, pisteet, kamerat sijainteineen). Uusi lavaste: rakenna `T.rakentaja` + `L:huone` + `L:kaluste` ja aja `T.valaistus("elokuva")`.
 4. Kohtaus: `multi_edit` (uusi: className ModuleScript, ensimmäinen old_string "") tai `T.kohtaus(nimi, [==[ ... ]==])`; sitten `T.valitse(nimi)` ja `return T.tarkista(nimi)` → virhemäärä, viestit, pituus. Tarkistus huomaa kirjoitusvirheet (tuntematon avain/hahmo/poosi/ilme/kamera jne.). Korjaa vain virheelliset rivit.
    `T.tarkista` palauttaa myös `VAROITUS`-rivit: tekstit/otsikot/tekstitykset, jotka menevät 9:16-ruudun yli tai ovat yli 3 riviä, liian pitkät puhekuplat, reitit seinien läpi, `siirra` esineen sisään ja kameraosat seinän sisällä. Korjaa ne ennen testausta.
 5. Ajonaikainen valvonta (oletus päällä, `asetukset.valvonta = false` pois): Output saa `Elokuva-tarkistus t=…`-varoituksen, kun hahmo on seinän/esineen sisällä, kaksi hahmoa on päällekkäin tai kamera on seinän sisällä; kaikki havainnot myös `workspace:GetAttribute("ElokuvaTarkistus")` (lue Client-execute_luaulla testiajon jälkeen, esim. `kelausnopeus = 3`).
@@ -129,13 +129,15 @@ return T.yhteenveto()
 - Suhteutetut kamerat vähentävät kameraosien tarvetta: tee kameraosia vain erikoiskulmiin.
 - Kerro rakentamisen jälkeen käyttäjälle lista hahmoista, kameroista (mitä kukin näyttää) ja pisteistä.
 
-## Ohjaajan tyyliopas (meemi-shortsit)
-- Koukku ensimmäisessä sekunnissa: otsikko (`asetukset.otsikko`), lähikuva, äänellinen isku.
-- Kuvat 0.6–1.5 s; vaihda kulmaa ja rajausta usein (erlahi/lahi reaktioihin, koko/laaja tilanteen näyttämiseen, olan yli dialogiin).
-- Reaktio = ilme + poosi/ele + reaktiomerkki + ääni + zoomi-isku (`kombo = "vineboom"`). `katse = "kamera"` rikkoo neljännen seinän.
-- Eloa: `kasivara = 0.2–0.35` asetuksiin, `napakka = true` isoihin poseihin, eleet puheen aikana, `ajo` hitaaseen työntöön.
+## Ohjaajan tyyliopas (meemi-shortsit; tausta: docs/TYYLIOPAS.md)
+- Rakenne: 0–2 s koukku (konflikti/paras hetki heti + otsikko-kysymys + isku), 2–7 s tilanne selväksi, 7–21 s ensimmäinen käänne, eskalaatio (4–6 punchlinea/min, kuvakulma tai efekti 7–10 s välein), loppu nopeasti. Tee looppi: viimeinen kuva jatkuu ensimmäiseen (sama kulma / lopun kysymykseen vastaa ensimmäinen repliikki).
+- Kuvat 0.8–1.5 s, reaktiot 0.6 s; vaihda kulmaa ja rajausta usein (erlahi/lahi reaktioihin, koko/laaja tilanteeseen, olan yli dialogiin).
+- Reaktio = reaktiokombo (`tajuaa`, `sus`, `kauhistuu`…) tai ilme + poosi/ele + merkki + zoomi-isku. Liioittele ilmeet (neutraali → shokki). Puheen aikana `ele = "selittaa"`, kuulija reagoi ilmeellä.
+- Liike: anticipation (pieni vastaliike) → iso poosi `napakka = true` → pito (`pida`). Käytä `katse` ja `kaanny` ennen kävelyä.
+- Viimeistely: aina `valaistus` + `kasvovalot = true`, `kasivara = 0.25`, lavaste täynnä kalusteita (`L:kaluste`), hidas `ajo` puheeseen, `siirtyma` kohtausvaihtoihin.
+- Teksti max 2–3 riviä; repliikit lyhyiksi (yksi ajatus per kupla). Ilman TTS:ää: `siansaksa = true` + kuplat.
 - Loppu: `kombo = "meemiloppu"` / `"pysaytyskuva"` / `pysayta` + teksti, tai `valikortti`.
-- Äänet ja musiikin voi lisätä myös editoinnissa (CapCut), mutta kohtauksen omat äänet ovat aina synkronissa.
+- Äänet tekee käyttäjä editissä (CapCut). Älä lisää `aani`-rivejä, ellei pyydetä. Kohtauksen valmistuttua anna äänilista: `return T.aanilista(nimi)` → taulukko `Kohta videossa | Aika | Hakusanat`. Täydennä se tarvittaessa ja kerro lähteet: CapCutin äänikirjasto, Pixabay Sound Effects, YouTube Audio Library, Freesound (CC0).
 
 ## Tokenien säästäminen (tärkeää)
 - Älä lue Elokuva-moduuleja; tämä ohje riittää. Jos jotain pitää muuttaa, etsi kohta `script_grep`illä ja muokkaa vain sitä (`multi_edit`).
@@ -143,3 +145,5 @@ return T.yhteenveto()
 - Aja aina `T.tarkista` ennen testausta. Kuvakaappauksia vain kun visuaalinen tarkistus on oikeasti tarpeen (uusi poosi, kuvakulma) tai käyttäjä pyytää.
 - Pienet muutokset: muuta vain tarvittavat rivit.
 - Ehdota uutta keskustelua jokaiselle uudelle videolle.
+- Käytä valmiita paketteja rivien sijaan: reaktiokombot, `L:kaluste`, `T.valaistus`, `asetukset.valaistus/kasvovalot/siansaksa`. Yksi kombo-rivi korvaa 4–6 riviä.
+- `T.tarkista` löytää asettelu- ja reittiongelmat ilman Play-testiä ja kuvakaappauksia; äänilista tulee `T.aanilista`lla eikä sitä tarvitse kirjoittaa itse.
