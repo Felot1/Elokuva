@@ -57,6 +57,14 @@ return {
   - Olan yli: `kamera = { yli = "A", kohde = "B", puoli = "vasen" }`. POV: `kamera = { pov = "A", kohde = "B" }` (A:n pää piilotetaan).
   - Lähikuvat saavat syväterävyyden automaattisesti (`tarkennus = false` estää).
   - Ryhmäkuva: `kamera = { kohde = {"Max","Leo"} }` → kaikki kuvaan (oletuksena rajaus amerikkalainen, kulma vino; `rajaus`, `kulma`, `suunta`, `vali` toimivat). Kamera jää hahmojen välisen linjan sille puolelle, jota kohti hahmot katsovat. Kasvotusten seisovilla se jää sille puolelle, jolla kamera jo on (180°-sääntö), joten katseiden suunnat pysyvät samoina, kun leikataan olan yli -kuviin.
+  - Yleiskuva tilasta (establishing shot, kohtauksen alkuun): `kamera = { tila = "Luokka", nurkka = "etu_oikea"|"etu_vasen"|"taka_oikea"|"taka_vasen" }` → huoneessa kamera nurkassa katon rajassa, katse huoneen poikki (koko tila kuvassa). Alueella (`tila = "Puisto"`, L:valmisAlue) ylhäältä vinosti (`korkeus` = astetta, oletus 30; `etaisyys`). Etu = huoneen −Z-seinä. Yhdistä liikkeeseen: `{ t = 0, kamera = { tila = "Luokka" }, liike = "veto", kesto = 3 }`.
+  - Walk and talk: `kamera = { kohde = {"Max","Leo"}, seuraa = true }` + hahmoille `vierella` (ks. Hahmot) → kamera kulkee kävelevän parin edellä kasvot kohti. Puoli ei vaihdu, vaikka hahmot kävelisivät jonossa.
+- Reaktiokamera (cutaway): `asetukset.reaktiokamera = true | { rajaus = "lahi", kesto = 1.1, palaa = true }` → reaktiomerkki (`reaktio = "!"`, myös reaktiokombot) leikkaa reagoijan lähikuvaan ja palaa `kesto` sekunnin jälkeen edelliseen kuvaan. Liike jatkuu kuin kuva olisi pyörinyt koko ajan.
+  - Samalle hetkelle kirjoitettu leikkaus voittaa.
+  - Jo lähikuvassa oleva reagoija ei saa insertiä.
+  - Samaan aikaan reagoivat tulevat yhteiskuvaan.
+  - Kombon zoomi-isku jatkuu insertissä.
+  - Sopii dialogeihin ja reaktiovideoihin.
 - Kameraliike kuvan sisällä: `liike = "kaari"|"kaari_vasen"|"nosto"|"lasku"|"tyonto"|"veto"|"sivuliuku"|"sivuliuku_vasen", kesto = 2.5, maara, kohde` → pehmeä liike (Sine), joka alkaa rivin hetkellä.
   - `kaari` kiertää kohdetta (`maara` astetta, oletus 30); tunnetta ja jännitettä.
   - `nosto` / `lasku`: kamera nousee tai laskee, katse pysyy kohteessa (18°); paljastus.
@@ -78,6 +86,17 @@ return {
 - Poosi: `poosi = "nimi", kesto = 0.2, napakka = true (ylilyönti), tyyli, voima = 0.7, pida = 1.5 (pidä ja vapauta), dy = -0.3, ennakko = true|0.12 (anticipation: lyhyt kyykistys ennen isoa poosia)` | `poosi = false`.
 - Pehmeys (oletus päällä): jatkoliike = kyynärät, ranteet ja pää seuraavat vartaloa pienellä viiveellä poosivaihdoissa (`asetukset.jatkoliike = false` pois); kääntyessä (`kaanny`) pää johtaa ja vartalo seuraa; kävely kiihtyy ja hidastuu pehmeästi, animaation tahti seuraa (`asetukset.pehmeakavely = false` / rivillä `pehmea = false` pois). Istuva + ele: `poosi = "istuu", pohja = true` ja sitten `ele = "kirjoittaa"` (ele kerrostuu istunnan päälle). Poosi kerrostuu animaation päälle vain määritellyissä nivelissä (esim. `zombi_kadet` + `kavele`).
 - Istuminen: `istu = "Luokka_Paikka3"|"Tuoli"|Vector3|true, asento = "istuu_rento", nopeus, kesto = 0.45` → hahmo kävelee istuimen viereen lähemmältä puolelta (reitinhaku toimii), kääntyy istuimen suuntaan (pisteen katsesuunta) ja liukuu istumaan. Asento jää pohjaksi, joten `ele`, puhe ja puhe-eleet toimivat istuessa. `true` = istuu siihen missä on. `kesto` on istuutumisen kesto; kävelyn tahdin määrää `nopeus`/`kavelytyyli`. Nousu: `nouse = true, kesto` → asento pois ja askel istuimen viereen. Valmiiden huoneiden tuoli-, penkki- ja sohvapisteet katsovat valmiiksi oikeaan suuntaan.
+- Makaaminen: `makaa = "Makuuhuone_Sanky"|Vector3|true, asento = "makaa_selallaan"|"makaa_vatsallaan"|"makaa_kylki", kesto = 0.6` → hahmo kävelee sängyn viereen, nousee patjan korkeudelle ja käy makuulle pää tyynyn puolelle. Pisteen katse osoittaa jalkopäähän, kuten valmiissa huoneissa. `true` = makaa lattialla siinä missä on. `nouse = true` → ylös sängyn viereen lattiatasolle. Sopii aamu- ja yökohtauksiin ("POV: you wake up at 3am").
+- Vierellä kävely (walk and talk): `hahmo = "Leo", vierella = "Max", puoli = "oikea"|"vasen"|"takana"|"takana_oikea"|"takana_vasen", vali = 2.5` → Leo pysyy Maxin vierellä ja kävelee (tai juoksee) samaa tahtia, kun Max kävelee. Hän pysähtyy Maxin viereen.
+  - Ryhmä: `hahmo = {"Leo","Mia"}, vierella = "Max"` jakautuu itsestään (oikea, vasen, takana…).
+  - Uusi liikerivi (`kavele`, `siirra`…) tai `vierella = false` lopettaa.
+  - Ei väistä esteitä, joten käytä avoimilla reiteillä.
+  - Esim. `{ t = 1, hahmo = "Max", kavele = "Kaytava_Loppu" }, { t = 1, hahmo = "Leo", vierella = "Max" }, { t = 1, kamera = { kohde = {"Max","Leo"}, seuraa = true } }`.
+- Taustahahmot: `hahmo = "Oppilas_*", vaella = true | {"P1","P2","P3"}, sade = 10, tauko = {1, 4}, nopeus, kavelytyyli, siemen` → hahmot kävelevät satunnaisiin kohtiin (säteellä `sade` aloituspaikasta tai listan pisteisiin), pitävät taukoja ja jatkavat.
+  - Kohteeseen pitää olla suora vapaa reitti.
+  - Sama siemen = sama liike joka ajolla.
+  - Uusi liikerivi tai `vaella = false` lopettaa.
+  - Tee joukko (`joukko = "Oppilas", maara = 8`) ja anna sille `vaella`, niin käytävä tai ruokala elää.
 - Ele: `ele = "nimi", kerrat = 3, kesto, looppi = true, tempo = 1.5, pida = true` | `ele = false`.
 - Ilme: `ilme = "nimi"|{JawDrop=0.5,...}, kesto`. Räpytys ja puheen suunliike ovat automaattisia; `suu = 2` liikuttaa suuta ilman kuplaa (voiceover).
 - `katse = "X"|"kamera"|false` (pää seuraa; yli 70° kääntää myös vartaloa) | `vapina = 0.6, kesto` | `reaktio = "!", puoli = "vasen"|"oikea", koko` | `puhu = "teksti", kesto, huuto = true | ajatus = true | tekstitys = true (+ nimi) | tekstitys = "sanoittain" | kirjoitus = true, koko, tempo = 1, siansaksa = "nimi"|false, vari, tekstivari` + TTS: `tts, lausu, suodin` (ks. Puhe ääneen).
@@ -111,7 +130,7 @@ Tekstityylit: tiktok (oletus) meemi tekstitys iso kauhu kasin sarjakuva konekirj
 - `rajahdys = "Piste", koko` (vanha Explosion; `rikas = true` = uusi näyttävä).
 - `filtteri = "nimi"|false, kesto, pois = 1.5`: mustavalko sepia vanha punainen kylma lammin kauhu unelma muisto kirkas kontrasti yonako raivo aavemainen myrkky.
 - `saa = "sade"|"lumi"|false, voima` | `sumu = 0.4|false, kesto, vari`.
-- Valaistus (tee aina): `asetukset.valaistus = "elokuva"` (tunnelma alusta; `kellonaika` ohittaa sen kellonajan) | rivillä `valaistus = "yo", kesto = 2` (liukuva vaihto). Tunnelmat: elokuva aurinkoinen ilta (kultainen tunti) yo sisatila studio pilvinen kauhu neon sarjakuva (kirkas, pehmeät varjot, vahvat värit, Adopt Me -tyyli; parhaimmillaan `aariviivat = true` kanssa). Sisältää Lighting-arvot, atmosfäärin, bloomin, auringonsäteet ja värisävyn; palautuu R:llä.
+- Valaistus (tee aina): `asetukset.valaistus = "elokuva"` (tunnelma alusta; `kellonaika` ohittaa sen kellonajan) | rivillä `valaistus = "yo", kesto = 2` (liukuva vaihto). Tunnelmat: elokuva aurinkoinen ilta (kultainen tunti) yo sisatila studio pilvinen kauhu neon sarjakuva (kirkas, pehmeät varjot, vahvat värit, Adopt Me -tyyli; parhaimmillaan `aariviivat = true` kanssa) liminaali (kellertävä loisteputkivalo ja utu; backrooms, anomaliat). Sisältää Lighting-arvot, atmosfäärin, bloomin, auringonsäteet ja värisävyn; palautuu R:llä.
 - Tunnelmaan kuuluu elokuvamainen reunojen tummennus (vinjetti), joka vaihtuu tunnelman mukana.
 - Kasvovalot: `asetukset.kasvovalot = true` (kaikille) tai `hahmo = "X", kasvovalo = true|false|{ kirkkaus = 0.8, vari, reuna = false, reunakirkkaus = 1.2, reunavari }` → pehmeä täytevalo kasvoille + viileä reunavalo takaa (hahmo irtoaa taustasta, kasvot eivät jää varjoon sisätiloissa).
 - Edit-tilassa `T.valaistus("elokuva")` asettaa tunnelman pysyvästi + Future-valaistuksen (paremmat varjot) – tee tämä lavasteen rakentamisen yhteydessä.
@@ -135,8 +154,9 @@ Komiikka ja meemit:
 - `kameraan` (hahmo, kesto|0.9, ilme|bruh): The Office -katse kameraan ja hidas zoomi.
 - `sigma` (hahmo, kesto|3): kaistat, mustavalko, hidastus 0.5, katse kameraan ja omahyvainen ilme. Phonk lisätään editissä.
 - `eepos` (kesto|2.5): kaistat, hidastus 0.35 ja hidas zoomi.
+- `tajuaa_hitaasti` (hahmo, kohde|kamera, kesto|1.6): viivästynyt reaktio (slow burn). Ilmeetön pito ja hidas työntö, sitten shokki kerralla: `!!`, säpsähdys ja zoomi-isku.
 
-Uusi kombo = Kirjasto.KOMBOT-lista ({dt=0, ...}, parametri "$nimi|oletus").
+Uusi kombo = Kirjasto.KOMBOT-lista ({dt=0, ...}, parametri "$nimi|oletus"; myös `dt = "$kesto|1.6"`).
 
 ## Lavasteosat
 `osa = "Nimi"` + `nayta/piilota (kesto)`, `palauta`, `vari, kesto`, `kierra = astetta/s, akseli, kesto`, `skaala (+looppi)`, `liiku = Vector3, kesto`, `kaanna = astetta`, `ravista = s`, `pudota = true`, `heita = kohde|Vector3, voima` | `kyltti = "Nimi", teksti` | `valot = "Nimi"` + `valkkyy = s | sammuta | sytyta | vari | palauta`. Attribuutti Piilossa = true piilottaa osan alussa.
@@ -164,6 +184,7 @@ return T.yhteenveto()
 ```
 - Kalusteet: `L:kaluste(tyyppi, nimi, paikka, { kierto = 90, skaala = 1, vari, vari2 })` (lattiakohta, katsoo −Z; ryhmä Kalusteet). Tyypit: poyta pulpetti tuoli sanky sohva hylly (kirjoineen) kaappi lipasto lamppu (valo) kattovalo (korkeus) ikkuna (leveys, korkeus, alareuna, taivas; seinän sisäpintaan, −Z huoneeseen, valaisee huonetta) ovi matto (leveys, syvyys) taulu liitutaulu tietokone tv jaakaappi liesi wc lavuaari kasvi puu (korkeus) pensas katulamppu penkki roskis aita (pituus) auto. Esim. `L:kaluste("pulpetti", "Pulpetti1", Vector3.new(-6, 0, 4), { kierto = 180 })`.
   Lisää (v4.2): sohvapoyta pyoreapoyta toimistotuoli keittiotaso (leveys, allas) mikro suihku kylpyamme pesukone kerrossanky lokerikko (maara) koripallokori tiski (kassa) kauppahylly seinakello (korkeus) liikennevalo (vaihe = punainen|keltainen|vihrea) bussipysakki postilaatikko paloposti kivi (koko) kukkapenkki aurinkovarjo grilli. `korotus = 3.3` nostaa kalusteen (esim. tietokone pöydälle).
+  Lisää (v4.6): bussipenkki (leveys, vari) ratti (kojelauta + ratti) hissipaneeli (seinälle) kaide (pituus, korkeus; seinälle) loisteputki (korkeus = katto) nuotio (oikea Fire-liekki ja lämmin valo; koko, kirkkaus) teltta (pituus, korkeus, leveys; ovi −Z) tukki (pituus; istuttava) kanto. `ikkuna` + `nakyma = "kaupunki"|"kaupunki_yo"|"puut", siemen` = maalattu näkymä lasiin.
   Lisää (v4.5): verho (leveys, korkeus) tippateline sairaalasanky palkintokaappi puntit penkkipunnerrus automaatti (juoma-automaatti, hehkuva ikkuna) ruokalinja (leveys) tarjotin ilmoitustaulu (leveys, korkeus, alareuna, maara lappuja; seinälle kuten taulu).
 - Valmis teemahuone yhdellä rivillä: `L:valmisHuone("luokka"|"makuuhuone"|"olohuone"|"keittio"|"vessa"|"toimisto", "Nimi", Vector3.new(0, 0, 0), { koko, kierto, ovi, ilmanSeinaa = {"etu"} })` → huone + kalusteet + ikkunat + kattovalot (ryhmä Nimi_Kalusteet) + nimetyt pisteet: `Nimi_Keski`, `Nimi_Ovi` ja teeman mukaan luokka: `_Taulu _Opettaja _Paikka1…9` (tuolien kohdat, katse taululle) | makuuhuone: `_Sanky _Poyta` | olohuone: `_Sohva _TV` | keittio: `_Tuoli1…4 _Liesi _Jaakaappi` | vessa: `_WC _Peili` | toimisto: `_Tuoli1…4`. Istumaan: `istu = "Luokka_Paikka3"` (kävelee ja istuutuu) tai `siirra` + `poosi = "istuu_rento", pohja = true`. Säädä yksittäisiä kalusteita samalla nimellä.
   - Lisää tiloja (v4.5):
@@ -173,6 +194,12 @@ return T.yhteenveto()
     - `"kauppa"`: hyllyrivit, kassa ovella, kylmäkaapit. Pisteet `_Hylly1 _Hylly2 _Kassa _Myyja`.
     - `"sairaala"`: sairaalasänky, tippateline, verho, vierailijan tuoli, monitori. Pisteet `_Sanky _Tuoli`.
     - `"kuntosali"`: peiliseinä, käsipainot, penkkipunnerrukset, matot. Pisteet `_Peili _Penkki1 _Penkki2`.
+  - Lisää tiloja (v4.6):
+    - `"bussi"`: koulubussi (story-pelien klassinen aloitus): kuljettaja ja kojelauta edessä vasemmalla, 9 penkkiriviä, ikkunat sivuilla, tuulilasi, ovi oikealla edessä. Pisteet `_Kuljettaja _Paikka1…18 _Kaytava _Taka` (parittomat vasemmalla, parilliset oikealla, käytävän puolella).
+    - `"hissi"`: nappipaneeli, peili, kaiteet ja liukuovet `<nimi>_OviV`/`_OviO`. Ovet aukeavat riveillä `{ osa = "Hissi_OviV", liiku = Vector3.new(-2, 0, 0), kesto = 0.8 }` ja `_OviO` +2. Pisteet `_Vasen _Oikea _Taka _Ovi`. Sopii kiusallinen hiljaisuus -meemeihin.
+    - `"kirjasto"`: hyllyrivit, lukupöydät tuoleineen, lainaustiski. Pisteet `_Tuoli1…4 _Tiski _Kirjastonhoitaja _Hylly1 _Hylly2`.
+    - `"backrooms"`: keltaiset tapetit, kostea matto, loisteputket, väliseinät ja pilarit. Pisteet `_Alku _Kaytava1 _Kaytava2 _Kulma`. Käytä `valaistus = "liminaali"`.
+  - Ikkunanäkymät: `ikkunanakyma = "kaupunki"|"kaupunki_yo"|"puut"` → maalattu tausta kaikkiin tilan ikkunoihin (siluetit lasin päällä, kuten elokuvien translight). Yöllä `"kaupunki_yo"`: tumma taivas, kuu ja valaistut ikkunat. `T.uusiVideo` käyttää oletuksena `"kaupunki"` (`ikkunanakyma = false` pois).
   - Seinissä on rappauspinta (Plaster), märkätiloissa laatat.
   - `sisusta = true` ajaa perään `L:sisusta` (ks. alla). `T.uusiVideo` tekee tämän oletuksena (`sisusta = false` pois).
 - Automaattinen sisustus: `L:sisusta("Luokka", { siemen = 1, tiheys = 1, listat = true, taulut = true, kasvit = true, poydat = true, pistorasiat = true })` → huone näyttää asutulta:
@@ -181,9 +208,11 @@ return T.yhteenveto()
   - kasvit vapaisiin nurkkiin
   - pikkuesineet pöydille (kirjat, paperit, muki, kynä, omena)
   - pistorasiat
+  - `sotku = 0..1` (oletus 0): lattialle paperitolloja, tölkkejä, vaatteita, sukkia ja reppuja vapaisiin kohtiin (teinin huone, bileiden jälkeen).
 
-  Sama `siemen` = sama tulos; vaihda `siemen`, jos jokin osuu huonosti. Toimii myös `L:huone`-huoneille. Ajo uudelleen korvaa edellisen sisustuksen (ryhmä `<nimi>_Sisustus`).
-- Valmis ulkoalue: `L:valmisAlue("puisto"|"koulunpiha"|"katu", "Nimi", Vector3.new(0, 0, 0), { kierto, valot = true (katu: ikkunat hehkuvat), vaihe, pilvet = 0.55 | false })`. Alue lisää taivaalle pilvet (Terrain.Clouds, peitto 0–1). Puisto: nurmi, polut, suihkulähde, puut, penkit, lamput, kukat (pisteet `_Keski _Alku _Penkki1…4`). Koulunpiha: koulurakennus, korit, aidat, penkit (`_Ovi _Keski _Portti _Kori`). Katu: tie, 6 taloa, lamput, pysäkki, liikennevalo, autot (`_Alku _Loppu _Pysakki _Keski`).
+  Bussi, hissi ja backrooms eivät saa sisustusta. Sama `siemen` = sama tulos; vaihda `siemen`, jos jokin osuu huonosti. Toimii myös `L:huone`-huoneille. Ajo uudelleen korvaa edellisen sisustuksen (ryhmä `<nimi>_Sisustus`).
+- Valmis ulkoalue: `L:valmisAlue("puisto"|"koulunpiha"|"katu"|"metsa", "Nimi", Vector3.new(0, 0, 0), { kierto, valot = true (katu: ikkunat hehkuvat), vaihe, pilvet = 0.55 | false, siemen })`. Alue lisää taivaalle pilvet (Terrain.Clouds, peitto 0–1).
+  - `"metsa"` (99 Nights -tyyli): aukio, nuotio (oikea liekki ja valo), 4 tukkia istumiseen, teltta, kannot, tiheä metsä ja polku kameran suunnasta. Pisteet `_Nuotio` (tulen keskellä, efekteille), `_Paikka1…4` (tukit, katse tuleen), `_Teltta _Keski _Polku _Metsa`. Käytä `valaistus = "yo"` ja `kasvovalot = true`. Puisto: nurmi, polut, suihkulähde, puut, penkit, lamput, kukat (pisteet `_Keski _Alku _Penkki1…4`). Koulunpiha: koulurakennus, korit, aidat, penkit (`_Ovi _Keski _Portti _Kori`). Katu: tie, 6 taloa, lamput, pysäkki, liikennevalo, autot (`_Alku _Loppu _Pysakki _Keski`).
 - Talo: `L:talo("Talo1", Vector3.new(0, 0, 60), { leveys = 24, syvyys = 20, kerrokset = 2, katto = "harja"|"tasa", vari, kattovari, valot = true (ikkunat hehkuvat yöllä), kierto })` (julkisivu −Z, ovi, lippa ja ovilamppu). Katu: `L:katu("Katu1", Vector3.new(-100,0,30), Vector3.new(100,0,30), { leveys = 18, jalkakaytava = 7 })`. Portaat: `L:portaat("Portaat1", paikka, { askelmat = 10, nousu = 1, syvyys = 1.6, leveys = 6, kaide = true, kierto })` (nousee −Z).
 - huone: keski = lattian yläpinnan keskipiste, koko = (leveys, korkeus, syvyys); valinnat seinavari lattiavari kattovari seinamateriaali lattiamateriaali kattomateriaali paksuus katto ilmanSeinaa={"etu"} kierto ovi={seina="etu|taka|vasen|oikea"}.
 - osa: cf = CFrame tai Vector3; valinnat ryhma, muoto ("pallo"|"sylinteri"|"kiila"|"kulmakiila"), lapinakyvyys, tormays=false, varjo=false, heijastus. Värit: nimi, "#hex", {r,g,b} tai Color3.
@@ -199,7 +228,7 @@ return T.yhteenveto()
 - Reaktio = reaktiokombo (`tajuaa`, `sus`, `kauhistuu`…) tai ilme + poosi/ele + merkki + zoomi-isku. Liioittele ilmeet (neutraali → shokki). Puheen aikana `ele = "selittaa"`, kuulija reagoi ilmeellä.
 - Liike: anticipation (pieni vastaliike) → iso poosi `napakka = true` → pito (`pida`). Käytä `katse` ja `kaanny` ennen kävelyä.
 - Viimeistely: aina `valaistus` + `kasvovalot = true`, `kasivara = 0.25`, lavaste täynnä kalusteita (`L:kaluste`) ja sisustettu (`sisusta = true` / `L:sisusta`: asuttu tila, ei lavastettu), esine etualalla syvyyteen, hidas `ajo` puheeseen, `siirtyma` kohtausvaihtoihin. Sarjakuvailme: `valaistus = "sarjakuva"` + `aariviivat = true`.
-- Jotain muuttuu 1.5–3 s välein (kuva, zoomi, teksti, efekti). Pito ennen punchlinea (0.4–0.8 s), reaktio 0.1–0.2 s tapahtuman jälkeen, 0.5 s ilmaa punchlinen jälkeen. Isoihin liikkeisiin `ennakko = true`. Pohjat: POV-koulu, odotus vs. todellisuus, dialogi, sad story, reaktio (lopputulos ensin), haaste (3 yritystä), tyypit ("types of students", kolmen sääntö), sarja (osa 1 + cliffhanger, YouTuben Shorts-sarjat), kysymys (A vai B? → kommentit). Koukkulauseet: docs/TYYLIOPAS.md › Koukkukirjasto.
+- Jotain muuttuu 1.5–3 s välein (kuva, zoomi, teksti, efekti). Pito ennen punchlinea (0.4–0.8 s), reaktio 0.1–0.2 s tapahtuman jälkeen, 0.5 s ilmaa punchlinen jälkeen. Isoihin liikkeisiin `ennakko = true`. Pohjat: POV-koulu, odotus vs. todellisuus, dialogi, sad story, reaktio (lopputulos ensin), haaste (3 yritystä), tyypit ("types of students", kolmen sääntö), sarja (osa 1 + cliffhanger, YouTuben Shorts-sarjat), kysymys (A vai B? → kommentit), anomalia ("spot the anomaly": sama kuva kahdesti, muutos väliin, loppu kysyy kommentteihin; `T.pohja("anomalia", nimi, { tila = "Backrooms" })`), rikas_koyha (kolme vertailua ja tunteellinen käänne). Koukkulauseet: docs/TYYLIOPAS.md › Koukkukirjasto.
 - Teksti max 2–3 riviä; kertojan teksti `sanoittain = 3` tai `kertoja = "..."` (ääni + tekstitys); repliikit lyhyiksi (yksi ajatus per kupla). Puhe: `tts = true` (oikeat englanninkieliset äänet, dialogi `jalkeen`-ajoituksella) tai `siansaksa = true` + kuplat. Meemiäänet: `tts = "sigma"` itsevarmaan repliikkiin, `"orava"` nolouteen, `suodin = "puhelin"` puheluun. Aina `turvaalue = true`.
 - Loppu: `kombo = "meemiloppu"` / `"pysaytyskuva"` / `pysayta` + teksti, tai `valikortti`.
 - Tutkimus 2026 (docs/TYYLIOPAS.md › Tutkimus 2026):
@@ -207,6 +236,12 @@ return T.yhteenveto()
   - Sarjoissa jokaisen osan loppu vastaa yhteen kysymykseen ja avaa uuden.
   - Komiikan perusliikkeet: `kombo = "tuplakatse"` (double take), `"kameraan"` (katse kameraan), kolmen sääntö. Meemikuvat: `"eepos"`, `"sigma"`.
   - Anomalia- tai kauhuhetkiin `efekti = "glitch"`.
+- Tutkimus 2026, osa 2:
+  - Aloita kohtaus yleiskuvalla (`kamera = { tila = … }`) ja näytä taustaelämää (`vaella`).
+  - Selittävä dialogi kävellen: `vierella` + ryhmäkuva `seuraa = true`.
+  - Punchlinen jälkeen reaktiokuva (`reaktiokamera`) tai viivästynyt reaktio (`tajuaa_hitaasti`).
+  - Istuta yksityiskohta, jonka huomaa toisella katsomisella. Anomaliavideo rakentuu kokonaan tämän varaan.
+  - Trendit syyskuu 2026: Steal An Egg, Brookhaven, Grow a Garden, 99 Nights (`metsa`) ja anomalia- ja backrooms-kauhu.
 - Äänet tekee käyttäjä editissä (CapCut); neuvo sijoittamaan iskuäänet 3–5 ruutua (0.12–0.2 s) visuaalisen iskun jälkeen. Älä lisää `aani`-rivejä, ellei pyydetä. Kohtauksen valmistuttua anna äänilista: `return T.aanilista(nimi)` → taulukko `Kohta videossa | Aika | Hakusanat`. Täydennä se tarvittaessa ja kerro lähteet: CapCutin äänikirjasto, Pixabay Sound Effects, YouTube Audio Library, Freesound (CC0).
 
 ## Tokenien säästäminen (tärkeää)
@@ -215,5 +250,5 @@ return T.yhteenveto()
 - Aja aina `T.tarkista` ennen testausta. Kuvakaappauksia vain kun visuaalinen tarkistus on oikeasti tarpeen (uusi poosi, kuvakulma) tai käyttäjä pyytää.
 - Pienet muutokset: muuta vain tarvittavat rivit. Dialogi `jalkeen`/`t = "+x"`-ajoituksella: repliikin lisääminen tai pidentäminen ei vaadi muiden aikojen muuttamista.
 - Ehdota uutta keskustelua jokaiselle uudelle videolle.
-- Käytä valmiita paketteja rivien sijaan: reaktiokombot, `L:kaluste`, `L:sisusta`, `istu`, `T.valaistus`, `asetukset.valaistus/kasvovalot/siansaksa`. Yksi kombo-rivi korvaa 4–6 riviä.
+- Käytä valmiita paketteja rivien sijaan: reaktiokombot, `L:kaluste`, `L:sisusta`, `istu`, `makaa`, `vierella`, `vaella`, `kamera = { tila }`, `T.valaistus`, `asetukset.valaistus/kasvovalot/siansaksa`. Yksi kombo-rivi korvaa 4–6 riviä.
 - `T.tarkista` löytää asettelu- ja reittiongelmat ilman Play-testiä ja kuvakaappauksia; äänilista tulee `T.aanilista`lla eikä sitä tarvitse kirjoittaa itse.

@@ -44,7 +44,8 @@ local function hahmo(n, paikka, katse)
 		IsA = function() return true end, GetDescendants = function() return {} end }
 end
 local HAHMOT = { Max = hahmo("Max", Vector3.new(0, 3, 0), Vector3.new(1, 0, 0)), Leo = hahmo("Leo", Vector3.new(6, 3, 0), Vector3.new(-1, 0, 0)),
-	Mom = hahmo("Mom", Vector3.new(0, 3, 20), Vector3.new(0, 0, -1)) }
+	Mom = hahmo("Mom", Vector3.new(0, 3, 20), Vector3.new(0, 0, -1)),
+	Jono1 = hahmo("Jono1", Vector3.new(0, 3, 40), Vector3.new(0, 0, -1)), Jono2 = hahmo("Jono2", Vector3.new(0, 3, 44), Vector3.new(0, 0, -1)) }
 local hahmoKansio = {
 	FindFirstChild = function(_, n) return HAHMOT[n] end,
 	GetChildren = function() return { HAHMOT.Max, HAHMOT.Leo, HAHMOT.Mom } end,
@@ -276,6 +277,12 @@ tosi("ryhmäkuva: kamera pysyy -Z-puolella", cf2.Position.Z < -1)
 local cf3 = K.laske({ kohde = { "Max", "Leo" }, rajaus = "koko", lapi = true })
 tosi("ryhmäkuva (vino): molemmat kokonaan kuvassa", kuvassa(cf3, Vector3.new(0, 0.2, 0)) and kuvassa(cf3, Vector3.new(6, 0.2, 0))
 	and kuvassa(cf3, Vector3.new(0, 5, 0)) and kuvassa(cf3, Vector3.new(6, 5, 0)))
+-- jonossa kävely: katseet linjan suuntaisesti -> puoli ei vaihdu (ei hyppyä kuvasta toiseen)
+K.S.base = CFrame.new(20, 5, 42)
+tosi("jono: kamera pysyy +X-puolella", K.laske({ kohde = { "Jono1", "Jono2" }, rajaus = "koko", kulma = "edesta", lapi = true }).Position.X > 1)
+K.S.base = CFrame.new(-20, 5, 42)
+tosi("jono: kamera pysyy -X-puolella", K.laske({ kohde = { "Jono1", "Jono2" }, rajaus = "koko", kulma = "edesta", lapi = true }).Position.X < -1)
+K.S.base = CFrame.new(3, 5, 20)
 tosi("yksittäinen kuva toimii edelleen", kuvassa((K.laske({ kohde = "Max", rajaus = "lahi", lapi = true })), HAHMOT.Max:FindFirstChild("Head").Position))
 
 local kam = CFrame.lookAt(Vector3.new(0, 5, 10), Vector3.new(0, 5, 0))
@@ -322,6 +329,15 @@ for nimi in pairs(C.K.KOMBOT) do
 	end
 end
 tosi("kombot löytyivät (" .. kombot .. ")", kombot >= 30)
+-- kombon dt voi olla parametri ("$kesto|1.6")
+local hitaat = C.laajenna({ { t = 2, kombo = "tajuaa_hitaasti", hahmo = "Max", kesto = 3 } })
+local shokki
+for _, x in ipairs(hitaat) do if x.ev.ilme == "shokki" then shokki = x.ev.t end end
+odota("tajuaa_hitaasti: shokki kesto-parametrin jälkeen", shokki, 5)
+local oletus = C.laajenna({ { t = 0, kombo = "tajuaa_hitaasti", hahmo = "Max" } })
+local katse
+for _, x in ipairs(oletus) do if x.ev.katse then katse = x.ev.katse end end
+odota("tajuaa_hitaasti: katse oletuksena kameraan", katse, "kamera")
 local nu, vu = E.tarkista({ asetukset = { aariviivat = true }, tapahtumat = {
 	{ t = 0, hahmo = "Max", istu = true, asento = "istuu_rento" },
 	{ t = 1, hahmo = "Max", nouse = true },
@@ -334,6 +350,27 @@ local nu, vu = E.tarkista({ asetukset = { aariviivat = true }, tapahtumat = {
 	{ t = 8, hahmo = "Max", istu = true, asento = "eiole" },
 } }, true)
 odota("uudet hahmo- ja ruutuavaimet: 2 odotettua virhettä", nu, 2)
+-- v4.6: makaa, vierella, vaella + niiden tarkistus
+local nh, vh = E.tarkista({ tapahtumat = {
+	{ t = 0, hahmo = "Max", makaa = true, asento = "makaa_kylki" },
+	{ t = 1, hahmo = "Max", nouse = true },
+	{ t = 2, hahmo = "Leo", vierella = "Max", puoli = "vasen", vali = 3 },
+	{ t = 3, hahmo = { "Leo", "Mom" }, vierella = "Max" },
+	{ t = 4, hahmo = "Leo", vierella = false },
+	{ t = 5, hahmo = "Mom", vaella = true, sade = 8, tauko = { 1, 3 }, siemen = 2 },
+	{ t = 6, hahmo = "Mom", vaella = false },
+	{ t = 7, hahmo = "Leo", vierella = "Eiole" },
+	{ t = 8, hahmo = "Leo", vierella = "Max", puoli = "ylla" },
+	{ t = 9, hahmo = "Max", makaa = "Eiole" },
+} }, true)
+odota("makaa/vierella/vaella: 3 odotettua virhettä", nh, 3)
+if nh ~= 3 then for _, v in ipairs(vh) do print("  " .. v) end end
+-- vierellä kävelyn paikka johtajan kulkusuunnan mukaan
+local KH = C.Keho
+local jp, eteen = Vector3.new(0, 3, 0), Vector3.new(0, 0, -1)
+lahella("vierella oikea", KH.vierusPaikka(jp, eteen, KH.PUOLET.oikea, 2.5), Vector3.new(2.5, 3, 0))
+lahella("vierella vasen", KH.vierusPaikka(jp, eteen, KH.PUOLET.vasen, 2.5), Vector3.new(-2.5, 3, 0))
+lahella("vierella takana", KH.vierusPaikka(jp, eteen, KH.PUOLET.takana, 2.5), Vector3.new(0, 3, 2.5))
 if nu ~= 2 then for _, v in ipairs(vu) do print("  " .. v) end end
 
 ---------------------------------------------------------------- 8. rakentaja: kaikki tilat, alueet ja kalusteet rakentuvat (kevyt Instance-malli)
@@ -343,6 +380,7 @@ local function inst(luokka)
 end
 IM.__index = function(o, k)
 	if k == "Parent" then return rawget(o, "_parent") end
+	if k == "LocalTransparencyModifier" and o._om[k] == nil then return 0 end
 	local f = rawget(IM, k)
 	if f then return f end
 	local v = o._om[k]
@@ -397,6 +435,31 @@ function IM.IsDescendantOf(o, x)
 	return false
 end
 function IM.GetPivot(o) return o._om.CFrame or CFrame.new() end
+function IM.FindFirstAncestorOfClass(o, cls)
+	local p = rawget(o, "_parent")
+	while p do
+		if p.ClassName == cls then return p end
+		p = rawget(p, "_parent")
+	end
+	return nil
+end
+-- akselien suuntainen rajauslaatikko osien suunnatuista laatikoista
+function IM.GetBoundingBox(o)
+	local lo, hi = { math.huge, math.huge, math.huge }, { -math.huge, -math.huge, -math.huge }
+	for _, d in ipairs(IM.GetDescendants(o)) do
+		local cf, s = d._om.CFrame, d._om.Size
+		if cf and s then
+			local m = cf.m
+			local h = { s.X / 2, s.Y / 2, s.Z / 2 }
+			local c = { cf.p.X, cf.p.Y, cf.p.Z }
+			for i = 1, 3 do
+				local e = math.abs(m[(i - 1) * 3 + 1]) * h[1] + math.abs(m[(i - 1) * 3 + 2]) * h[2] + math.abs(m[(i - 1) * 3 + 3]) * h[3]
+				lo[i], hi[i] = math.min(lo[i], c[i] - e), math.max(hi[i], c[i] + e)
+			end
+		end
+	end
+	return CFrame.new((lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2, (lo[3] + hi[3]) / 2), Vector3.new(hi[1] - lo[1], hi[2] - lo[2], hi[3] - lo[3])
+end
 -- tilakyselyt oikealla geometrialla: osat ovat suunnattuja laatikoita (myös pallot ja sylinterit, konservatiivisesti)
 local function laatikko(cf, koko, kutistus)
 	local m = cf.m
@@ -497,6 +560,7 @@ Random = { new = function(s) return setmetatable({ s = (s or 1) % 2147483648 }, 
 OverlapParams = { new = function() return {} end }
 RaycastParams = { new = function() return {} end }
 Enum = setmetatable({ RaycastFilterType = { Include = "Include", Exclude = "Exclude" } }, { __index = function() return Tynka end })
+Vector2 = { new = function(x, y) return { X = x or 0, Y = y or 0 } end } -- alueiden maaosien koot
 local okT, T = pcall(function()
 --Tyokalut--
 end)
@@ -505,7 +569,26 @@ if okT then
 	local teemat = {}
 	for nimi in pairs(T.TEEMAT) do table.insert(teemat, nimi) end
 	table.sort(teemat)
-	tosi("teemoja 12", #teemat == 12)
+	tosi("teemoja 16", #teemat == 16)
+	-- seisomapisteet eivät saa olla kalusteen tai seinän sisällä (istumapaikat ovat kalusteen päällä)
+	local ISTUIN = { Paikka = 1, Tuoli = 1, Sohva = 1, Penkki = 1, Opettaja = 1, Kuljettaja = 1, Sanky = 1, WC = 1, Nuotio = 1, Poyta = 1 }
+	local function pisteetVapaina(nimi)
+		local op = { FilterType = "Exclude", FilterDescendantsInstances = { W.Pisteet } }
+		for _, pst in ipairs(W.Pisteet:GetChildren()) do
+			local n = pst._om.Name
+			local perus = n:sub(#nimi + 2):gsub("%d+$", "")
+			if n:sub(1, #nimi + 1) == nimi .. "_" and not ISTUIN[perus] then
+				local keski = pst._om.CFrame.p + Vector3.new(0, 2.4, 0)
+				for _, osa in ipairs(IM.GetPartBoundsInBox(W, CFrame.new(keski.X, keski.Y, keski.Z), Vector3.new(1.2, 4, 1.2), op)) do
+					if osa._om.Transparency < 0.95 then
+						virheet += 1
+						print(("VIRHE piste %s on osan %s sisällä"):format(n, osa._om.Name))
+						break
+					end
+				end
+			end
+		end
+	end
 	for i, teema in ipairs(teemat) do
 		local L = T.rakentaja("Lavaste")
 		local nimi = teema:sub(1, 1):upper() .. teema:sub(2)
@@ -514,8 +597,13 @@ if okT then
 		for _, pn in ipairs(T.OLETUSPAIKAT[teema] or {}) do
 			tosi("oletuspiste " .. nimi .. "_" .. pn .. " on olemassa", W.Pisteet:FindFirstChild(nimi .. "_" .. pn) ~= nil)
 		end
+		pisteetVapaina(nimi)
 		local sis = L.malli:FindFirstChild(nimi .. "_Sisustus")
-		tosi("sisustus " .. teema .. " teki osia", sis ~= nil and #sis:GetDescendants() > 5)
+		if T.TEEMAT[teema].sisustus == false then
+			tosi("sisustus " .. teema .. " ohitetaan", sis == nil)
+		else
+			tosi("sisustus " .. teema .. " teki osia", sis ~= nil and #sis:GetDescendants() > 5)
+		end
 		-- sisustus ei mene päällekkäin itsensä eikä kalusteiden kanssa (0.01 nastan kosketus sallitaan)
 		if sis then
 			local seina, poyta, kasvit = {}, {}, {}
@@ -552,12 +640,81 @@ if okT then
 		local ok2, err2 = pcall(function() return L:sisusta(nimi) end)
 		tosi("sisusta uudelleen (idempotentti) " .. teema .. ": " .. tostring(err2), ok2)
 	end
-	for i, alue in ipairs({ "puisto", "koulunpiha", "katu" }) do
+	-- ikkunanäkymät pysyvät lasin sisällä, sotku ei mene minkään sisään
+	local Lv = T.rakentaja("Lavaste")
+	for i, nk in ipairs({ "kaupunki", "kaupunki_yo", "puut" }) do
+		local okv, errv = pcall(function() return Lv:valmisHuone("olohuone", "Nakyma" .. nk, Vector3.new(-200, 0, i * 150), { ikkunanakyma = nk, sisusta = { sotku = 0.8, siemen = i } }) end)
+		tosi("ikkunanäkymä " .. nk .. ": " .. tostring(errv), okv)
+		local osia, ulkona = 0, 0
+		for _, ik in ipairs(kaikkiOsat(Lv.malli:FindFirstChild("Nakyma" .. nk .. "_Kalusteet"))) do
+			if ik._om.Name:match("^Nakyma%d+$") then
+				osia += 1
+				local lasi = ik.Parent.Lasi
+				local l = lasi._om.CFrame:PointToObjectSpace(ik._om.CFrame.p)
+				local s2 = ik._om.Size
+				-- levyt (sylinterit) ovat kiertyneet: tasossa koko = Y ja Z
+				local w, h = s2.X, s2.Y
+				if s2.X < 0.05 then w, h = s2.Z, s2.Y end
+				if math.abs(l.X) + w / 2 > lasi._om.Size.X / 2 + 0.001 or math.abs(l.Y) + h / 2 > lasi._om.Size.Y / 2 + 0.001 or l.Z > 0 then ulkona += 1 end
+			end
+		end
+		tosi(("ikkunanäkymä %s: osia %d, lasin ulkopuolella %d"):format(nk, osia, ulkona), osia > 6 and ulkona == 0)
+		local sis = Lv.malli:FindFirstChild("Nakyma" .. nk .. "_Sisustus")
+		local roskat, muut = {}, kaikkiOsat(Lv.malli:FindFirstChild("Nakyma" .. nk .. "_Kalusteet"))
+		for _, p in ipairs(sis and kaikkiOsat(sis) or {}) do
+			if p._om.Name:match("^Roska%d+$") then table.insert(roskat, p) end
+		end
+		local tormays = 0
+		for a, x in ipairs(roskat) do
+			for b2, y in ipairs(roskat) do
+				if b2 > a and paallekkain(laatikko(x._om.CFrame, x._om.Size, 0.01), laatikko(y._om.CFrame, y._om.Size, 0.01)) then tormays += 1 end
+			end
+			for _, y in ipairs(muut) do
+				if paallekkain(laatikko(x._om.CFrame, x._om.Size, 0.01), laatikko(y._om.CFrame, y._om.Size, 0.01)) then tormays += 1 end
+			end
+		end
+		tosi(("sotku %s: %d roskaa, %d törmäystä"):format(nk, #roskat, tormays), #roskat >= 5 and tormays == 0)
+	end
+	for i, alue in ipairs({ "puisto", "koulunpiha", "katu", "metsa" }) do
 		local L = T.rakentaja("Lavaste")
 		local ok, err = pcall(function() return L:valmisAlue(alue, alue, Vector3.new(0, 0, i * 300), {}) end)
 		tosi("valmisAlue " .. alue .. ": " .. tostring(err), ok)
+		if alue == "metsa" then
+			pisteetVapaina(alue)
+			tosi("metsä: nuotiossa on liekki", W.Lavaste.metsa_Alue.Nuotio.Liekki:FindFirstChildOfClass("Fire") ~= nil)
+			local puita = 0
+			for _, c in ipairs(W.Lavaste.metsa_Alue:GetChildren()) do if c._om.Name:match("^Puu%d+$") then puita += 1 end end
+			tosi("metsä: yli 25 puuta (" .. puita .. ")", puita > 25)
+		end
 	end
 	tosi("pilvet lisättiin", maasto:FindFirstChildOfClass("Clouds") ~= nil)
+	-- yleiskuva tilasta: kamera huoneen sisällä katon alla, huoneen keskikohta kuvassa; alue ylhäältä
+	local KK = C.Kamera
+	local lattia = W.Lavaste.Luokka.Lattia
+	local sisapaikat = {}
+	for nurkka in pairs(KK.NURKAT) do
+		local okk, cf = pcall(KK.tilaKuva, { tila = "Luokka", nurkka = nurkka })
+		tosi("yleiskuva luokka " .. nurkka .. ": " .. tostring(cf), okk)
+		if okk then
+			local l = lattia.CFrame:PointToObjectSpace(cf.Position)
+			tosi("yleiskuva " .. nurkka .. ": kamera huoneen sisällä", math.abs(l.X) < 16 and math.abs(l.Z) < 18 and l.Y > 1 and l.Y < 12.5)
+			local keski = lattia.Position + Vector3.new(0, 1, 0)
+			tosi("yleiskuva " .. nurkka .. ": huoneen keskikohta kuvassa", kuvassa(cf, keski))
+			tosi("yleiskuva " .. nurkka .. ": katse huoneen keskelle", (keski - cf.Position).Unit:Dot(cf.LookVector) > 0.85)
+			table.insert(sisapaikat, cf.Position)
+		end
+	end
+	tosi("yleiskuva: neljä eri nurkkaa", #sisapaikat == 4 and (sisapaikat[1] - sisapaikat[2]).Magnitude > 5 and (sisapaikat[3] - sisapaikat[4]).Magnitude > 5)
+	local oka, cfa = pcall(KK.tilaKuva, { tila = "puisto" })
+	tosi("yleiskuva alue: " .. tostring(cfa), oka)
+	if oka then
+		local bb = W.Lavaste.puisto_Alue:GetBoundingBox()
+		tosi("yleiskuva alue: kamera ylhäällä", cfa.Position.Y > 15)
+		tosi("yleiskuva alue: keskikohta kuvassa", kuvassa(cfa, Vector3.new(bb.Position.X, 1, bb.Position.Z)))
+	end
+	local _, vt = E.tarkista({ tapahtumat = { { t = 0, kamera = { tila = "Luokka", nurkka = "taka_vasen" } }, { t = 1, kamera = { tila = "Eiole" } },
+		{ t = 2, kamera = { tila = "Luokka", nurkka = "keski" } } } }, true)
+	odota("yleiskuvan tarkistus: puuttuva tila ja tuntematon nurkka", #vt, 2)
 	local kalusteita = 0
 	for tyyppi in pairs(T.KALUSTEET) do
 		kalusteita += 1
@@ -567,7 +724,7 @@ if okT then
 	end
 	tosi("kalusteita yli 60 (" .. kalusteita .. ")", kalusteita > 60)
 	-- kaikki pohjat kääntyvät ja käyttävät vain tunnettuja avaimia ja nimiä
-	for _, pohja in ipairs({ "pov_koulu", "odotus_todellisuus", "dialogi", "sad_story", "reaktio", "haaste", "tyypit", "sarja", "kysymys" }) do
+	for _, pohja in ipairs({ "pov_koulu", "odotus_todellisuus", "dialogi", "sad_story", "reaktio", "haaste", "tyypit", "sarja", "kysymys", "anomalia", "rikas_koyha" }) do
 		local okp, lahde = pcall(T.pohja, pohja, "Testi_" .. pohja, { hahmot = { "Max", "Leo", "Mom" }, tts = true })
 		tosi("pohja " .. pohja .. " kirjoittuu: " .. tostring(lahde), okp)
 		local f = okp and loadstring(lahde)

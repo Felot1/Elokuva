@@ -468,6 +468,12 @@ K.VALAISTUKSET = {
 		{ Density = 0.12, Haze = 0, Glare = 0, Offset = 0, Color = { 225, 235, 250 }, Decay = { 200, 210, 230 } },
 		{ Intensity = 0.25, Size = 20, Threshold = 2.2 }, nil,
 		{ Brightness = 0.04, Contrast = 0.08, Saturation = 0.35, TintColor = { 255, 252, 245 } }),
+	-- liminaali: tasainen kellertävä loisteputkivalo, sumuinen, hieman haalea (backrooms, anomaliat)
+	liminaali = valaistus({ ClockTime = 12, Brightness = 1.2, Ambient = { 150, 140, 95 }, OutdoorAmbient = { 140, 132, 95 }, ExposureCompensation = 0.25,
+		EnvironmentDiffuseScale = 0.3, EnvironmentSpecularScale = 0.2, ShadowSoftness = 0.8 },
+		{ Density = 0.32, Haze = 1.4, Glare = 0, Offset = 0, Color = { 225, 210, 150 }, Decay = { 170, 150, 90 } },
+		{ Intensity = 0.6, Size = 30, Threshold = 1.1 }, nil,
+		{ Brightness = 0.03, Contrast = -0.05, Saturation = -0.15, TintColor = { 255, 245, 205 } }),
 	studio = valaistus({ ClockTime = 12, Brightness = 2.6, Ambient = { 125, 125, 130 }, OutdoorAmbient = { 150, 150, 155 }, ExposureCompensation = 0.05,
 		EnvironmentDiffuseScale = 1, EnvironmentSpecularScale = 0.6, ShadowSoftness = 0.6, GeographicLatitude = 20 },
 		{ Density = 0.15, Haze = 0, Glare = 0, Offset = 0, Color = { 230, 235, 240 }, Decay = { 190, 195, 205 } },
@@ -599,6 +605,11 @@ K.KOMBOT = {
 		{ hahmo = "$hahmo", katse = "kamera", kesto = 0.6 }, { hahmo = "$hahmo", ilme = "omahyvainen" } },
 	eepos = { { kaistat = true, kesto = "$kesto|2.5" }, { hidastus = 0.35, kesto = "$kesto|2.5", liuku = 0.2 },
 		{ zoomi = 1.12, kesto = 2, tyyli = "Sine", palaa = "$kesto|2.5" } },
+	-- viivästynyt reaktio (slow burn): ilmeetön pito ja hidas työntö, sitten tajuaminen kerralla (kesto = pidon pituus)
+	tajuaa_hitaasti = { { hahmo = "$hahmo", ilme = "tylsistynyt" }, { hahmo = "$hahmo", katse = "$kohde|kamera" }, { liike = "tyonto", kesto = "$kesto|1.6", maara = 0.18 },
+		{ dt = "$kesto|1.6", hahmo = "$hahmo", ilme = "shokki", reaktio = "!!" },
+		{ dt = "$kesto|1.6", hahmo = "$hahmo", poosi = "sapsahdys", kesto = 0.1, napakka = true, pida = 0.7 },
+		{ dt = "$kesto|1.6", zoomi = 1.25, kesto = 0.06, palaa = 0.9 } },
 }
 
 ---------------------------------------------------------------- peilikuvat

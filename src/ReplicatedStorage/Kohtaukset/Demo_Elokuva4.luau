@@ -166,6 +166,26 @@ L({
 	{ t = "+0.5", kamera = { kohde = "Max", rajaus = "puoli", kulma = "edesta" } },
 	{ t = "+0", kombo = "kameraan", hahmo = "Max" },
 	{ t = "+2", haivytys = "mustaan", kesto = 0.8 },
+
+	-- v4.6: vierellä kävely (walk and talk) + kulkeva ryhmäkuva, vaeltavat taustahahmot, viivästynyt reaktio, makaaminen
+	{ t = "+1.2", valaistus = "elokuva", kesto = 0 },
+	{ t = "+0", hahmo = "Max", siirra = "Alku" },
+	{ t = "+0", hahmo = "Max2_1", siirra = "Alku" },
+	{ t = "+0", hahmo = "Max2_*", vaella = true, sade = 9 },
+	{ t = "+0", hahmo = "Max2_1", vierella = "Max", puoli = "oikea" },
+	{ t = "+0", kamera = { kohde = { "Max", "Max2_1" }, seuraa = true } },
+	{ t = "+0.1", haivytys = "auki", kesto = 0.4 },
+	{ t = "+0.3", hahmo = "Max", kavele = "Juliste_Eteen" },
+	{ t = "+0.4", hahmo = "Max2_1", puhu = "So... we just walk and talk now?" },
+	{ jalkeen = 0.3, hahmo = "Max", puhu = "Yeah. It's called cinema." },
+	{ jalkeen = 0.4, kamera = { kohde = "Max2_1", rajaus = "lahi", kulma = "vino" } },
+	{ t = "+0", kombo = "tajuaa_hitaasti", hahmo = "Max2_1", kohde = "Max", kesto = 1.4 },
+	{ t = "+2", kamera = { kohde = "Max", rajaus = "koko", kulma = "vino" }, liike = "nosto", kesto = 2 },
+	{ t = "+0", hahmo = "Max", makaa = true },
+	{ t = "+0.8", hahmo = "Max", puhu = "Too much cinema." },
+	{ jalkeen = 0.5, hahmo = "Max", nouse = true },
+	{ t = "+0.8", hahmo = "Max2_*", vaella = false },
+	{ t = "+0", haivytys = "mustaan", kesto = 0.8 },
 })
 
 return {

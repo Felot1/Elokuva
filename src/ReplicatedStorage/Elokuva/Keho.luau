@@ -52,6 +52,8 @@ M.nakyvyys = nakyvyys
 local function pysayta(m)
 	local d = C.data(m)
 	d.liike = nil
+	d.vierella = nil
+	d.vaellus = nil
 	if d.kavelyAnim then d.kavelyAnim:Stop(0.15) d.kavelyAnim = nil end
 end
 M.pysayta = pysayta
@@ -349,48 +351,71 @@ local function siirra(m, kohde, ev)
 	r.CFrame = CFrame.lookAt(pos, pos + look.Unit)
 end
 
----------------------------------------------------------------- istuminen
+---------------------------------------------------------------- istuminen ja makaaminen
 -- istu = "Paikka"|Vector3|true: kävelee istuimen viereen (lähemmältä puolelta), kääntyy istuimen suuntaan ja laskeutuu
 -- istumaan liukuen paikalleen (asento = "istuu_rento" pohjaksi, eleet toimivat päällä). true = istuu siihen missä on.
--- nouse = true: pohja pois ja askel istuimen viereen. Istuimen suunta = pisteen LookVector (pisteet katsovat oikeaan suuntaan).
-local function istu(m, ev, i, n)
+-- makaa = "Sanky"|Vector3|true: sama sängylle; hahmo nousee patjan korkeudelle ja käy selälleen pää tyynyn puolelle
+-- (asento = "makaa_selallaan"|"makaa_vatsallaan"|"makaa_kylki"). Pisteen katse osoittaa sängyn jalkopäähän (valmiit huoneet).
+-- nouse = true: pohja pois ja askel istuimen/sängyn viereen. Istuimen suunta = pisteen LookVector.
+local TAVAT = {
+	istu = { avain = "istu", asento = "istuu_rento", sivu = 1.8, kesto = 0.45 },
+	makaa = { avain = "makaa", asento = "makaa_selallaan", sivu = 3.4, kesto = 0.6, sanky = true },
+}
+local function asetu(m, ev, i, n, T)
 	local r = C.juuri(m)
 	local d = C.data(m)
-	local asento = ev.asento or "istuu_rento"
+	local arvo = ev[T.avain]
+	local asento = ev.asento or T.asento
 	local oma = C.ajoId
-	if ev.istu == true then
-		d.istuin = { vierus = r.Position }
+	if arvo == true then
+		d.istuin = { vierus = r.Position, y = r.Position.Y }
 		if C.Ilmaisu then C.Ilmaisu.asetaPohja(m, asento, ev.kesto or 0.4) end
 		return
 	end
-	local o = type(ev.istu) == "string" and (C.etsi(ev.istu) or C.etsiOsa(ev.istu)) or nil
-	local p = (typeof(ev.istu) == "Vector3" and ev.istu) or C.paikka(o)
-	if not p then error("istu: '" .. tostring(ev.istu) .. "' ei löydy") end
+	local o = type(arvo) == "string" and (C.etsi(arvo) or C.etsiOsa(arvo)) or nil
+	local p = (typeof(arvo) == "Vector3" and arvo) or C.paikka(o)
+	if not p then error(T.avain .. ": '" .. tostring(arvo) .. "' ei löydy") end
 	local look = (o and o:IsA("BasePart")) and o.CFrame.LookVector or r.CFrame.LookVector
 	look = Vector3.new(look.X, 0, look.Z)
 	if look.Magnitude < 0.01 then look = Vector3.new(0, 0, -1) end
 	look = look.Unit
 	local oikea = look:Cross(Vector3.yAxis)
 	local y = r.Position.Y
-	local istuin = Vector3.new(p.X, y, p.Z)
-	local sivu = ((r.Position - istuin):Dot(oikea) >= 0) and 1 or -1
-	local vierus = istuin + oikea * (sivu * 1.8)
-	d.istuin = { vierus = vierus }
+	local paikka = Vector3.new(p.X, y, p.Z)
+	local katse = look
+	local nousu = 0
+	if T.sanky then
+		-- tyyny = pisteen katsetta vastapäätä; lantio hieman tyynyn puolelle, kasvot asennon mukaan
+		local tyyny = -look
+		paikka += tyyny * 0.5
+		if asento == "makaa_vatsallaan" then
+			katse = tyyny
+		elseif asento == "makaa_kylki" then
+			katse = tyyny:Cross(Vector3.yAxis)
+		end
+		local _, jalat = C.hahmonMitat(m)
+		local pinta = C.lattia(Vector3.new(paikka.X, jalat + 4, paikka.Z), { m })
+		if pinta then nousu = math.clamp(pinta - jalat, 0, 4) end
+	end
+	local sivu = ((r.Position - paikka):Dot(oikea) >= 0) and 1 or -1
+	local vierus = Vector3.new(p.X, y, p.Z) + oikea * (sivu * T.sivu)
+	d.istuin = { vierus = vierus, y = y }
 	local function laskeudu()
 		if oma ~= C.ajoId then return end
 		local rr = C.juuri(m)
 		if not rr then return end
 		local alkuPos, alkuRot = rr.Position, rr.CFrame.Rotation
-		local loppuRot = CFrame.lookAt(Vector3.zero, look)
-		local kesto = ev.kesto or 0.45
+		local loppuRot = CFrame.lookAt(Vector3.zero, katse)
+		local loppuPos = Vector3.new(paikka.X, alkuPos.Y + nousu, paikka.Z)
+		local kesto = ev.kesto or T.kesto
 		C.tween(function(e)
 			local x = C.juuri(m)
-			if x then x.CFrame = alkuRot:Lerp(loppuRot, math.min(1, e * 1.5)) + alkuPos:Lerp(Vector3.new(istuin.X, alkuPos.Y, istuin.Z), e) end
+			if x then x.CFrame = alkuRot:Lerp(loppuRot, math.min(1, e * 1.5)) + alkuPos:Lerp(loppuPos, e) end
 		end, 0, 1, kesto, "Sine", Enum.EasingDirection.InOut)
 		if C.Ilmaisu then C.Ilmaisu.asetaPohja(m, asento, kesto) end
 	end
-	local rv = Vector3.new(r.Position.X - istuin.X, 0, r.Position.Z - istuin.Z)
-	if rv.Magnitude > 2.4 then
+	local rv = Vector3.new(r.Position.X - paikka.X, 0, r.Position.Z - paikka.Z)
+	if rv.Magnitude > T.sivu + 0.6 then
 		-- kesto = istuutumisen kesto, ei kävelyn (kävelyn tahti: nopeus / kavelytyyli)
 		local ek = table.clone(ev)
 		ek.kesto = nil
@@ -399,21 +424,142 @@ local function istu(m, ev, i, n)
 		laskeudu()
 	end
 end
+local function istu(m, ev, i, n) asetu(m, ev, i, n, TAVAT.istu) end
+local function makaa(m, ev, i, n) asetu(m, ev, i, n, TAVAT.makaa) end
 
 local function nouse(m, ev)
 	local d = C.data(m)
 	local r = C.juuri(m)
 	if C.Ilmaisu then C.Ilmaisu.poistaPohja(m, ev.kesto or 0.35) end
 	local v = d.istuin and d.istuin.vierus
+	local y0 = d.istuin and d.istuin.y
 	d.istuin = nil
-	if r and v and (Vector3.new(v.X - r.Position.X, 0, v.Z - r.Position.Z)).Magnitude > 0.2 then
+	if r and v and ((Vector3.new(v.X - r.Position.X, 0, v.Z - r.Position.Z)).Magnitude > 0.2 or (y0 and math.abs(y0 - r.Position.Y) > 0.05)) then
 		local alku = r.Position
-		local loppu = Vector3.new(v.X, alku.Y, v.Z)
+		local loppu = Vector3.new(v.X, y0 or alku.Y, v.Z)
 		C.tween(function(e)
 			local x = C.juuri(m)
 			if x then x.CFrame = x.CFrame.Rotation + alku:Lerp(loppu, e) end
 		end, 0, 1, (ev.kesto or 0.35) + 0.1, "Sine", Enum.EasingDirection.InOut)
 	end
+end
+
+---------------------------------------------------------------- vierellä kävely (walk and talk) ja vaeltavat taustahahmot
+-- vierella = "Max": hahmo pysyy johtajan vierellä (puoli = "oikea"|"vasen"|"takana"|"takana_oikea"|"takana_vasen",
+-- vali = 2.5) ja kävelee kun johtaja kävelee. Ryhmä jakautuu itsestään. Uusi liikerivi tai vierella = false lopettaa.
+local PUOLET = { oikea = { 1, 0 }, vasen = { -1, 0 }, takana = { 0, -1 }, takana_oikea = { 0.8, -1 }, takana_vasen = { -0.8, -1 } }
+M.PUOLET = PUOLET
+local PUOLIJARJESTYS = { "oikea", "vasen", "takana_oikea", "takana_vasen", "takana" }
+local function vierella(m, ev, i, n)
+	pysayta(m)
+	if ev.vierella == false then return end
+	local j = C.hahmo(ev.vierella)
+	if not (j and C.juuri(j)) then error("vierella: hahmoa '" .. tostring(ev.vierella) .. "' ei löydy") end
+	local puoli = ev.puoli or (n and n > 1 and PUOLIJARJESTYS[((i - 1) % #PUOLIJARJESTYS) + 1]) or "oikea"
+	local jr = C.juuri(j)
+	local lv = Vector3.new(jr.CFrame.LookVector.X, 0, jr.CFrame.LookVector.Z)
+	C.data(m).vierella = { johtaja = j, puoli = PUOLET[puoli] or PUOLET.oikea, vali = ev.vali or 2.5, y = C.juuri(m).Position.Y,
+		edPos = jr.Position, jv = Vector3.zero, suunta = lv.Magnitude > 0.01 and lv.Unit or Vector3.new(0, 0, -1), paikallaan = 0 }
+end
+
+-- paikka johtajan vieressä: sivut suhteessa johtajan kulkusuuntaan (pysähtyessä viimeiseen suuntaan)
+function M.vierusPaikka(jp, suunta, puoli, vali)
+	local oikea = suunta:Cross(Vector3.yAxis)
+	return jp + oikea * (puoli[1] * vali) + suunta * (puoli[2] * vali)
+end
+
+local function paivitaVierella(dts)
+	if dts <= 0 then return end
+	for m, d in pairs(C.hahmoData) do
+		local V = d.vierella
+		local r = V and not d.liike and m.Parent and C.juuri(m)
+		local jr = r and V.johtaja.Parent and C.juuri(V.johtaja)
+		if jr then
+			local jp = jr.Position
+			V.jv = V.jv:Lerp((jp - V.edPos) / dts, math.min(1, dts * 8))
+			V.edPos = jp
+			local jv = Vector3.new(V.jv.X, 0, V.jv.Z)
+			if jv.Magnitude > 0.5 then V.suunta = jv.Unit end
+			local kohde = M.vierusPaikka(jp, V.suunta, V.puoli, V.vali)
+			local pos = r.Position
+			local ero = Vector3.new(kohde.X - pos.X, 0, kohde.Z - pos.Z)
+			-- nopeus = johtajan nopeus + korjaus eroon, katto 20 nastaa/s (juoksu)
+			local v = jv + ero * 2.5
+			if v.Magnitude > 20 then v = v.Unit * 20 end
+			if ero.Magnitude < 0.15 and jv.Magnitude < 0.3 then v = Vector3.zero end
+			local nop = v.Magnitude
+			local rot = r.CFrame.Rotation
+			if nop > 0.6 then
+				rot = rot:Lerp(CFrame.lookAt(Vector3.zero, v.Unit), math.min(1, dts * 10))
+				V.paikallaan = 0
+				if not V.anim then
+					V.anim = C.soita(m, nop > 13 and "juoksu" or "kavely", true, math.clamp(nop / 10, 0.3, 2.5), Enum.AnimationPriority.Movement)
+					d.kavelyAnim = V.anim
+				elseif math.abs((V.animNop or 0) - nop) > 0.8 then
+					C.animNopeus(m, V.anim, math.clamp(nop / 10, 0.3, 2.5))
+				end
+				V.animNop = nop
+			else
+				V.paikallaan += dts
+				if V.anim and V.paikallaan > 0.2 then
+					V.anim:Stop(0.25)
+					if d.kavelyAnim == V.anim then d.kavelyAnim = nil end
+					V.anim = nil
+				end
+			end
+			pos += v * dts
+			r.CFrame = rot + Vector3.new(pos.X, V.y, pos.Z)
+		end
+	end
+end
+
+-- vaella = true | {"P1","P2",...}: taustahahmo kävelee satunnaisiin kohtiin (sade = 10 aloituspaikasta tai listan pisteisiin),
+-- pitää taukoja (tauko = {1, 4} s) ja jatkaa, kunnes tulee uusi liikerivi tai vaella = false. Sama siemen = sama reitti.
+local function vaella(m, ev, i)
+	local d = C.data(m)
+	pysayta(m)
+	d.vaellus = nil
+	if ev.vaella == false then return end
+	local r = C.juuri(m)
+	local oma, tunnus = C.ajoId, {}
+	local siemen = (ev.siemen or 0) * 7919 + #m.Name * 131 + (i or 1) * 17
+	for c in m.Name:gmatch(".") do siemen += string.byte(c) end
+	local rnd = Random.new(siemen)
+	local tauko = type(ev.tauko) == "table" and ev.tauko or { 1, 4 }
+	local V = { tunnus = tunnus, keski = r.Position, sade = ev.sade or 10, pisteet = type(ev.vaella) == "table" and ev.vaella or nil }
+	d.vaellus = V
+	local _, jalat = C.hahmonMitat(m)
+	local params = esteParams()
+	local askel
+	askel = function()
+		if oma ~= C.ajoId or d.vaellus ~= V or not m.Parent then return end
+		local rr = C.juuri(m)
+		local kohde
+		for _ = 1, 8 do
+			local ehdokas
+			if V.pisteet then
+				ehdokas = haeKohde(V.pisteet[rnd:NextInteger(1, #V.pisteet)])
+			else
+				local a, rr2 = rnd:NextNumber(0, math.pi * 2), V.sade * math.sqrt(rnd:NextNumber(0.1, 1))
+				ehdokas = V.keski + Vector3.new(math.cos(a) * rr2, 0, math.sin(a) * rr2)
+			end
+			if ehdokas and (Vector3.new(ehdokas.X - rr.Position.X, 0, ehdokas.Z - rr.Position.Z)).Magnitude > 2 and not este(rr.Position, ehdokas, jalat, params) then
+				kohde = ehdokas
+				break
+			end
+		end
+		local ek = { nopeus = ev.nopeus or rnd:NextNumber(5, 7.5), kavelytyyli = ev.kavelytyyli, reitinhaku = false }
+		if kohde then
+			liiku(m, { kohde }, 8, ek, "kavely", nil, nil, function()
+				if d.vaellus == V then C.viive(rnd:NextNumber(tauko[1], tauko[2]), askel) end
+			end)
+			-- liiku pysäyttää vanhan liikkeen; vaellus jatkuu
+			d.vaellus = V
+		else
+			C.viive(rnd:NextNumber(tauko[1], tauko[2]), askel)
+		end
+	end
+	C.viive(rnd:NextNumber(0, tauko[2] * 0.6), askel)
 end
 
 ---------------------------------------------------------------- koko
@@ -915,7 +1061,10 @@ function M.init(c)
 	C = c
 	C.nakyvyys = nakyvyys
 
-	C.kun("paivitys", function(dts) paivitaLiikkeet(dts) end)
+	C.kun("paivitys", function(dts)
+		paivitaLiikkeet(dts)
+		paivitaVierella(dts)
+	end)
 	task.defer(function() C.kun("kamera", valvo) end)
 	C.kun("jalkisim", function()
 		for o, p in pairs(pitelyt) do
@@ -987,7 +1136,7 @@ function M.init(c)
 
 	C.parametrit({ "nopeus", "kesto", "looppi", "animnopeus", "animaatio", "lahelle", "hajonta", "maasto", "reitinhaku", "pehmea", "kavelytyyli", "taso", "kohde", "asento",
 		"poly", "isku", "voima", "paikalleen", "kasi", "siirto", "esine", "lapinakyvyys", "valahdys", "maara", "sade", "muoto", "vali",
-		"kohti", "siemen", "piilotapohja", "hajontakulma", "tyyli", "vari", "paikka" })
+		"kohti", "siemen", "piilotapohja", "hajontakulma", "tyyli", "vari", "paikka", "tauko" })
 
 	C.rekisteroiHahmo("kavele", function(m, ev, id, i, n) liiku(m, ev.kavele, 8, ev, "kavely", i, n) end)
 	C.rekisteroiHahmo("juokse", function(m, ev, id, i, n) liiku(m, ev.juokse, 16, ev, "juoksu", i, n) end)
@@ -995,6 +1144,9 @@ function M.init(c)
 	C.rekisteroiHahmo("siirra", function(m, ev) siirra(m, ev.siirra, ev) end)
 	C.rekisteroiHahmo("istu", function(m, ev, id, i, n) istu(m, ev, i, n) end)
 	C.rekisteroiHahmo("nouse", function(m, ev) nouse(m, ev) end)
+	C.rekisteroiHahmo("makaa", function(m, ev, id, i, n) makaa(m, ev, i, n) end)
+	C.rekisteroiHahmo("vierella", function(m, ev, id, i, n) vierella(m, ev, i, n) end)
+	C.rekisteroiHahmo("vaella", function(m, ev, id, i) vaella(m, ev, i) end)
 	C.rekisteroiHahmo("anim", function(m, ev, id)
 		local t = C.soita(m, ev.anim, ev.looppi, ev.animnopeus)
 		if t and ev.kesto then C.viive(ev.kesto, function() t:Stop(0.2) end) end
@@ -1028,8 +1180,19 @@ function M.init(c)
 			if ev.joukko and not C.hahmo(ev.joukko) then v("joukko: pohjahahmoa '" .. tostring(ev.joukko) .. "' ei löydy") end
 			return
 		end
-		if type(ev.istu) == "string" and not (C.etsi(ev.istu) or C.etsiOsa(ev.istu)) then v("istu: '" .. ev.istu .. "' ei löydy") end
-		if ev.istu ~= nil and type(ev.asento) == "string" and not C.K.POOSIT[ev.asento] then v("istu: tuntematon asento '" .. ev.asento .. "'") end
+		for _, a in ipairs({ "istu", "makaa" }) do
+			if type(ev[a]) == "string" and not (C.etsi(ev[a]) or C.etsiOsa(ev[a])) then v(a .. ": '" .. ev[a] .. "' ei löydy") end
+			if ev[a] ~= nil and type(ev.asento) == "string" and not C.K.POOSIT[ev.asento] then v(a .. ": tuntematon asento '" .. ev.asento .. "'") end
+		end
+		if type(ev.vierella) == "string" and not C.hahmo(ev.vierella) then v("vierella: hahmoa '" .. ev.vierella .. "' ei löydy") end
+		if ev.vierella ~= nil and ev.puoli ~= nil and not PUOLET[ev.puoli] then
+			v("vierella: tuntematon puoli '" .. tostring(ev.puoli) .. "' (oikea, vasen, takana, takana_oikea, takana_vasen)")
+		end
+		if type(ev.vaella) == "table" then
+			for _, x in ipairs(ev.vaella) do
+				if type(x) == "string" and not C.etsiMika(x) then v("vaella: pistettä '" .. x .. "' ei löydy") end
+			end
+		end
 		for _, kentta in ipairs({ "kavele", "juokse", "siirra" }) do
 			local arvo = ev[kentta]
 			if arvo ~= nil then

@@ -502,20 +502,25 @@ local function laajenna(tapahtumat)
 				warn(("Tapahtuma #%d: tuntematon kombo '%s'"):format(n, tostring(ev.kombo)))
 				return
 			end
+			-- "$nimi" = kombotapahtuman arvo, "$nimi|oletus" = oletusarvolla (myös dt:ssä, esim. dt = "$kesto|1.6")
+			local function arvo(v)
+				if type(v) == "string" and v:sub(1, 1) == "$" then
+					local nimi, oletus = v:match("^%$([%w_]+)|(.*)$")
+					if not nimi then nimi = v:sub(2) end
+					v = ev[nimi]
+					if v == nil and oletus then v = tonumber(oletus) or oletus end
+				end
+				return v
+			end
 			for _, osa in ipairs(k) do
 				local uusi = {}
 				for a, v in pairs(osa) do
-					-- "$nimi" = kombotapahtuman arvo, "$nimi|oletus" = oletusarvolla
-					if type(v) == "string" and v:sub(1, 1) == "$" then
-						local nimi, oletus = v:match("^%$([%w_]+)|(.*)$")
-						if not nimi then nimi = v:sub(2) end
-						v = ev[nimi]
-						if v == nil and oletus then v = tonumber(oletus) or oletus end
-					end
+					v = arvo(v)
 					if a ~= "dt" and v ~= nil then uusi[a] = v end
 				end
+				local dt = tonumber(arvo(osa.dt)) or 0
 				-- virheellinen t (esim. t = "abc") siirtyy osille, jotta tarkistus huomaa sen
-				if ev.t == nil or type(ev.t) == "number" then uusi.t = (ev.t or 0) + (osa.dt or 0) else uusi.t = ev.t end
+				if ev.t == nil or type(ev.t) == "number" then uusi.t = (ev.t or 0) + dt else uusi.t = ev.t end
 				lisaa(uusi, n, syvyys + 1)
 			end
 		else

@@ -216,3 +216,38 @@ Koottu syyskuussa 2026 noin 30 lähteestä: retentio- ja algoritmitutkimukset, e
 - Tyyli: [DevForum: Player Outliner](https://devforum.roblox.com/t/player-outliner-add-a-cartoony-style-to-your-games-players/1800013), [DevForum: cartoony lighting](https://devforum.roblox.com/t/lighting-settings-for-cartoony-style/2167959), [Animation Mentor: exaggeration](https://www.animationmentor.com/blog/exaggeration-the-12-basic-principles-of-animation/), [Lexraa: sigma meme](https://lexraa.com/sigma-meme-meaning/)
 - Lavastus: [Film Lifestyle: set dressing](https://filmlifestyle.com/set-dressing-guide/), [StudioBinder: set dressing](https://www.studiobinder.com/blog/set-dressing-definition/)
 - Aiheet ja trendit: [Mobicip: POV trend](https://www.mobicip.com/blog/inside-the-pov-trend-kids-short-videos), [Wikipedia: Steal a Brainrot](https://en.wikipedia.org/wiki/Steal_a_Brainrot), [Bloomberg: Steal a Brainrot imitators](https://www.bloomberg.com/news/articles/2026-03-24/roblox-s-hit-game-steal-a-brainrot-battles-its-many-imitators), [Wavel: Roblox TTS memes](https://wavel.ai/solutions/text-to-speech/roblox-text-to-speech)
+
+## Tutkimus 2026, osa 2: trendit, liike ja lavastus (syyskuu 2026)
+
+### Mitä pelataan nyt (aiheet parodioihin)
+- **25.9.2026 pelatuin on Steal An Egg** (1,9 milj. samanaikaista). **Brookhaven RP** on yhä kärjessä kuuden vuoden jälkeen, ja **Grow a Garden** ja **99 Nights in the Forest** ovat edelleen suuria. 99 Nightsin huippu oli 14,2 miljoonaa. (Lavaste `metsa`: nuotio, puut, yö.)
+- **Anomaliakauhu nousee** (Animal Hospital ja "spot the anomaly" -pelit Exit 8:n tyyliin), samoin **backrooms- ja liminaalitilat**. Anomaliavideo on valmis Shorts-muoto: katsoja etsii muutosta, katsoo uudelleen ja kirjoittaa kommentin. (Pohja `anomalia`, tila `backrooms`.)
+- Brookhaven-tarinoiden suosikkiasetelmat ovat **rikas vs. köyhä**, koulubussi ja koti. Story-pelit alkavat tyypillisesti koulubussista. (Pohja `rikas_koyha`, tila `bussi`.)
+- Brookhaven-tarinoiden neuvo on pitää hahmot liikkeessä: rekvisiittaa, istumista pöydän ääressä ja toimintaa. (`istu`, `vierella`, `vaella`, `ota`.)
+
+### Rakenne: siemen ja palkkio
+- Koukku → tilanne → palkkio → kehotus. Aloita jännitteestä, älä pohjustuksesta.
+- **Istuta yksityiskohta**, jonka huomaa vasta toisella katsomisella. Parhaat loput tekevät ensimmäisestä kuvasta uudelleen merkityksellisen, eli video on silmukka. (Pohja `anomalia` perustuu tähän.)
+
+### Komiikan ajoitus
+- Tauko ennen punchlinea nostaa odotusta. Pidä poosi hetken pidempään.
+- **Yllätysgagissa jätä ennakointi tarkoituksella pois.**
+- **Viivästynyt reaktio (slow burn):** hahmo tajuaa vasta hetken päästä. Ilmeetön pito, joka kestää vähän liian pitkään, on vakiokeino. (`kombo = "tajuaa_hitaasti"`.)
+- **Reaktiokuva kantaa usein punchlinen.** Ajoitus ratkaisee: liian aikaisin näyttää virheeltä, liian myöhään viiveeltä. (`asetukset.reaktiokamera`.)
+
+### Kuvaus
+- **Yleiskuva (establishing shot)** avaa kohtauksen: se näyttää paikan, tunnelman ja maantieteen. Yläkulma sopii isoihin tiloihin ja joukkoihin. (`kamera = { tila = "Luokka" }`.)
+- **Walk and talk:** kamera kulkee edellä kasvot kohti, ja hahmojen välinen linja pysyy samalla puolella. Kävelytahti seuraa dialogin rytmiä. Liike tekee selittävästäkin dialogista kiinnostavaa. (`vierella` + ryhmäkuva `seuraa = true`.)
+
+### Lavastus ja valaistus
+- **Taustahahmot tekevät maailmasta uskottavan.** Ilman elämää ympärillä kohtaus lässähtää. (`vaella`.)
+- **Näkyvät valonlähteet:** lamput, ikkunat ja TV. Käytä yhtä hallitsevaa lähdettä, yhtä tai kahta täytettä ja muutamaa korostusta. Taustan pieni lämmin valopiste tuo värikontrastia.
+- **Ikkunanäkymät:** elokuvissa ikkunan takana on maalattu tai valaistu tausta (translight), usein päivä- ja yöversiona. Tyhjä taivas ikkunassa paljastaa lavasteen. (`ikkunanakyma`.)
+- **Siluetti ja kontrasti:** poosin pitää erottua taustasta. Hahmo ei saa sulautua samanväriseen taustaan. (Ääriviivat, reunavalo, värikäs hahmo neutraalia seinää vasten.)
+
+### Lähteet (osa 2)
+- Trendit: [Sportskeeda: best Roblox games (September 2026)](https://www.sportskeeda.com/roblox-news/best-roblox-games-to-play-right-now), [GGAID: most played](https://www.ggaid.com/roblox/top-games), [Wikipedia: List of Roblox games](https://en.wikipedia.org/wiki/List_of_Roblox_games), [Endsights: Backrooms on Roblox](https://endsights.com/backrooms-roblox), [Tech2Geek: Roblox horror 2026](https://www.tech2geek.net/15-best-roblox-horror-games-to-play-in-2026/), [Wikipedia: The Exit 8](https://en.wikipedia.org/wiki/The_Exit_8), [Roblox Wiki: Story game](https://roblox.fandom.com/wiki/Story_game), [Eloboost: Brookhaven roleplay tips](https://eloboost24.eu/blog/brookhaven-rp-roleplay-tips-how-to-create-better-stories)
+- Rakenne: [Teleprompter: go viral on Shorts 2026](https://www.teleprompter.com/blog/how-to-go-viral-on-youtube-shorts), [Stratboost: Shorts script template](https://www.stratboost.ai/blogs/youtube-shorts-script-template/), [Influencers Time: hook, pacing, payoff](https://www.influencers-time.com/youtube-shorts-discovery-structuring-hook-pacing-and-payoff/)
+- Ajoitus: [Educational Voice: animation for comedy](https://educationalvoice.co.uk/animation-for-comedy/), [Fiveable: timing for comedic effect](https://fiveable.me/2d-animation/unit-10/manipulating-timing-spacing-comedic-dramatic-effect/study-guide/VThqosnSzDJFFmO6), [StudioBinder: reaction shot](https://www.studiobinder.com/blog/what-is-a-reaction-shot-definition/), [Wikipedia: Reaction shot](https://en.wikipedia.org/wiki/Reaction_shot), [LBB: cutting for comedy](https://lbbonline.com/news/cutting-for-comedy-the-art-of-crafting-a-funny-moment)
+- Kuvaus: [StudioBinder: walk and talk](https://www.studiobinder.com/blog/what-is-walk-and-talk/), [No Film School: blocking a conversation](https://nofilmschool.com/blocking-a-conversation), [SpotlightFX: establishing shot](https://spotlightfx.com/blog/what-is-an-establishing-shot), [MasterClass: high-angle shot](https://www.masterclass.com/articles/high-angle-shot-explained)
+- Lavastus: [CGWire: background characters](https://blog.cg-wire.com/background-characters-animation/), [Artlist: practical lighting](https://artlist.io/blog/practical-lighting/), [Omegarender: interior lighting](https://omegarender.com/3d-interior-lighting), [Wikipedia: Translight](https://en.wikipedia.org/wiki/Translight), [Animworks: silhouette](https://anim.works/silhouette-in-animation/)

@@ -1,7 +1,8 @@
 -- Elokuva.Kamera – kamerat: kamera-osat, hahmoon suhteutetut kuvakoot ja kulmat, olan yli, POV, seuranta,
 -- kiertävä kamera, siirtymät (pyyhkäisy, zoomi, pyöräys, välähdys, musta), zoomi-isku, ajo, käsivara,
 -- kallistus, tärähdys, syväterävyys (tarkennus, liukuva tarkennus), vertigo (dolly zoom), ryhmäkuva (kohde = {"A","B"}),
--- nimetyt kameraliikkeet (liike = "kaari"|"nosto"|"tyonto"...) ja kamerarata (rata = {"K1","K2","K3"}).
+-- nimetyt kameraliikkeet (liike = "kaari"|"nosto"|"tyonto"...), kamerarata (rata = {"K1","K2","K3"}),
+-- yleiskuva tilasta (kamera = { tila = "Luokka" }) ja reaktiokamera (asetukset.reaktiokamera).
 local M = {}
 local C
 local Lighting = game:GetService("Lighting")
@@ -160,7 +161,9 @@ function M.laske(spec)
 		akseli = Vector3.new(akseli.X, 0, akseli.Z).Unit
 		local normaali = akseli:Cross(Vector3.yAxis)
 		katse = Vector3.new(katse.X, 0, katse.Z)
-		local vertailu = (katse.Magnitude > 0.35 * #mallit) and katse or (S.base.Position - keski)
+		-- katseet linjan suuntaisesti (jonossa kävely) -> puoli ei ratkea katseesta, pysytään kameran puolella (ei hyppyä)
+		local vertailu = S.base.Position - keski
+		if katse.Magnitude > 0.35 * #mallit and math.abs(katse.Unit:Dot(normaali)) > 0.3 then vertailu = katse end
 		eteen = (vertailu:Dot(normaali) >= 0) and normaali or -normaali
 		-- kuvan leveys: hahmojen hajonta linjalla (vino kulma kaventaa) + hahmon leveys
 		local lo, hi = math.huge, -math.huge
@@ -210,6 +213,55 @@ function M.laske(spec)
 		end
 	end
 	return CFrame.lookAt(pos, aim), m, raj, (aim - pos).Magnitude
+end
+
+---------------------------------------------------------------- yleiskuva tilasta (establishing shot)
+-- spec.tila = huoneen nimi (L:huone / L:valmisHuone) tai alueen nimi (L:valmisAlue -> ryhmä "<nimi>_Alue").
+-- Huone: kamera nurkassa katon rajassa, katse huoneen poikki. Alue: ylhäältä vinosti (korkeus astetta, etaisyys).
+-- nurkka = "etu_oikea" (oletus) | "etu_vasen" | "taka_oikea" | "taka_vasen" (huoneen omissa suunnissa, etu = -Z)
+local NURKAT = { etu_oikea = { 1, -1 }, etu_vasen = { -1, -1 }, taka_oikea = { 1, 1 }, taka_vasen = { -1, 1 } }
+M.NURKAT = NURKAT
+
+local function tilaRyhma(nimi)
+	local g = C.etsiOsa(nimi)
+	if g and g:IsA("Model") and g:FindFirstChild("Lattia") then return g, true end
+	local a = C.etsiOsa(tostring(nimi) .. "_Alue")
+	if a and a:IsA("Model") then return a, false end
+	if g and g:IsA("Model") then return g, false end
+	return nil, false
+end
+M.tilaRyhma = tilaRyhma
+
+function M.tilaKuva(spec)
+	local g, sisa = tilaRyhma(spec.tila)
+	if not g then error("kamera.tila: tilaa '" .. tostring(spec.tila) .. "' ei löydy") end
+	local nk = NURKAT[spec.nurkka or "etu_oikea"] or NURKAT.etu_oikea
+	if sisa then
+		local lattia = g:FindFirstChild("Lattia")
+		local pk = lattia.Size.Y
+		local hx, hz = (lattia.Size.X - 2 * pk) / 2, (lattia.Size.Z - 2 * pk) / 2
+		local H = 0
+		for _, p in ipairs(g:GetChildren()) do
+			if p:IsA("BasePart") and p.Name:find("^Seina_") and not p.Name:find("_Yla$") then H = math.max(H, p.Size.Y) end
+		end
+		if H == 0 then H = 10 end
+		local b = CFrame.new(lattia.Position.X, lattia.Position.Y + pk / 2, lattia.Position.Z) * lattia.CFrame.Rotation
+		local pos = (b * CFrame.new(nk[1] * (hx - 1.2), math.min(H - 0.9, H * 0.82), nk[2] * (hz - 1.2))).Position
+		-- katse hieman keskipisteen ohi: koko huone ja lattia kuvaan
+		local aim = (b * CFrame.new(-nk[1] * hx * 0.15, H * 0.2, -nk[2] * hz * 0.15)).Position
+		if not spec.lapi then pos = esteeton(aim, pos) end
+		return CFrame.lookAt(pos, aim)
+	end
+	local cf, koko = g:GetBoundingBox()
+	local maa = cf.Position.Y - koko.Y / 2
+	local keski = Vector3.new(cf.Position.X, maa + 2, cf.Position.Z)
+	local vaaka = cf.Rotation * Vector3.new(nk[1] * koko.X, 0, nk[2] * koko.Z)
+	vaaka = Vector3.new(vaaka.X, 0, vaaka.Z)
+	vaaka = vaaka.Magnitude > 0.01 and vaaka.Unit or Vector3.new(0, 0, -1)
+	local e = math.rad(math.clamp(spec.korkeus or 30, 5, 85))
+	local tanL = math.tan(math.rad(S.fov) / 2) * kuvasuhde() -- vaakasuora puolikulma
+	local dist = spec.etaisyys or math.max(20, 0.3 * math.sqrt(koko.X ^ 2 + koko.Z ^ 2) / tanL)
+	return CFrame.lookAt(keski + (vaaka * math.cos(e) + Vector3.yAxis * math.sin(e)) * dist, keski)
 end
 
 ---------------------------------------------------------------- nimetyt kameraliikkeet ja kamerarata (puhdas laskenta, testattavissa)
@@ -320,6 +372,7 @@ local function leikkaus(ev)
 	local liuku, tyyli = ev.liuku, ev.tyyli
 	local k = ev.kamera
 	local oliLeikkaus = true
+	S.kohde, S.lahikuva = nil, false
 	palautaPov()
 	if type(k) == "string" then
 		local kf = C.kansio("Kamerat")
@@ -344,9 +397,14 @@ local function leikkaus(ev)
 				asetaStaattinen(M.olanYli(k), liuku, tyyli)
 			end
 			local B = k.kohde and C.hahmo(k.kohde)
+			S.kohde, S.lahikuva = B, true
 			autoDof(B, B and 0.3, ev)
+		elseif k.tila then
+			asetaStaattinen(M.tilaKuva(k), liuku, tyyli)
+			autoDof(nil, nil, ev)
 		else
 			local cf, m, raj = M.laske(k)
+			if type(k.kohde) ~= "table" then S.kohde, S.lahikuva = m, raj.kohta == "paa" end
 			if k.seuraa then
 				asetaMoodi(function() return (M.laske(k)) end, liuku, tyyli, k.pehmeys or 7)
 			else
@@ -578,6 +636,44 @@ function M.automaattiPuhe(m)
 	end)
 end
 
+-- reaktiokamera (asetukset.reaktiokamera = true | { rajaus = "lahi", kesto = 1.1, palaa = true }): reaktiomerkki
+-- (reaktio = "!") leikkaa reagoijan lähikuvaan ja palaa kesto sekunnin jälkeen edelliseen kuvaan (cutaway), ellei välissä
+-- ole muuta leikkausta. Samalle hetkelle kirjoitettu leikkaus voittaa; jo lähikuvassa oleva reagoija ei tarvitse insertiä.
+-- Samaan aikaan reagoivat hahmot tulevat yhteiseen kuvaan. Zoomi-isku (esim. reaktiokombon) jatkuu insertissä.
+local reakt = { jono = {} }
+function M.automaattiReaktio(m)
+	local as = C.asetukset.reaktiokamera
+	if not as or C.esikelaus then return end
+	table.insert(reakt.jono, m)
+	if #reakt.jono > 1 then return end
+	local t0 = C.aika()
+	local oma = C.ajoId
+	C.viive(0.03, function()
+		local lista = reakt.jono
+		reakt.jono = {}
+		if oma ~= C.ajoId or (S.viimeLeikkaus or -1) >= t0 - 0.05 then return end
+		if #lista == 1 and S.kohde == lista[1] and S.lahikuva then return end
+		local o = type(as) == "table" and as or {}
+		local nimet = {}
+		for _, x in ipairs(lista) do
+			if not table.find(nimet, x.Name) then table.insert(nimet, x.Name) end
+		end
+		local ennen = { base = S.base, moodi = S.moodi, kohde = S.kohde, lahikuva = S.lahikuva, tarkennus = S.tarkennus, liike = S.liike }
+		local spec = #nimet == 1 and { kohde = nimet[1], rajaus = o.rajaus or "lahi", kulma = "vino" } or { kohde = nimet, rajaus = "puoli" }
+		leikkaus({ kamera = spec, zoomi = false })
+		local insertti = S.viimeLeikkaus
+		if o.palaa == false then return end
+		C.viive(o.kesto or 1.1, function()
+			if oma ~= C.ajoId or S.viimeLeikkaus ~= insertti then return end
+			-- takaisin edelliseen kuvaan (liike jatkuu kuin kuva olisi pyörinyt koko ajan)
+			peruTw("base")
+			S.base, S.moodi, S.kohde, S.lahikuva, S.tarkennus, S.liike = ennen.base, ennen.moodi, ennen.kohde, ennen.lahikuva, ennen.tarkennus, ennen.liike
+			if S.moodi then S.moodi.blend, S.moodi.eka = nil, true end
+			S.viimeLeikkaus = C.aika()
+		end)
+	end)
+end
+
 function M.heilunta(voima, kesto)
 	S.heilunta = { voima = voima, loppu = os.clock() + kesto, kesto = kesto }
 end
@@ -678,7 +774,9 @@ function M.init(c)
 	C = c
 	C.kun("palauta", function()
 		auto = { n = 0 }
+		reakt.jono = {}
 		S.viimeLeikkaus = nil
+		S.kohde, S.lahikuva = nil, false
 	end)
 
 	C.kun("valmistele", function(kohtaus, as)
@@ -762,11 +860,13 @@ function M.init(c)
 					v("kamera." .. a .. ": '" .. tostring(k[a]) .. "' ei löydy")
 				end
 			end
-			if not (k.kohde or k.yli or k.pov) then v("kamera-taulukosta puuttuu kohde/yli/pov") end
+			if not (k.kohde or k.yli or k.pov or k.tila) then v("kamera-taulukosta puuttuu kohde/yli/pov/tila") end
+			if k.tila ~= nil and not tilaRyhma(k.tila) then v("kamera.tila: tilaa '" .. tostring(k.tila) .. "' ei löydy (huoneen tai alueen nimi)") end
+			if k.nurkka ~= nil and not NURKAT[k.nurkka] then v("tuntematon nurkka '" .. tostring(k.nurkka) .. "' (etu_oikea, etu_vasen, taka_oikea, taka_vasen)") end
 			if k.rajaus and not RAJAUS[k.rajaus] then v("tuntematon rajaus '" .. tostring(k.rajaus) .. "'") end
 			if k.kulma and not KULMAT[k.kulma] then v("tuntematon kulma '" .. tostring(k.kulma) .. "'") end
 			for a in pairs(k) do
-				if not ({ kohde = 1, rajaus = 1, kulma = 1, suunta = 1, korkeus = 1, etaisyys = 1, sommittelu = 1, seuraa = 1, pehmeys = 1, yli = 1, pov = 1, puoli = 1, vali = 1, lapi = 1, tarkka = 1, yla = 1 })[a] then
+				if not ({ kohde = 1, rajaus = 1, kulma = 1, suunta = 1, korkeus = 1, etaisyys = 1, sommittelu = 1, seuraa = 1, pehmeys = 1, yli = 1, pov = 1, puoli = 1, vali = 1, lapi = 1, tarkka = 1, yla = 1, tila = 1, nurkka = 1 })[a] then
 					v("tuntematon kamera-avain '" .. tostring(a) .. "'")
 				end
 			end

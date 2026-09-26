@@ -1042,6 +1042,7 @@ end
 function M.reaktio(m, ev, onLisa)
 	local head = m:FindFirstChild("Head") or C.juuri(m)
 	if not head then return end
+	if C.asetukset.reaktiokamera and ev.kamera == nil and C.Kamera and C.Kamera.automaattiReaktio then C.Kamera.automaattiReaktio(m) end
 	local spec = C.K.REAKTIOT[ev.reaktio] or { tostring(ev.reaktio) }
 	for _, k in ipairs(reaktiot) do
 		if k.m == m and k.l.Parent then k.l:Destroy() end
