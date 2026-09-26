@@ -556,6 +556,18 @@ local function elavoita(dts)
 	for m, s in pairs(tilat) do
 		if s.johto and math.abs(s.johto) > 0.001 then paat[m] = CFrame.Angles(0, s.johto, 0) * (paat[m] or I) end
 	end
+	-- vapaa katse: paikallaan oleva hahmo, jolla ei ole katsetta eikä puhetta, vilkuilee välillä hieman sivuille
+	if C.asetukset.elavoitys ~= false and fo then
+		for _, m in ipairs(fo:GetChildren()) do
+			local s = tilat[m]
+			if m:IsA("Model") and not paat[m] and not (s and s.kw > 0.05) then
+				local vaihe = (#m.Name * 2.71) % 10
+				local ya = math.noise(aika * 0.22, vaihe) * rad(14)
+				local pi = math.noise(aika * 0.18, vaihe + 3) * rad(5)
+				paat[m] = CFrame.Angles(pi, ya, 0)
+			end
+		end
+	end
 	for m, cf in pairs(paat) do
 		local r = m.Parent and rigi(m)
 		if r and r.nivel.paa then lisaaNiveleen(r, "paa", cf) end

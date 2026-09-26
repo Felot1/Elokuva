@@ -86,6 +86,23 @@ Rytmi: nopeakaan tempo ei tarkoita, että jokainen kuva on 0,5 s. Katsojan pitä
 - Setup (kuka ja mitä hän haluaa) → menetys → yksinäisyys (`istuu_surullinen`, sade) → käänne (joku palaa, `helpotus`) → tunnekuva ja teksti.
 - Tekstitys kantaa tarinan; musiikki editissä ("emotional piano", "sad violin").
 
+## Koukkukirjasto (otsikko + ensimmäinen kuva)
+
+Otsikko on 5–10 sanaa ja herättää kysymyksen. Ensimmäinen kuva näyttää jo lopputuloksen tai konfliktin.
+
+| Formaatti | Otsikko-esimerkki | Ensimmäinen kuva |
+|---|---|---|
+| POV | "POV: you forgot it's picture day" | lähikuva, `ilme = "jahmettynyt"` |
+| Lopputulos ensin | "How did I end up like this? 💀" | lopputilanne + `valikortti = "5 MINUTES EARLIER"` (pohja `reaktio`) |
+| Odotus vs. todellisuus | "Expectation vs reality" | itsevarma poosi, matala kamera |
+| Haaste / panokset | "Only 1% can do this..." | haastaja osoittaa, laskuri `TRY 1 / 3` (pohja `haaste`) |
+| "When…" -samaistuminen | "When the teacher says 'find a partner'" | yksinäinen hahmo, muut pareittain |
+| Kielto | "Never do this at school 😭" | juuri se teko alkamassa |
+| Kysymys katsojalle | "Would you help him?" | pulmatilanne, loppu jää auki (kommentit) |
+| Tyyppiesittely | "Types of students in class" | `esittely = "THE SLEEPER"`, sitten seuraava tyyppi |
+
+Loppu: joko punchline + `meemiloppu` tai looppi alkukuvaan (sama kulma ja ilme). Kysymysformaatissa jätä tarkoituksella keskeneräiseksi, jotta kommentteja kertyy.
+
 ## Nauhoitus pehmeäksi (60 fps)
 
 - Studio: File → Studio Settings → Rendering: Framerate Manager / FPS-raja vähintään 60. Grafiikkataso korkeimmaksi (Edit Quality Level 21) ja Future-valaistus (`T.valaistus`).

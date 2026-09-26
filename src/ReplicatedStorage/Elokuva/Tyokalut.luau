@@ -1116,7 +1116,7 @@ end
 
 ---------------------------------------------------------------- kohtauspohjat (käsikirjoitusrakenne valmiina, vaihda repliikit)
 -- T.pohja(tyyppi, nimi, { hahmot = {"A","B","C"}, otsikko = "..." }) -> kirjoittaa Kohtaukset.<nimi> ja palauttaa lähteen
--- tyypit: pov_koulu, odotus_todellisuus, dialogi, sad_story. {A}/{B}/{C} korvataan hahmojen nimillä.
+-- tyypit: pov_koulu, odotus_todellisuus, dialogi, sad_story, reaktio (lopputulos ensin + takauma), haaste (3 yritystä). {A}/{B}/{C} korvataan hahmojen nimillä.
 local ASETUKSET = 'pystyruutu = true, aloitaMustasta = true, valaistus = "%s", kasvovalot = true, kasivara = 0.25,\n\t\tsiansaksa = true, kuuntelijat = true, automaattikamera = true, elavakamera = true, puhe_eleet = true, otsikko = "%s"'
 local POHJAT = {
 	pov_koulu = { valaistus = "sisatila", otsikko = "POV: you didn't do the homework 💀", rivit = [==[
@@ -1186,6 +1186,61 @@ local POHJAT = {
 		{ t = 12.0, kamera = { kohde = "{B}", rajaus = "erlahi", kulma = "edesta" } },
 		{ t = 12.4, hahmo = "{B}", ilme = "bruh", katse = "kamera" },
 		{ t = 13.6, kombo = "meemiloppu", emoji = "😐", kesto = 2 },]==] },
+	reaktio = { valaistus = "sisatila", otsikko = "When you see your test score 💀", rivit = [==[
+		-- KOUKKU: reaktio ensin (lopputulos heti), sitten syy
+		{ t = 0, kamera = { kohde = "{A}", rajaus = "erlahi", kulma = "edesta" } },
+		{ t = 0, hahmo = "{A}", ilme = "jahmettynyt" },
+		{ t = 0.1, haivytys = "auki", kesto = 0.2 },
+		{ t = 0.2, kombo = "vineboom" },
+		{ t = 0.9, valikortti = "5 MINUTES EARLIER", kesto = 0.9 },
+		-- ODOTUS: itsevarmuus
+		{ t = 1.8, kamera = { kohde = "{A}", rajaus = "puoli", kulma = "vino" } },
+		{ t = 1.8, hahmo = "{A}", ilme = "omahyvainen", katse = "kamera" },
+		{ t = 2.0, hahmo = "{A}", puhu = "Easy. I studied for 5 minutes." },
+		{ t = 2.0, hahmo = "{A}", ele = "selittaa" },
+		{ t = 4.4, hahmo = "{B}", puhu = "Tests are back!" },
+		{ t = 5.8, hahmo = "{A}", ota = "paperi" },
+		-- PALJASTUS hitaasti (tauko ennen punchlinea)
+		{ t = 6.2, kamera = { kohde = "{A}", rajaus = "lahi", kulma = "vino_vasen" }, ajo = 1.5, kesto = 1.5 },
+		{ t = 6.4, hahmo = "{A}", poosi = "paa_alas", kesto = 0.6 },
+		{ t = 7.9, kombo = "kauhistuu", hahmo = "{A}" },
+		{ t = 8.0, efekti = "iskuruutu" },
+		{ t = 8.8, teksti = "F-", tyyli = "iso", vari = "punainen", kesto = 1.2 },
+		-- JÄLKIREAKTIO JA LOOPPI (sama kuva kuin alussa)
+		{ t = 10.2, kamera = { kohde = "{A}", rajaus = "erlahi", kulma = "edesta" } },
+		{ t = 10.2, hahmo = "{A}", ilme = "jahmettynyt" },
+		{ t = 11.5, haivytys = "mustaan", kesto = 0.3 },]==] },
+	haaste = { valaistus = "aurinkoinen", otsikko = "Only 1% can do this...", rivit = [==[
+		-- KOUKKU: haaste ja panokset
+		{ t = 0, kamera = { kohde = "{A}", rajaus = "puoli", kulma = "ala" } },
+		{ t = 0.1, haivytys = "auki", kesto = 0.3 },
+		{ t = 0.3, hahmo = "{B}", puhu = "Bet you can't jump over it." },
+		{ t = 0.3, hahmo = "{B}", ele = "kutsuu" },
+		{ t = 2.2, kombo = "juoni", hahmo = "{A}" },
+		{ t = 3.0, laskuri = "TRY 1 / 3" },
+		-- YRITYS 1: epäonnistuu
+		{ t = 3.4, hahmo = "{A}", juokse = "PISTE1" },
+		{ t = 3.4, kamera = { kohde = "{A}", rajaus = "koko", kulma = "sivulta", seuraa = true } },
+		{ t = 4.4, kombo = "kaatuminen", hahmo = "{A}", isku = "PISTE1" },
+		{ t = 5.4, kombo = "hammennys", hahmo = "{B}" },
+		-- YRITYS 2: melkein
+		{ t = 6.4, laskuri = "TRY 2 / 3" },
+		{ t = 6.5, hahmo = "{A}", ragdoll = false },
+		{ t = 6.6, hahmo = "{A}", siirra = "PISTE0" },
+		{ t = 6.8, hahmo = "{A}", juokse = "PISTE1", kavelytyyli = "kiire" },
+		{ t = 7.8, hahmo = "{A}", hyppaa = 3, kesto = 0.6, ennakko = true },
+		{ t = 8.6, kombo = "oof" },
+		-- YRITYS 3: onnistuu (hidastus + voitto)
+		{ t = 9.6, laskuri = "TRY 3 / 3", vari = "punainen" },
+		{ t = 9.8, hahmo = "{A}", juokse = "PISTE1" },
+		{ t = 10.8, hahmo = "{A}", hyppaa = 6, kesto = 0.9, ennakko = true },
+		{ t = 11.0, hidastus = 0.3, kesto = 1 },
+		{ t = 11.0, vauhtiviivat = true, kesto = 1.2 },
+		{ t = 12.4, kombo = "voitto", hahmo = "{A}" },
+		{ t = 12.4, hahmo = "{A}", poosi = "voitto", napakka = true, pida = 1 },
+		{ t = 13.2, kamera = { kohde = "{B}", rajaus = "erlahi", kulma = "edesta" } },
+		{ t = 13.2, hahmo = "{B}", ilme = "jahmettynyt" },
+		{ t = 14.4, kombo = "meemiloppu", emoji = "😳", kesto = 2 },]==] },
 	sad_story = { valaistus = "pilvinen", otsikko = "He waited every day...", rivit = [==[
 		-- SETUP: kuka ja mitä hän haluaa (hidas työntö, lämmin muisto)
 		{ t = 0, kamera = { kohde = "{A}", rajaus = "koko", kulma = "vino" } },
@@ -1221,7 +1276,7 @@ local POHJAT = {
 function T.pohja(tyyppi, nimi, opt)
 	opt = opt or {}
 	local P = POHJAT[tyyppi]
-	if not P then error("tuntematon pohja: " .. tostring(tyyppi) .. " (pov_koulu, odotus_todellisuus, dialogi, sad_story)") end
+	if not P then error("tuntematon pohja: " .. tostring(tyyppi) .. " (pov_koulu, odotus_todellisuus, dialogi, sad_story, reaktio, haaste)") end
 	local h = opt.hahmot or {}
 	local rivit = P.rivit:gsub("{A}", h[1] or "A"):gsub("{B}", h[2] or h[1] or "B"):gsub("{C}", h[3] or h[2] or "C")
 	if opt.alkurivit then rivit = opt.alkurivit .. "\n" .. rivit end
