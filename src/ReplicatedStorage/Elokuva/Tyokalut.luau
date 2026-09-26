@@ -1409,6 +1409,7 @@ local AANIVIHJEET = {
 		kaatuminen = "cartoon fall, bonk, oof", tajuaa = "anime wow, realization ding", hammennys = "huh sound, confused sound effect",
 		raivostuu = "angry growl meme, rage sound", rakastuu = "romantic harp, heartbeat, anime love", sus = "sus sound effect, suspicious pizzicato",
 		kauhistuu = "shock scream, dramatic sting", helpotus = "relief sigh, phew", juoni = "evil laugh, villain music sting",
+		ylavitonen = "high five clap", kattely = "handshake cloth sound", olalle = "shoulder pat", halaa = "aww sound, romantic harp",
 	},
 	reaktio = {
 		["!"] = "anime wow, alert ding", ["!!"] = "shock sting, vine boom", ["?"] = "huh sound, question sound", ["?!"] = "surprised huh, record scratch",
@@ -1461,6 +1462,12 @@ function T.aanilista(nimi)
 		if ev.siirtyma or ev.pyyhkaisy then lisaa(t, "kuvasiirtymä", "whoosh transition") end
 		if ev.valikortti then lisaa(t, "välikortti: " .. tostring(ev.valikortti), "time skip transition sound") end
 		if ev.teksti and ev.pop then lisaa(t, "teksti", "pop sound") end
+		if ev.teksti and ev.sanoittain then lisaa(t, "tekstitys", "(ei ääntä tai kevyt 'text pop' per rivi)") end
+		if type(ev.viesti) == "string" then lisaa(t, "viesti: " .. ev.viesti:sub(1, 20), ev.viesti == "..." and "typing sound" or (ev.oma and "message sent whoosh" or "message received notification")) end
+		if ev.esittely then lisaa(t, "esittely: " .. tostring(ev.esittely), "record scratch, character intro sound") end
+		if ev.efekti == "iskuruutu" then lisaa(t, "iskuruutu", "anime impact hit, heavy punch") end
+		if ev.ota then lisaa(t, hahmo(ev) .. " ottaa: " .. tostring(ev.ota), "item pickup sound") end
+		if ev.kavelytyyli == "hiipii" then lisaa(t, hahmo(ev) .. " hiipii", "sneaky music, tiptoe sound") end
 		if ev.puhu and not ev.ajatus and not as.siansaksa then
 			local h = hahmo(ev)
 			if not puhujat[h] then

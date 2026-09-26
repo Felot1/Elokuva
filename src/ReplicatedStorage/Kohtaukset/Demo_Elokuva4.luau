@@ -121,7 +121,12 @@ L({
 	{ t = 40.2, kamera = { kohde = "Max", rajaus = "koko", kulma = "sivulta" } },
 	{ t = 41.6, hahmo = "Max", kaanny = "Max2_1", kesto = 0.3 },
 	{ t = 42.0, kombo = "ylavitonen", hahmo = "Max", toinen = "Max2_1" },
-	{ t = 43.2, haivytys = "mustaan", kesto = 0.8 },
+	{ t = 43.0, viesti = "where are you??", lahettaja = "Mom" },
+	{ t = 44.0, viesti = "..." , oma = true },
+	{ t = 45.2, viesti = "at school 😇", oma = true },
+	{ t = 46.2, viesti = "your school called.", lahettaja = "Mom" },
+	{ t = 47.4, viestit = false },
+	{ t = 47.6, haivytys = "mustaan", kesto = 0.8 },
 })
 
 return {

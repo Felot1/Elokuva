@@ -796,6 +796,117 @@ function M.esittely(m, ev)
 	end)
 end
 
+---------------------------------------------------------------- tekstiviestit (puhelinnäkymä: viestit pinoutuvat, oma = oikealla sinisenä)
+-- viesti = "hey", lahettaja = "Mom" (otsikko), oma = true, paikka = "yla"|"keski" | viesti = "..." = kirjoittaa-pallot | viestit = false (piilota)
+local chat
+local function chatPaneeli(ev)
+	if chat and chat.f.Parent then return chat end
+	local h = ruutuKoko().Y
+	local f = Instance.new("Frame")
+	f.Name = "Viestit"
+	f.AnchorPoint = Vector2.new(0.5, 0)
+	f.Position = UDim2.fromScale(0.5, ev.paikka == "keski" and 0.3 or 0.2)
+	f.Size = UDim2.new(0.86, 0, 0, h * 0.34)
+	f.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
+	f.BackgroundTransparency = 0.08
+	f.ZIndex = 22
+	f.ClipsDescendants = true
+	f.Parent = C.ui.ruutu
+	local c = Instance.new("UICorner") c.CornerRadius = UDim.new(0, h * 0.025) c.Parent = f
+	local otsikko = Instance.new("TextLabel")
+	otsikko.BackgroundColor3 = Color3.fromRGB(35, 35, 42)
+	otsikko.Size = UDim2.new(1, 0, 0, h * 0.045)
+	otsikko.Font = Enum.Font.GothamBold
+	otsikko.TextSize = math.floor(h * 0.022)
+	otsikko.TextColor3 = Color3.new(1, 1, 1)
+	otsikko.Text = tostring(ev.lahettaja or "Messages")
+	otsikko.ZIndex = 23
+	otsikko.Parent = f
+	local lista = Instance.new("Frame")
+	lista.BackgroundTransparency = 1
+	lista.Position = UDim2.new(0, 0, 0, h * 0.055)
+	lista.Size = UDim2.new(1, 0, 1, -h * 0.065)
+	lista.ZIndex = 23
+	lista.Parent = f
+	local ll = Instance.new("UIListLayout")
+	ll.SortOrder = Enum.SortOrder.LayoutOrder
+	ll.VerticalAlignment = Enum.VerticalAlignment.Bottom
+	ll.Padding = UDim.new(0, h * 0.008)
+	ll.Parent = lista
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0.04, 0), UDim.new(0.04, 0)
+	pad.Parent = lista
+	local sc = Instance.new("UIScale") sc.Scale = 0.6 sc.Parent = f
+	TweenService:Create(sc, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	chat = { f = f, lista = lista, otsikko = otsikko, n = 0 }
+	return chat
+end
+
+function M.viesti(ev)
+	if ev.viestit == false or ev.viesti == false then
+		if chat and chat.f.Parent then
+			local f = chat.f
+			TweenService:Create(f:FindFirstChildOfClass("UIScale"), TweenInfo.new(0.15), { Scale = 0 }):Play()
+			task.delay(0.16, function() f:Destroy() end)
+		end
+		chat = nil
+		return
+	end
+	local ch = chatPaneeli(ev)
+	if ev.lahettaja then ch.otsikko.Text = tostring(ev.lahettaja) end
+	-- edellinen kirjoittaa-ilmaisin pois
+	for _, c in ipairs(ch.lista:GetChildren()) do
+		if c.Name == "Kirjoittaa" then c:Destroy() end
+	end
+	local h = ruutuKoko().Y
+	local fs = math.floor(h * 0.021)
+	local teksti = tostring(ev.viesti)
+	local kirjoittaa = teksti == "..."
+	local rivi = Instance.new("Frame")
+	rivi.Name = kirjoittaa and "Kirjoittaa" or "Viesti"
+	rivi.BackgroundTransparency = 1
+	rivi.AutomaticSize = Enum.AutomaticSize.Y
+	rivi.Size = UDim2.fromScale(1, 0)
+	ch.n += 1
+	rivi.LayoutOrder = ch.n
+	rivi.ZIndex = 23
+	local kupla = Instance.new("TextLabel")
+	kupla.AnchorPoint = Vector2.new(ev.oma and 1 or 0, 0)
+	kupla.Position = UDim2.fromScale(ev.oma and 1 or 0, 0)
+	kupla.AutomaticSize = Enum.AutomaticSize.XY
+	kupla.Size = UDim2.fromOffset(0, 0)
+	kupla.BackgroundColor3 = ev.oma and Color3.fromRGB(10, 132, 255) or Color3.fromRGB(58, 58, 64)
+	kupla.TextColor3 = Color3.new(1, 1, 1)
+	kupla.Font = Enum.Font.GothamMedium
+	kupla.TextSize = fs
+	kupla.RichText = true
+	kupla.TextWrapped = true
+	kupla.Text = kirjoittaa and "● ● ●" or teksti
+	kupla.ZIndex = 24
+	local raja = Instance.new("UISizeConstraint") raja.MaxSize = Vector2.new(ruutuKoko().X * 0.86 * 0.72, math.huge) raja.Parent = kupla
+	local kp = Instance.new("UIPadding")
+	kp.PaddingLeft, kp.PaddingRight = UDim.new(0, fs * 0.7), UDim.new(0, fs * 0.7)
+	kp.PaddingTop, kp.PaddingBottom = UDim.new(0, fs * 0.45), UDim.new(0, fs * 0.45)
+	kp.Parent = kupla
+	local kc = Instance.new("UICorner") kc.CornerRadius = UDim.new(0, fs) kc.Parent = kupla
+	kupla.Parent = rivi
+	rivi.Parent = ch.lista
+	local sc = Instance.new("UIScale") sc.Scale = 0.2 sc.Parent = kupla
+	TweenService:Create(sc, TweenInfo.new(0.22, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	if kirjoittaa then
+		task.spawn(function()
+			local i = 0
+			while kupla.Parent do
+				i += 1
+				local p = {}
+				for j = 1, 3 do p[j] = (j == i % 3 + 1) and "●" or "<font transparency=\"0.6\">●</font>" end
+				kupla.Text = table.concat(p, " ")
+				task.wait(0.25)
+			end
+		end)
+	end
+end
+
 ---------------------------------------------------------------- vauhtiviivat (anime)
 function M.vauhtiviivat(ev)
 	if viivat and viivat.f.Parent then viivat.f:Destroy() end
@@ -888,7 +999,7 @@ function M.init(c)
 	end)
 
 	C.kun("palauta", function()
-		laskuriLabel, otsikkoLabel, viivat = nil, nil, nil
+		laskuriLabel, otsikkoLabel, viivat, chat = nil, nil, nil, nil
 		for _, d in ipairs(Lighting:GetChildren()) do if d.Name == "ElokuvaRewind" then d:Destroy() end end
 		for _, d in ipairs(workspace:GetChildren()) do if d.Name == "ElokuvaKorostus" then d:Destroy() end end
 		local pg = pgui()
@@ -910,7 +1021,7 @@ function M.init(c)
 	task.defer(function() C.kun("kamera", paivitaKuplat) end)
 
 	C.parametrit({ "kesto", "paikka", "koko", "ylin", "pop", "tyyli", "kirjoitus", "vari", "tekstivari", "fontti",
-		"huuto", "ajatus", "tekstitys", "nimi", "voima", "heilu", "maara", "teksti", "siansaksa", "puoli", "sanoittain", "tahti", "korostus" })
+		"huuto", "ajatus", "tekstitys", "nimi", "voima", "heilu", "maara", "teksti", "siansaksa", "puoli", "sanoittain", "tahti", "korostus", "lahettaja", "oma" })
 
 	C.rekisteroiHahmo("puhu", function(m, ev) M.puhu(m, ev) end)
 	C.rekisteroiHahmo("esittely", function(m, ev) M.esittely(m, ev) end)
@@ -923,6 +1034,7 @@ function M.init(c)
 	C.rekisteroi("kuva", function(ev) M.kuva(ev) end)
 	C.rekisteroi("emoji", function(ev) M.emoji(ev) end)
 	C.rekisteroi("vauhtiviivat", function(ev) M.vauhtiviivat(ev) end)
+	C.rekisteroi({ "viesti", "viestit" }, function(ev) M.viesti(ev) end)
 	C.rekisteroi("haivytys", function(ev) M.haivytys(ev.haivytys, ev.kesto, ev.vari) end)
 	C.rekisteroi("teksti", function(ev)
 		if ev.sanoittain then
