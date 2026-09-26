@@ -377,6 +377,7 @@ end)
 local YLA, HAHMO = {}, {}
 local TUNNETUT = { t = true, hahmo = true, kombo = true, porrastus = true, hajonta = true, jalkeen = true }
 local TARKISTAJAT = {}
+local PARAMETRIT = {}
 
 -- avaimet: merkkijono tai lista; ensimmäinen rivillä oleva avain käynnistää fn(ev, id)
 -- opt.lisa = true: ajetaan myös toisen toiminnon lisänä samalla rivillä (esim. aani)
@@ -400,7 +401,45 @@ function C.rekisteroi(avaimet, fn, opt) lisaaRek(YLA, avaimet, fn, opt) end
 function C.rekisteroiHahmo(avaimet, fn, opt) lisaaRek(HAHMO, avaimet, fn, opt) end
 
 function C.parametrit(lista)
-	for _, a in ipairs(lista) do TUNNETUT[a] = true end
+	for _, a in ipairs(lista) do
+		TUNNETUT[a] = true
+		PARAMETRIT[a] = true
+	end
+end
+
+-- rivin toiminnot, jotka eivät toteudu: toinen päätoiminto samalla rivillä tai ylätason toiminto hahmorivillä.
+-- Avaimet, jotka ovat myös jonkin toiminnon parametreja (esim. teksti, piilota), ohitetaan.
+local function toimintoLista(lista, a)
+	for _, r in ipairs(lista) do
+		if r.avain == a then return r end
+	end
+	return nil
+end
+
+local function ohitetutToiminnot(ev)
+	local ohi = {}
+	local lista = ev.hahmo ~= nil and HAHMO or YLA
+	local paa = nil
+	for _, r in ipairs(lista) do
+		if ev[r.avain] ~= nil and not r.lisa then paa = r break end
+	end
+	local nahty = {}
+	if paa then nahty[paa.fn] = true end
+	for a in pairs(ev) do
+		if type(a) == "string" and not PARAMETRIT[a] then
+			local r = toimintoLista(lista, a)
+			if r then
+				if not r.lisa and not nahty[r.fn] then
+					nahty[r.fn] = true
+					table.insert(ohi, ("'%s' jää pois, koska rivin päätoiminto on '%s' (yksi päätoiminto per rivi: tee oma rivi samalla t:llä, t = \"+0\")"):format(a, paa and paa.avain or "?"))
+				end
+			elseif ev.hahmo ~= nil and toimintoLista(YLA, a) then
+				table.insert(ohi, ("'%s' ei toimi hahmorivillä (hahmo = ...), tee sille oma rivi ilman hahmoa"):format(a))
+			end
+		end
+	end
+	table.sort(ohi)
+	return ohi
 end
 
 -- fn(ev, v) jossa v(teksti) kirjaa virheen
@@ -610,9 +649,25 @@ function E.tarkista(kohtaus, hiljaa)
 				end
 			end
 		end
+		for _, teksti in ipairs(ohitetutToiminnot(ev)) do v(teksti) end
 		for _, f in ipairs(TARKISTAJAT) do
 			local ok, err = pcall(f, ev, v)
 			if not ok then v("tarkistusvirhe: " .. tostring(err)) end
+		end
+	end
+	-- aloitaMustasta (oletus päällä): kuva pysyy mustana, kunnes häivytys avaa sen
+	local as = kohtaus and kohtaus.asetukset
+	if as and as.aloitaMustasta ~= false and #lista > 0 then
+		local avattu = false
+		for _, x in ipairs(lista) do
+			local h = x.ev.haivytys
+			if (h == "auki" or h == "valahdys") and type(x.ev.t) == "number" and x.ev.t <= 1.5 then avattu = true break end
+		end
+		if not avattu then
+			virheet += 1
+			local s = "Kuva alkaa mustana (asetukset.aloitaMustasta), mutta mikään rivi ei avaa sitä alussa: lisää { t = 0, haivytys = \"auki\", kesto = 0.5 } tai aseta aloitaMustasta = false"
+			table.insert(viestit, s)
+			if not hiljaa then warn(s) end
 		end
 	end
 	return virheet, viestit

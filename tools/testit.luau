@@ -204,7 +204,7 @@ end)())
 
 ---------------------------------------------------------------- 4. uudet avaimet ovat tunnettuja
 local kohtaus = {
-	asetukset = { tts = true, turvaalue = true, tekstitys = "sanoittain" },
+	asetukset = { tts = true, turvaalue = true, tekstitys = "sanoittain", aloitaMustasta = false },
 	tapahtumat = {
 		{ t = 0, kamera = { kohde = "Max", rajaus = "lahi" }, vertigo = 1.8, kesto = 1.2 },
 		{ jalkeen = 0.3, hahmo = "Max", puhu = "Hi!", tts = "sigma", lausu = "Hi", suodin = "radio", tekstitys = "sanoittain" },
@@ -245,6 +245,24 @@ for nimi, f in pairs(KOHTAUKSET) do
 end
 tosi("kohtaukset löytyivät", kohtauksia >= 7)
 
+-- pois jäävät toiminnot ja musta alku
+local njp, vjp = E.tarkista({ asetukset = {}, tapahtumat = {
+	{ t = 0, viestit = false, kamera = { kohde = "Max" } },
+	{ t = 1, hahmo = "Max", puhu = "hi", kamera = { kohde = "Max" } },
+	{ t = 2, kamera = { kohde = "Max" }, vertigo = 1.5, kesto = 1 },
+	{ t = 3, hahmo = "Max", poosi = "osoita", ilme = "shokki", reaktio = "!", aani = "ding" },
+} }, true)
+local teksti = table.concat(vjp, "\n")
+odota("pois jäävät toiminnot + musta alku: 3 virhettä", njp, 3)
+tosi("toinen päätoiminto huomataan", teksti:find("'kamera' jää pois", 1, true) or teksti:find("'viestit' jää pois", 1, true))
+tosi("kamera hahmorivillä huomataan", teksti:find("'kamera' ei toimi hahmorivillä", 1, true))
+tosi("musta alku huomataan", teksti:find("Kuva alkaa mustana", 1, true))
+local nja = E.tarkista({ asetukset = {}, tapahtumat = {
+	{ t = 0, haivytys = "auki", kesto = 0.5 },
+	{ t = 0, kamera = { kohde = "Max" } },
+} }, true)
+odota("häivytys avaa mustan alun", nja, 0)
+
 ---------------------------------------------------------------- 6. kamera: ryhmäkuva, nimetyt liikkeet, rata
 local K = C.Kamera
 C.asetukset = { pystyruutu = true }
@@ -277,6 +295,24 @@ tosi("ryhmäkuva: kamera pysyy -Z-puolella", cf2.Position.Z < -1)
 local cf3 = K.laske({ kohde = { "Max", "Leo" }, rajaus = "koko", lapi = true })
 tosi("ryhmäkuva (vino): molemmat kokonaan kuvassa", kuvassa(cf3, Vector3.new(0, 0.2, 0)) and kuvassa(cf3, Vector3.new(6, 0.2, 0))
 	and kuvassa(cf3, Vector3.new(0, 5, 0)) and kuvassa(cf3, Vector3.new(6, 5, 0)))
+-- leveä ryhmä pystykuvassa (amerikkalainen): kamera silmien korkeudella, ei vyötärön (pöytien) tasolla
+K.S.base = CFrame.new(3, 5, 20)
+local cfa = K.laske({ kohde = { "Max", "Leo" }, lapi = true })
+local paaY = math.max(HAHMOT.Max:FindFirstChild("Head").Position.Y, HAHMOT.Leo:FindFirstChild("Head").Position.Y)
+tosi(("ryhmäkuva: kamera silmien korkeudella (y=%.2f, pää %.2f)"):format(cfa.Position.Y, paaY), cfa.Position.Y >= paaY - 0.5)
+tosi("ryhmäkuva: kamera katsoo loivasti alas", cfa.LookVector.Y < 0 and cfa.LookVector.Y > -0.6)
+tosi("ryhmäkuva (silmien korkeus): molemmat päät kuvassa", kuvassa(cfa, HAHMOT.Max:FindFirstChild("Head").Position) and kuvassa(cfa, HAHMOT.Leo:FindFirstChild("Head").Position))
+-- este tuo kameran lähelle: päät pysyvät silti kuvassa
+local cfl = K.laske({ kohde = { "Max", "Leo" }, etaisyys = 6, lapi = true })
+local function pystyssaKuvassa(cf, p)
+	local l = cf:PointToObjectSpace(p)
+	return l.Z < 0 and math.abs(l.Y / -l.Z) <= math.tan(math.rad(35))
+end
+tosi("ryhmäkuva (lähellä): päälaet kuvan korkeudella", pystyssaKuvassa(cfl, HAHMOT.Max:FindFirstChild("Head").Position + Vector3.new(0, 0.5, 0))
+	and pystyssaKuvassa(cfl, HAHMOT.Leo:FindFirstChild("Head").Position + Vector3.new(0, 0.5, 0)))
+tosi("ryhmäkuva (lähellä): kamera silmien korkeudella", cfl.Position.Y >= paaY - 0.5)
+local cfk = K.laske({ kohde = { "Max", "Leo" }, korkeus = -10, lapi = true })
+tosi("ryhmäkuva: annettu korkeus säilyy", cfk.LookVector.Y > 0)
 -- jonossa kävely: katseet linjan suuntaisesti -> puoli ei vaihdu (ei hyppyä kuvasta toiseen)
 K.S.base = CFrame.new(20, 5, 42)
 tosi("jono: kamera pysyy +X-puolella", K.laske({ kohde = { "Jono1", "Jono2" }, rajaus = "koko", kulma = "edesta", lapi = true }).Position.X > 1)
@@ -338,7 +374,7 @@ local oletus = C.laajenna({ { t = 0, kombo = "tajuaa_hitaasti", hahmo = "Max" } 
 local katse
 for _, x in ipairs(oletus) do if x.ev.katse then katse = x.ev.katse end end
 odota("tajuaa_hitaasti: katse oletuksena kameraan", katse, "kamera")
-local nu, vu = E.tarkista({ asetukset = { aariviivat = true }, tapahtumat = {
+local nu, vu = E.tarkista({ asetukset = { aariviivat = true, aloitaMustasta = false }, tapahtumat = {
 	{ t = 0, hahmo = "Max", istu = true, asento = "istuu_rento" },
 	{ t = 1, hahmo = "Max", nouse = true },
 	{ t = 2, hahmo = "Leo", aariviiva = "punainen" },
@@ -371,6 +407,30 @@ local jp, eteen = Vector3.new(0, 3, 0), Vector3.new(0, 0, -1)
 lahella("vierella oikea", KH.vierusPaikka(jp, eteen, KH.PUOLET.oikea, 2.5), Vector3.new(2.5, 3, 0))
 lahella("vierella vasen", KH.vierusPaikka(jp, eteen, KH.PUOLET.vasen, 2.5), Vector3.new(-2.5, 3, 0))
 lahella("vierella takana", KH.vierusPaikka(jp, eteen, KH.PUOLET.takana, 2.5), Vector3.new(0, 3, 2.5))
+-- vierellä kulkija ei kävele johtajan läpi, vaikka kohta on johtajan toisella puolella
+do
+	local pos, jpv, kohde = Vector3.new(4, 3, 0.05), Vector3.new(0, 3, 0), Vector3.new(-2.5, 3, 0)
+	local lahin = math.huge
+	for _ = 1, 360 do
+		local v = KH.vierusNopeus(pos, jpv, kohde, Vector3.zero)
+		pos += v / 60
+		lahin = math.min(lahin, Vector3.new(pos.X - jpv.X, 0, pos.Z - jpv.Z).Magnitude)
+	end
+	tosi(("vierella: ei kulje johtajan läpi (lähin %.2f)"):format(lahin), lahin > 1.3)
+	lahella("vierella: päätyy kohtaansa", pos, kohde, 0.3)
+	-- johtaja kävelee: seuraaja pysyy vierellä eikä törmää
+	local jv = Vector3.new(0, 0, -8)
+	pos, jpv = Vector3.new(3, 3, 0), Vector3.new(0, 3, 0)
+	lahin = math.huge
+	for _ = 1, 240 do
+		jpv += jv / 60
+		local k2 = KH.vierusPaikka(jpv, Vector3.new(0, 0, -1), KH.PUOLET.vasen, 2.5)
+		pos += KH.vierusNopeus(pos, jpv, k2, jv) / 60
+		lahin = math.min(lahin, Vector3.new(pos.X - jpv.X, 0, pos.Z - jpv.Z).Magnitude)
+	end
+	tosi(("vierella (kävely): ei törmää johtajaan (lähin %.2f)"):format(lahin), lahin > 1.3)
+	lahella("vierella (kävely): vasemmalla puolella", pos, KH.vierusPaikka(jpv, Vector3.new(0, 0, -1), KH.PUOLET.vasen, 2.5), 0.5)
+end
 if nu ~= 2 then for _, v in ipairs(vu) do print("  " .. v) end end
 
 ---------------------------------------------------------------- 8. rakentaja: kaikki tilat, alueet ja kalusteet rakentuvat (kevyt Instance-malli)

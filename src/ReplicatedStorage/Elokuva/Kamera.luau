@@ -67,7 +67,8 @@ end
 
 ---------------------------------------------------------------- seinät: kamera ei mene seinän taakse
 -- palauttaa vapaan kohdan aim -> pos -suoralla ja vapaan osuuden (0..1). ohita = kohdehahmo tms.
-local function esteeton(aim, pos, ohita)
+-- sade = pallon säde (Spherecast): kamera pysyy näin kaukana kaikesta (myös seinästä ulkonevista listoista).
+local function esteeton(aim, pos, ohita, sade)
 	local p = RaycastParams.new()
 	p.FilterType = Enum.RaycastFilterType.Exclude
 	local lista = {}
@@ -79,11 +80,19 @@ local function esteeton(aim, pos, ohita)
 	local d = pos - aim
 	for _ = 1, 6 do
 		p.FilterDescendantsInstances = lista
-		local r = workspace:Raycast(aim, d, p)
+		local pallo = sade and workspace.Spherecast ~= nil
+		local r = pallo and workspace:Spherecast(aim, sade, d, p) or (not pallo and workspace:Raycast(aim, d, p)) or nil
 		if not r then return pos, 1 end
 		local i = r.Instance
 		if i.Transparency < 0.95 and i.LocalTransparencyModifier < 0.95 and not i:FindFirstAncestorOfClass("Accessory") then
-			local matka = math.max(0, (r.Position - aim).Magnitude - 0.35)
+			local matka
+			if pallo then
+				matka = math.max(0, r.Distance - 0.05)
+			else
+				-- 0.35 nastan vara pinnasta (ei säteen suunnassa): vinossa kulmassa pelkkä säteen vara jättäisi kameran seinään
+				local kulma = r.Normal and math.abs(d.Unit:Dot(r.Normal)) or 1
+				matka = math.max(0, (r.Position - aim).Magnitude - 0.35 / math.max(kulma, 0.25))
+			end
 			return aim + d.Unit * matka, matka / d.Magnitude
 		end
 		table.insert(lista, i)
@@ -135,18 +144,20 @@ function M.laske(spec)
 		raj.yla = yla
 	end
 	local suhde = kuvasuhde()
-	local h, aim, eteen, frameH
+	local h, aim, eteen, frameH, ylinPaa
 	local ohita = { m }
 	if ryhma then
 		-- ryhmäkuva: kaikki hahmot kuvaan. Kamera on kohtisuorassa hahmojen väliseen linjaan sillä puolella, jonne hahmot
 		-- katsovat, tai kasvotusten olevilla sillä puolella, jolla kamera jo on (180°-sääntö: puoli ei vaihdu leikatessa)
 		local mallit, summa, katse, lev = {}, Vector3.zero, Vector3.zero, 0
 		h = 0
+		ylinPaa = -math.huge
 		for _, n in ipairs(ryhma) do
 			local mm = C.hahmo(n)
 			if not (mm and C.juuri(mm)) then error("kamera: hahmoa '" .. tostring(n) .. "' ei löydy") end
 			table.insert(mallit, mm)
 			local head = mm:FindFirstChild("Head")
+			if head then ylinPaa = math.max(ylinPaa, head.Position.Y) end
 			summa += (raj.kohta == "paa" and head) and head.Position or ankkuri(mm, RAJAUS.koko, 0)
 			katse += C.juuri(mm).CFrame.LookVector
 			h = math.max(h, (C.hahmonMitat(mm)))
@@ -197,12 +208,31 @@ function M.laske(spec)
 	local kulma = KULMAT[spec.kulma or (ryhma and "vino" or "edesta")] or KULMAT.edesta
 	local yaw = math.rad(spec.suunta or kulma[1])
 	local pitch = math.rad(math.clamp(spec.korkeus or kulma[2], -85, 85))
-	local dir = (eteen * math.cos(yaw) + oikea * math.sin(yaw)) * math.cos(pitch) + Vector3.yAxis * math.sin(pitch)
 	local dist = spec.etaisyys or (frameH / 2) / math.tan(math.rad(S.fov) / 2)
+	-- ryhmäkuva pystykuvassa: leveä ryhmä kasvattaa kuva-alaa ja laskisi kameran vyötärön korkeudelle (pöytien sekaan).
+	-- Kamera nostetaan silmien korkeudelle ja se katsoo loivasti alas, ellei korkeutta ole annettu.
+	if ryhma and ylinPaa and ylinPaa > -math.huge and spec.korkeus == nil and spec.kulma == nil then
+		local tavoite = ylinPaa - 0.4
+		if aim.Y + math.sin(pitch) * dist < tavoite then
+			local vaaka = math.cos(pitch) * dist
+			pitch = math.atan2(tavoite - aim.Y, vaaka)
+			dist = math.sqrt(vaaka * vaaka + (tavoite - aim.Y) ^ 2)
+		end
+	end
+	local dir = (eteen * math.cos(yaw) + oikea * math.sin(yaw)) * math.cos(pitch) + Vector3.yAxis * math.sin(pitch)
 	local pos = aim + dir * dist
 	if not spec.lapi then
 		pos = vapaaSuunta(aim, eteen, oikea, yaw, pitch, dist, ohita, spec.tarkka or spec.suunta ~= nil)
 		dir = (pos - aim).Magnitude > 0.01 and (pos - aim).Unit or dir
+	end
+	-- ryhmäkuva: päät pysyvät kuvan yläosassa myös, kun este tuo kameran lähemmäs (katse nousee tarvittaessa)
+	if ryhma and ylinPaa and ylinPaa > -math.huge and raj.kohta == "paa" and spec.korkeus == nil and spec.kulma == nil then
+		local vaaka = Vector3.new(aim.X - pos.X, 0, aim.Z - pos.Z).Magnitude
+		if vaaka > 0.5 then
+			local ylaKulma = math.atan2(ylinPaa + 0.6 - pos.Y, vaaka)
+			local katse = math.max(math.atan2(aim.Y - pos.Y, vaaka), ylaKulma - math.rad(S.fov) / 2 * 0.7)
+			aim = Vector3.new(aim.X, pos.Y + math.tan(katse) * vaaka, aim.Z)
+		end
 	end
 	if spec.sommittelu then
 		local right = (-dir):Cross(Vector3.yAxis)
@@ -212,7 +242,7 @@ function M.laske(spec)
 			aim += right.Unit * sivu
 		end
 	end
-	return CFrame.lookAt(pos, aim), m, raj, (aim - pos).Magnitude
+	return CFrame.lookAt(pos, aim), m, raj, (aim - pos).Magnitude, (not spec.lapi) and ohita or nil
 end
 
 ---------------------------------------------------------------- yleiskuva tilasta (establishing shot)
@@ -373,6 +403,7 @@ local function leikkaus(ev)
 	local k = ev.kamera
 	local oliLeikkaus = true
 	S.kohde, S.lahikuva = nil, false
+	S.fokus = nil
 	palautaPov()
 	if type(k) == "string" then
 		local kf = C.kansio("Kamerat")
@@ -403,10 +434,16 @@ local function leikkaus(ev)
 			asetaStaattinen(M.tilaKuva(k), liuku, tyyli)
 			autoDof(nil, nil, ev)
 		else
-			local cf, m, raj = M.laske(k)
+			local cf, m, raj, etaisyys, ohita = M.laske(k)
 			if type(k.kohde) ~= "table" then S.kohde, S.lahikuva = m, raj.kohta == "paa" end
+			-- liike (kaari...) kiertää kuvan omaa kohdetta ja väistää esteitä (ei, jos lapi = true)
+			S.fokus = { d = etaisyys, ohita = ohita, lapi = k.lapi }
 			if k.seuraa then
-				asetaMoodi(function() return (M.laske(k)) end, liuku, tyyli, k.pehmeys or 7)
+				asetaMoodi(function()
+					local cf2, _, _, d2, oh2 = M.laske(k)
+					if S.fokus then S.fokus.d, S.fokus.ohita = d2, oh2 end
+					return cf2
+				end, liuku, tyyli, k.pehmeys or 7)
 			else
 				asetaStaattinen(cf, liuku, tyyli)
 			end
@@ -658,7 +695,7 @@ function M.automaattiReaktio(m)
 		for _, x in ipairs(lista) do
 			if not table.find(nimet, x.Name) then table.insert(nimet, x.Name) end
 		end
-		local ennen = { base = S.base, moodi = S.moodi, kohde = S.kohde, lahikuva = S.lahikuva, tarkennus = S.tarkennus, liike = S.liike }
+		local ennen = { base = S.base, moodi = S.moodi, kohde = S.kohde, lahikuva = S.lahikuva, tarkennus = S.tarkennus, liike = S.liike, fokus = S.fokus }
 		local spec = #nimet == 1 and { kohde = nimet[1], rajaus = o.rajaus or "lahi", kulma = "vino" } or { kohde = nimet, rajaus = "puoli" }
 		leikkaus({ kamera = spec, zoomi = false })
 		local insertti = S.viimeLeikkaus
@@ -668,6 +705,7 @@ function M.automaattiReaktio(m)
 			-- takaisin edelliseen kuvaan (liike jatkuu kuin kuva olisi pyörinyt koko ajan)
 			peruTw("base")
 			S.base, S.moodi, S.kohde, S.lahikuva, S.tarkennus, S.liike = ennen.base, ennen.moodi, ennen.kohde, ennen.lahikuva, ennen.tarkennus, ennen.liike
+			S.fokus = ennen.fokus
 			if S.moodi then S.moodi.blend, S.moodi.eka = nil, true end
 			S.viimeLeikkaus = C.aika()
 		end)
@@ -700,10 +738,15 @@ local function render(dts, dt)
 		end
 	end
 	local cf = S.base * S.ajo
+	local perus = cf
 	local L = S.liike
+	local liikkui = false
 	if L then
-		if not L.d0 then L.d0 = kohdeEtaisyys(cf, L.kohde) end
+		if not L.d0 then
+			L.d0 = (not L.kohde and S.fokus and S.fokus.d) and math.clamp(S.fokus.d, 2, 60) or kohdeEtaisyys(cf, L.kohde)
+		end
 		cf = M.liikeCF(cf, L, C.aika())
+		liikkui = true
 	end
 	-- elävä kamera: jokaisessa kuvassa hidas liike (työntö / sivuttaisliuku / nosto / veto) leikkauksesta alkaen
 	local ek = C.asetukset.elavakamera
@@ -720,6 +763,19 @@ local function render(dts, dt)
 			cf = cf * CFrame.new(0, m * 0.5, 0) * CFrame.Angles(-math.atan2(m * 0.5, 9), 0, 0)
 		else
 			cf = cf * CFrame.new(0, 0, m * 0.8)
+		end
+		liikkui = m > 0.01
+	end
+	-- liike ja elävä kamera eivät vie kameraa seinän, kalusteen tai toisen hahmon taakse. Vain jos perusasento
+	-- näkee kohteen esteettä (tahallinen kuva lasin tai oviaukon läpi säilyy), eikä kuvassa ole lapi = true.
+	if liikkui and not (S.fokus and S.fokus.lapi) then
+		local d = (L and L.d0) or (S.fokus and S.fokus.d) or kohdeEtaisyys(perus)
+		local P = perus.Position + perus.LookVector * d
+		local ohita = (S.fokus and S.fokus.ohita) or { S.kohde }
+		local _, o1 = esteeton(P, perus.Position, ohita)
+		if o1 >= 0.97 then
+			local p2, o2 = esteeton(P, cf.Position, ohita, 0.45)
+			if o2 < 1 then cf = CFrame.new(p2) * cf.Rotation end
 		end
 	end
 	if S.kasivara > 0 then
@@ -831,6 +887,7 @@ function M.init(c)
 		S.tarkennus = nil
 		S.vertigoFov = nil
 		S.liike = nil
+		S.fokus = nil
 		if blur then blur.Size = 0 end
 		palautaPov()
 	end)

@@ -468,6 +468,29 @@ function M.vierusPaikka(jp, suunta, puoli, vali)
 	return jp + oikea * (puoli[1] * vali) + suunta * (puoli[2] * vali)
 end
 
+-- vierellä kulkijan nopeus: johtajan nopeus + korjaus kohtaan. Johtajan läpi ei kävellä: lähellä johtajaa
+-- kohti johtajaa suuntautuva liike käännetään sivulle (kierretään sille puolelle, jossa kohde on).
+local VAISTO = 2.0
+function M.vierusNopeus(pos, jp, kohde, jv)
+	local ero = Vector3.new(kohde.X - pos.X, 0, kohde.Z - pos.Z)
+	local vr = ero * 2.5
+	local erotus = Vector3.new(pos.X - jp.X, 0, pos.Z - jp.Z)
+	local et = erotus.Magnitude
+	if et < VAISTO then
+		local ulos = et > 0.05 and erotus.Unit or (ero.Magnitude > 0.05 and Vector3.yAxis:Cross(ero.Unit) or Vector3.xAxis)
+		local sisaan = -vr:Dot(ulos)
+		if sisaan > 0 then
+			local sivu = Vector3.yAxis:Cross(ulos)
+			if sivu:Dot(ero) < 0 then sivu = -sivu end
+			vr += ulos * sisaan + sivu * sisaan
+		end
+		vr += ulos * (VAISTO - et) * 4
+	end
+	local v = jv + vr
+	if v.Magnitude > 20 then v = v.Unit * 20 end
+	return v, ero
+end
+
 local function paivitaVierella(dts)
 	if dts <= 0 then return end
 	for m, d in pairs(C.hahmoData) do
@@ -482,10 +505,8 @@ local function paivitaVierella(dts)
 			if jv.Magnitude > 0.5 then V.suunta = jv.Unit end
 			local kohde = M.vierusPaikka(jp, V.suunta, V.puoli, V.vali)
 			local pos = r.Position
-			local ero = Vector3.new(kohde.X - pos.X, 0, kohde.Z - pos.Z)
-			-- nopeus = johtajan nopeus + korjaus eroon, katto 20 nastaa/s (juoksu)
-			local v = jv + ero * 2.5
-			if v.Magnitude > 20 then v = v.Unit * 20 end
+			-- nopeus = johtajan nopeus + korjaus eroon (väistää johtajaa), katto 20 nastaa/s (juoksu)
+			local v, ero = M.vierusNopeus(pos, jp, kohde, jv)
 			if ero.Magnitude < 0.15 and jv.Magnitude < 0.3 then v = Vector3.zero end
 			local nop = v.Magnitude
 			local rot = r.CFrame.Rotation
