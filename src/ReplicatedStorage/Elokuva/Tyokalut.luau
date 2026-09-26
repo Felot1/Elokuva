@@ -631,6 +631,120 @@ function T.valitse(nimi)
 	o.Source = o.Source:gsub('local KOHTAUS = "[^"]*"', 'local KOHTAUS = "' .. nimi .. '"', 1)
 end
 
+---------------------------------------------------------------- asettelun tarkistus (tekstit 9:16-kuvassa, reitit, kamerat)
+local TextService = game:GetService("TextService")
+local RUUTU = Vector2.new(1080, 1920)
+local TEKSTIPAIKAT = { ylin = 0.075, yla = 0.165, keski = 0.5, ala = 0.78, alin = 0.88 }
+
+local function tekstiKorkeus(teksti, koko, fontti, leveys)
+	local puhdas = tostring(teksti):gsub("<[^>]*>", "")
+	local ok, f = pcall(function() return Enum.Font[fontti] end)
+	local ok2, v = pcall(TextService.GetTextSize, TextService, puhdas, math.floor(koko), ok and f or Enum.Font.GothamBold, Vector2.new(leveys, 1e4))
+	return ok2 and v.Y or 0
+end
+
+local function asettelu(E, kohtaus)
+	local C, K = E.C, E.C.K
+	local out = {}
+	local function vv(t, s) table.insert(out, ("VAROITUS t=%.1f: %s"):format(t or 0, s)) end
+	local W, H = RUUTU.X, RUUTU.Y
+	local lista = C.laajenna(kohtaus.tapahtumat or {})
+	table.sort(lista, function(a, b) return (a.ev.t or 0) < (b.ev.t or 0) end)
+	local as = kohtaus.asetukset or {}
+	local function tarkistaTeksti(t, teksti, tyyliNimi, koko, paikka, mika)
+		local ty = K.TEKSTITYYLIT[tyyliNimi or "tiktok"] or K.TEKSTITYYLIT.tiktok
+		local ts = H * 0.036 * (koko or 1) * (ty.koko or 1)
+		local sk = math.max(1, ts / 100)
+		local tt = ty.isot and tostring(teksti):upper() or teksti
+		local h = tekstiKorkeus(tt, math.min(ts, 100), ty.fontti or "GothamBold", W * 0.88 / sk) * sk
+		local rivit = math.floor(h / (ts * 1.15) + 0.5)
+		local y = (type(paikka) == "number" and paikka or TEKSTIPAIKAT[paikka or ty.paikka or "ala"] or 0.78) * H
+		if y - h / 2 < H * 0.02 or y + h / 2 > H * 0.98 then
+			vv(t, mika .. " menee ruudun yli (" .. rivit .. " riviä): lyhennä, pienennä kokoa tai siirrä")
+		elseif rivit > 3 then
+			vv(t, mika .. " on " .. rivit .. " riviä: shortseissa max 2–3 riviä kerrallaan")
+		end
+	end
+	if as.otsikko then tarkistaTeksti(0, as.otsikko, as.otsikkotyyli, 1, "yla", "otsikko") end
+	-- hahmojen sijainnit aikajanalla
+	local sij = {}
+	local function hahmoPos(n)
+		if sij[n] then return sij[n] end
+		local m = C.hahmo(n)
+		local r = m and C.juuri(m)
+		if not r then return nil end
+		local _, jalat = C.hahmonMitat(m)
+		sij[n] = { r.Position, jalat }
+		return sij[n]
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = ohitettavat()
+	pcall(function() params.RespectCanCollide = true end)
+	local op = OverlapParams.new()
+	op.FilterType = Enum.RaycastFilterType.Exclude
+	op.FilterDescendantsInstances = ohitettavat()
+	pcall(function() op.RespectCanCollide = true end)
+	local function sisalla(cf, koko)
+		for _, p in ipairs(workspace:GetPartBoundsInBox(cf, koko, op)) do
+			if p.Transparency < 0.95 and p.CanCollide then return p end
+		end
+		return nil
+	end
+	local kamerat = workspace:FindFirstChild("Kamerat")
+	for _, x in ipairs(lista) do
+		local ev, t = x.ev, x.ev.t or 0
+		if type(ev.teksti) == "string" and ev.hahmo == nil and not (ev.korosta) then
+			tarkistaTeksti(t, ev.teksti, ev.tyyli, ev.koko, ev.paikka, "teksti \"" .. ev.teksti:sub(1, 30) .. "\"")
+		end
+		if type(ev.otsikko) == "string" then tarkistaTeksti(t, ev.otsikko, ev.tyyli, ev.koko, ev.paikka or "yla", "otsikko") end
+		if ev.puhu and not ev.tekstitys then
+			local fs = H * 0.03 * (ev.huuto and 1.3 or 1) * (ev.koko or 1)
+			local h = tekstiKorkeus(ev.puhu, fs, ev.huuto and "GothamBlack" or "GothamBold", W * 0.7) + fs * 0.98
+			if h > H * 0.3 then vv(t, "puhekupla \"" .. tostring(ev.puhu):sub(1, 30) .. "\" on liian pitkä: jaa kahteen repliikkiin") end
+		elseif ev.puhu and ev.tekstitys then
+			tarkistaTeksti(t, ev.puhu, "tekstitys", nil, nil, "tekstitys")
+		end
+		if type(ev.kamera) == "string" and kamerat and kamerat:FindFirstChild(ev.kamera) then
+			local k = kamerat[ev.kamera]
+			if k:IsA("BasePart") then
+				for _, p in ipairs(workspace:GetPartBoundsInRadius(k.Position, 0.3, op)) do
+					if p.Transparency < 0.95 then vv(t, "kamera " .. ev.kamera .. " on osan " .. p:GetFullName() .. " sisällä") break end
+				end
+			end
+		end
+		if type(ev.hahmo) == "string" and ev.hahmo:sub(-1) ~= "*" then
+			local hp = hahmoPos(ev.hahmo)
+			local kohde = ev.siirra or ev.kavele or ev.juokse
+			if hp and kohde ~= nil then
+				local pisteet = type(kohde) == "table" and kohde or { kohde }
+				local prev, jalat = hp[1], hp[2]
+				for _, k in ipairs(pisteet) do
+					local p = C.paikka(k)
+					if p then
+						local lattia = T.lattia(p)
+						if ev.siirra then
+							local osa = sisalla(CFrame.new(p.X, lattia + 2.8, p.Z), Vector3.new(1.2, 3.8, 1.2))
+							if osa then vv(t, ev.hahmo .. " siirretään osan " .. osa:GetFullName() .. " sisään (" .. tostring(k) .. ")") end
+						else
+							local osa = E.C.Keho.este(prev, p, math.min(jalat, lattia), params)
+							if osa then
+								vv(t, ev.hahmo .. ":n reitti kohteeseen " .. tostring(k) .. " kulkee osan " .. osa:GetFullName()
+									.. " läpi (ajossa haetaan kiertoreitti; lisää välipiste varmuuden vuoksi)")
+							end
+						end
+						prev, jalat = p, lattia
+					end
+				end
+				sij[ev.hahmo] = { prev, jalat }
+			end
+		end
+	end
+	return out
+end
+T.asettelu = asettelu
+
+-- palauttaa virheiden määrän, viestit (virheet + asetteluvaroitukset) ja kohtauksen pituuden
 function T.tarkista(nimi)
 	local E = T.elokuva()
 	local ms = RS.Kohtaukset:FindFirstChild(nimi)
@@ -638,6 +752,8 @@ function T.tarkista(nimi)
 	local ok, kohtaus = pcall(require, ms:Clone())
 	if not ok then return 1, { "kohtaustiedosto ei käänny: " .. tostring(kohtaus) } end
 	local n, viestit = E.tarkista(kohtaus, true)
+	local ok2, varoitukset = pcall(asettelu, E, kohtaus)
+	for _, v in ipairs(ok2 and varoitukset or { "VAROITUS: asettelun tarkistus epäonnistui: " .. tostring(varoitukset) }) do table.insert(viestit, v) end
 	local pituus = 0
 	for _, x in ipairs(E.C.laajenna(kohtaus.tapahtumat or {})) do pituus = math.max(pituus, (x.ev.t or 0) + (x.ev.kesto or 0)) end
 	return n, viestit, pituus

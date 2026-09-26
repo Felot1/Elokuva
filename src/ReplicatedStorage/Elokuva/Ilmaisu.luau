@@ -275,6 +275,12 @@ function M.poosi(m, nimi, kesto, tyyli, voima, suunta)
 	if P.ilme then M.ilme(m, P.ilme, math.max(0.1, kesto or 0.2)) end
 end
 
+-- nykyisen poosin nimi (tai nil)
+function M.poosiNimi(m)
+	local s = tilat[m]
+	return s and type(s.nimi) == "string" and s.nimi or nil
+end
+
 function M.vapauta(m, kesto)
 	local s = tilat[m]
 	if not s then return end

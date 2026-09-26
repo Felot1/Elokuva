@@ -20,9 +20,11 @@ Käyttäjä tekee YouTube Shorts -videoita (9:16, englanniksi) Roblox-animaatioi
 2. Apurit (Edit, `execute_luau`): `local T = require(game.ReplicatedStorage.Elokuva.Tyokalut:Clone())` (Clone ohittaa require-välimuistin).
 3. Tutustu lavasteeseen halvalla: `return T.yhteenveto()` (hahmot, pisteet, kamerat sijainteineen).
 4. Kohtaus: `multi_edit` (uusi: className ModuleScript, ensimmäinen old_string "") tai `T.kohtaus(nimi, [==[ ... ]==])`; sitten `T.valitse(nimi)` ja `return T.tarkista(nimi)` → virhemäärä, viestit, pituus. Tarkistus huomaa kirjoitusvirheet (tuntematon avain/hahmo/poosi/ilme/kamera jne.). Korjaa vain virheelliset rivit.
-5. Testaa vain tarvittaessa: `start_stop_play` → Client-`execute_luau`: `workspace:SetAttribute("ElokuvaUudelleen", os.clock())` käynnistää alusta (odota että ElokuvaAika < 0.5). Varoitukset: kuuntele `LogService.MessageOut` ja palauta lista. Kuva tietystä hetkestä: `workspace:SetAttribute("ElokuvaPysahdy", t)` jäädyttää kohdassa t, `ElokuvaJatka = true` jatkaa, `ElokuvaAika` = nykyinen aika; sitten `screen_capture`. Lopuksi `start_stop_play` pois. (Client-execute_luau on eri VM kuin peli → ohjaa attribuuteilla, älä requirea Elokuvaa sieltä.)
-6. Pyydä käyttäjää tallentamaan (Ctrl+S).
-7. Varatapa, jos Studio-MCP puuttuu: computer use. Command Bar on monirivinen (Enter = uusi rivi, ajo Run-painikkeella): klikkaa → ctrl+a → ctrl+v → Run. Kirjoita koodi suoraan leikepöydälle (computer_write_clipboard), ei ensin tiedostoon. Skriptin sisältö: `game.ReplicatedStorage.Kohtaukset.Nimi.Source = [==[ ... ]==]`. Output: Window > Output.
+   `T.tarkista` palauttaa myös `VAROITUS`-rivit: tekstit/otsikot/tekstitykset, jotka menevät 9:16-ruudun yli tai ovat yli 3 riviä, liian pitkät puhekuplat, reitit seinien läpi, `siirra` esineen sisään ja kameraosat seinän sisällä. Korjaa ne ennen testausta.
+5. Ajonaikainen valvonta (oletus päällä, `asetukset.valvonta = false` pois): Output saa `Elokuva-tarkistus t=…`-varoituksen, kun hahmo on seinän/esineen sisällä, kaksi hahmoa on päällekkäin tai kamera on seinän sisällä; kaikki havainnot myös `workspace:GetAttribute("ElokuvaTarkistus")` (lue Client-execute_luaulla testiajon jälkeen, esim. `kelausnopeus = 3`).
+6. Testaa vain tarvittaessa: `start_stop_play` → Client-`execute_luau`: `workspace:SetAttribute("ElokuvaUudelleen", os.clock())` käynnistää alusta (odota että ElokuvaAika < 0.5). Varoitukset: kuuntele `LogService.MessageOut` ja palauta lista. Kuva tietystä hetkestä: `workspace:SetAttribute("ElokuvaPysahdy", t)` jäädyttää kohdassa t, `ElokuvaJatka = true` jatkaa, `ElokuvaAika` = nykyinen aika; sitten `screen_capture`. Lopuksi `start_stop_play` pois. (Client-execute_luau on eri VM kuin peli → ohjaa attribuuteilla, älä requirea Elokuvaa sieltä.)
+7. Pyydä käyttäjää tallentamaan (Ctrl+S).
+8. Varatapa, jos Studio-MCP puuttuu: computer use. Command Bar on monirivinen (Enter = uusi rivi, ajo Run-painikkeella): klikkaa → ctrl+a → ctrl+v → Run. Kirjoita koodi suoraan leikepöydälle (computer_write_clipboard), ei ensin tiedostoon. Skriptin sisältö: `game.ReplicatedStorage.Kohtaukset.Nimi.Source = [==[ ... ]==]`. Output: Window > Output.
 
 ## Kohtaustiedosto
 ```lua
@@ -70,6 +72,7 @@ return {
 - Muut: `hohto = "punainen"|Color3|false, lapinakyvyys, kesto` | `muunnu = "Hahmo2", efekti = "savu"` | `kasvot = decalId|false` | `efekti = "nimi"` (hahmon kohdalla).
 - Joukko: `{ joukko = "Zombi", maara = 10, paikka = "Piste", sade = 8, muoto = "satunnainen"|"ympyra"|"rivi"|"ruudukko", vali = 3, kohti = "Kettu", hajontakulma = 20, piilotapohja = true, siemen }` → kloonit Zombi_1… (`hahmo = "Zombi_*"`). Pohjan on oltava Hahmot-kansiossa.
 - Kävely 8 nastaa/s, juoksu 16; kävely hahmoon pysähtyy 3 nastan päähän.
+- Reitinhaku: jos `kavele`/`juokse`-välin suoralla on seinä/esine, hahmo kiertää sen automaattisesti (PathfindingService). Pois: `reitinhaku = false` rivillä tai `asetukset.reitinhaku = false`.
 
 ## Ruutu ja teksti
 `teksti = "..", kesto, paikka = "ylin|yla|keski|ala|alin"|0.3, koko, tyyli, kirjoitus, pop, vari` (RichText toimii) | `otsikko = ".."` pysyvä yläteksti (`false` poistaa) | `valikortti = "2 HOURS LATER...", kesto, vari` | `emoji = "😐", paikka, koko = 0.35, kesto` | `kuva = id, paikka, koko, kesto` | `vauhtiviivat = true, kesto` | `haivytys = "auki|mustaan|valkoiseen|valahdys", kesto, vari` | `laskuri = "EXIT 1 / 3"|false, vari` | `korosta = "X", teksti, kesto`.

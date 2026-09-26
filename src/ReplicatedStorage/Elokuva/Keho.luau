@@ -85,11 +85,93 @@ local function reitti(m, kohteet, ev, i, n)
 	return lista, matka, y
 end
 
+---------------------------------------------------------------- esteet: kiertoreitti ja valvonta
+local PathfindingService = game:GetService("PathfindingService")
+
+local function ohitettavat()
+	local lista = {}
+	for _, n in ipairs({ "Hahmot", "Kamerat", "Pisteet", "ElokuvaTilapaiset", "PoosiEsikatselu" }) do
+		local f = workspace:FindFirstChild(n)
+		if f then table.insert(lista, f) end
+	end
+	local ch = C.player and C.player.Character
+	if ch then table.insert(lista, ch) end
+	return lista
+end
+
+local function esteParams()
+	local p = RaycastParams.new()
+	p.FilterType = Enum.RaycastFilterType.Exclude
+	p.FilterDescendantsInstances = ohitettavat()
+	pcall(function() p.RespectCanCollide = true end)
+	return p
+end
+
+-- este suoralla välillä a -> b polven ja rinnan korkeudella (jalat = jalkojen taso); palauttaa osan
+local function este(a, b, jalat, params)
+	for _, h in ipairs({ 1.2, 3.2 }) do
+		local p0 = Vector3.new(a.X, jalat + h, a.Z)
+		local d = Vector3.new(b.X, jalat + h, b.Z) - p0
+		if d.Magnitude > 0.1 then
+			local r = workspace:Raycast(p0, d, params)
+			if r and r.Instance.Transparency < 0.95 then return r.Instance end
+		end
+	end
+	return nil
+end
+M.este = este
+
+-- korvaa esteen läpi kulkevat välit kiertoreitillä (PathfindingService); varoittaa, jos kiertoa ei löydy
+local function kierra(m, lista, y)
+	local _, jalat = C.hahmonMitat(m)
+	local params = esteParams()
+	local uusi, prev, muutettu = {}, C.juuri(m).Position, false
+	for _, p in ipairs(lista) do
+		local osa = este(prev, p, jalat, params)
+		if osa then
+			local ok, polku = pcall(function()
+				local path = PathfindingService:CreatePath({ AgentRadius = 1.4, AgentHeight = 5, AgentCanJump = false, WaypointSpacing = 3 })
+				path:ComputeAsync(Vector3.new(prev.X, jalat + 1, prev.Z), Vector3.new(p.X, jalat + 1, p.Z))
+				return path.Status == Enum.PathStatus.Success and path:GetWaypoints() or nil
+			end)
+			if ok and polku and #polku > 1 then
+				for j = 2, #polku do
+					local w = polku[j].Position
+					table.insert(uusi, Vector3.new(w.X, y, w.Z))
+				end
+				uusi[#uusi] = p
+				muutettu = true
+			else
+				warn(("Elokuva-tarkistus t=%.1f: %s kävelee osan %s läpi eikä kiertoreittiä löytynyt – lisää välipiste"):format(C.aika(), m.Name, osa:GetFullName()))
+				table.insert(uusi, p)
+			end
+		else
+			table.insert(uusi, p)
+		end
+		prev = p
+	end
+	if not muutettu then return lista end
+	return uusi
+end
+
 local function liiku(m, kohteet, perusnopeus, ev, animNimi, i, n)
 	local r = C.juuri(m)
 	if not r then error(m.Name .. ": HumanoidRootPart puuttuu") end
 	local lista, matka, y = reitti(m, kohteet, ev, i, n)
 	if matka < 0.05 then return end
+	if C.asetukset.reitinhaku ~= false and ev.reitinhaku ~= false then
+		local oma = C.ajoId
+		local uusi = kierra(m, lista, y)
+		if oma ~= C.ajoId then return end
+		if uusi ~= lista then
+			lista, matka = uusi, 0
+			local prev = r.Position
+			for _, p in ipairs(lista) do
+				matka += (p - prev).Magnitude
+				prev = p
+			end
+		end
+	end
 	local nop = ev.kesto and (matka / ev.kesto) or (ev.nopeus or perusnopeus)
 	local d = C.data(m)
 	pysayta(m)
@@ -601,11 +683,83 @@ local function joukko(ev)
 end
 
 ---------------------------------------------------------------- init
+-- ajonaikainen valvonta: hahmo seinän/esineen sisällä, hahmot päällekkäin, kamera seinän sisällä
+local valvottu, seurValvonta, testiOsa = {}, 0, nil
+local havainnot = {}
+local function ilmoita(avain, teksti)
+	if valvottu[avain] then return end
+	valvottu[avain] = true
+	local s = ("t=%.1f: %s"):format(C.aika(), teksti)
+	table.insert(havainnot, s)
+	warn("Elokuva-tarkistus " .. s)
+	workspace:SetAttribute("ElokuvaTarkistus", table.concat(havainnot, "\n"):sub(1, 3000))
+end
+
+local function osatSisalla(cf, koko, muoto)
+	if not (testiOsa and testiOsa.Parent) then
+		testiOsa = Instance.new("Part")
+		testiOsa.Name = "ElokuvaValvonta"
+		testiOsa.Anchored, testiOsa.CanCollide, testiOsa.CanQuery, testiOsa.CanTouch = true, false, false, false
+		testiOsa.Transparency = 1
+		testiOsa.Parent = C.cam
+	end
+	testiOsa.Shape = muoto or Enum.PartType.Block
+	testiOsa.Size = koko
+	testiOsa.CFrame = cf
+	local op = OverlapParams.new()
+	op.FilterType = Enum.RaycastFilterType.Exclude
+	op.FilterDescendantsInstances = ohitettavat()
+	pcall(function() op.RespectCanCollide = true end)
+	local tulos = {}
+	for _, p in ipairs(workspace:GetPartsInPart(testiOsa, op)) do
+		if p.Transparency < 0.95 and p ~= testiOsa and not p:IsDescendantOf(C.cam) then table.insert(tulos, p) end
+	end
+	return tulos
+end
+
+local function valvo()
+	if C.asetukset.valvonta == false or not C.kaynnissa or C.pysahtynyt then return end
+	local nyt = os.clock()
+	if nyt < seurValvonta then return end
+	seurValvonta = nyt + 0.15
+	local fo = C.kansio("Hahmot")
+	local nakyvat = {}
+	for _, m in ipairs(fo and fo:GetChildren() or {}) do
+		local r = m:IsA("Model") and C.juuri(m)
+		local head = r and m:FindFirstChild("Head")
+		local poosi = C.Ilmaisu and C.Ilmaisu.poosiNimi and C.Ilmaisu.poosiNimi(m) or ""
+		if head and not ragdollit[m] and head.LocalTransparencyModifier < 0.9 and head.Transparency < 0.9
+			and not (poosi:find("istu") or poosi:find("makaa") or poosi:find("kyykky") or poosi:find("polvi")) then
+			table.insert(nakyvat, { m, r })
+			local h, jalat = C.hahmonMitat(m)
+			local sk = r.Size.Y / 2
+			local korkeus = math.max(0.5, h - 1.1)
+			local cf = CFrame.new(r.Position.X, jalat + 0.7 + korkeus / 2, r.Position.Z) * r.CFrame.Rotation
+			for _, p in ipairs(osatSisalla(cf, Vector3.new(1.3 * sk, korkeus, 0.7 * sk))) do
+				ilmoita(m.Name .. "|" .. p:GetFullName(), m.Name .. " on osan " .. p:GetFullName() .. " sisällä (menee läpi?)")
+			end
+		end
+	end
+	for a = 1, #nakyvat do
+		for b = a + 1, #nakyvat do
+			local pa, pb = nakyvat[a][2].Position, nakyvat[b][2].Position
+			if Vector2.new(pa.X - pb.X, pa.Z - pb.Z).Magnitude < 1.1 and math.abs(pa.Y - pb.Y) < 3 then
+				local na, nb = nakyvat[a][1].Name, nakyvat[b][1].Name
+				ilmoita(na .. "&" .. nb, na .. " ja " .. nb .. " ovat päällekkäin")
+			end
+		end
+	end
+	for _, p in ipairs(osatSisalla(CFrame.new(C.cam.CFrame.Position), Vector3.new(0.5, 0.5, 0.5), Enum.PartType.Ball)) do
+		ilmoita("kamera|" .. p:GetFullName(), "kamera on osan " .. p:GetFullName() .. " sisällä")
+	end
+end
+
 function M.init(c)
 	C = c
 	C.nakyvyys = nakyvyys
 
 	C.kun("paivitys", function(dts) paivitaLiikkeet(dts) end)
+	task.defer(function() C.kun("kamera", valvo) end)
 	C.kun("jalkisim", function()
 		for o, p in pairs(pitelyt) do
 			if o.Parent and p.grip.Parent then o:PivotTo(p.grip.WorldCFrame * p.offset) end
@@ -614,6 +768,9 @@ function M.init(c)
 	C.kun("skaala", jaadyta)
 
 	C.kun("palauta", function()
+		table.clear(valvottu)
+		table.clear(havainnot)
+		workspace:SetAttribute("ElokuvaTarkistus", nil)
 		jaatyneet = nil
 		for _, k in pairs(ragdollit) do k:Destroy() end
 		table.clear(ragdollit)
@@ -660,7 +817,7 @@ function M.init(c)
 		end
 	end)
 
-	C.parametrit({ "nopeus", "kesto", "looppi", "animnopeus", "animaatio", "lahelle", "hajonta", "maasto", "taso", "kohde", "asento",
+	C.parametrit({ "nopeus", "kesto", "looppi", "animnopeus", "animaatio", "lahelle", "hajonta", "maasto", "reitinhaku", "taso", "kohde", "asento",
 		"poly", "isku", "voima", "paikalleen", "kasi", "siirto", "esine", "lapinakyvyys", "valahdys", "maara", "sade", "muoto", "vali",
 		"kohti", "siemen", "piilotapohja", "hajontakulma", "tyyli", "vari", "paikka" })
 
