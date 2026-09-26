@@ -367,6 +367,38 @@ K.PUHEAANET = {
 -- oletusäänet, joista hahmolle valitaan nimen perusteella oma (sävel vaihtelee hahmoittain)
 K.PUHEAANI_OLETUS = { "piippi", "matala" }
 
+---------------------------------------------------------------- TTS-ÄÄNET (oikea puhe: asetukset.tts / rivillä tts = "nimi"; Robloxin AudioTextToSpeech)
+-- id = Robloxin VoiceId, savel = sävelsiirto puolisävelaskelina (-12..12), nopeus = puhenopeus (0.5..2), voimakkuus (0..3)
+K.TTS_AANET = {
+	brit_mies = { id = "1" }, brit_nainen = { id = "2" },
+	us_mies = { id = "3" }, us_nainen = { id = "4" }, us_mies2 = { id = "5" }, us_nainen2 = { id = "6" },
+	aus_mies = { id = "7" }, aus_nainen = { id = "8" },
+	retro = { id = "9" }, retro2 = { id = "10" }, juontaja = { id = "11" },
+	-- hahmoäänet (sävel ja tempo muutettu)
+	lapsi = { id = "4", savel = 4, nopeus = 1.08 },
+	poika = { id = "5", savel = 3, nopeus = 1.05 },
+	tytto = { id = "6", savel = 3, nopeus = 1.05 },
+	vanhus = { id = "1", savel = -3, nopeus = 0.85 },
+	sigma = { id = "3", savel = -5, nopeus = 0.9 },
+	orava = { id = "6", savel = 9, nopeus = 1.25 },
+	hirvio = { id = "5", savel = -10, nopeus = 0.8 },
+	robotti = { id = "9", nopeus = 0.95 },
+}
+-- asetukset.tts = true: hahmot saavat eri äänet tässä järjestyksessä (ensimmäisestä puhujasta alkaen)
+K.TTS_OLETUS = { "us_mies", "us_nainen", "brit_mies", "brit_nainen", "us_mies2", "us_nainen2", "aus_mies", "aus_nainen" }
+K.TTS_KERTOJA = "juontaja"
+
+---------------------------------------------------------------- ÄÄNISUOTIMET (suodin = "nimi"): puheen efektiketju Robloxin Audio*-efekteillä
+K.AANISUOTIMET = {
+	puhelin = { { "AudioEqualizer", { LowGain = -40, MidGain = 3, HighGain = -30, MidRange = NumberRange.new(400, 3200) } }, { "AudioDistortion", { Level = 0.2 } } },
+	radio = { { "AudioEqualizer", { LowGain = -40, MidGain = 6, HighGain = -24, MidRange = NumberRange.new(600, 2600) } }, { "AudioDistortion", { Level = 0.5 } } },
+	megafoni = { { "AudioEqualizer", { LowGain = -30, MidGain = 8, HighGain = -12, MidRange = NumberRange.new(800, 3500) } }, { "AudioDistortion", { Level = 0.75 } } },
+	kaiku = { { "AudioEcho", { DelayTime = 0.24, Feedback = 0.45, DryLevel = 0, WetLevel = -3 } } },
+	halli = { { "AudioReverb", { DecayTime = 2.8, DryLevel = 0, WetLevel = -2 } } },
+	ajatus = { { "AudioReverb", { DecayTime = 1.4, DryLevel = -1, WetLevel = -5 } } },
+	robotti = { { "AudioFlanger", { Depth = 0.8, Mix = 0.7, Rate = 2 } }, { "AudioDistortion", { Level = 0.15 } } },
+}
+
 ---------------------------------------------------------------- FILTTERIT (ColorCorrection + lisät)
 K.FILTTERIT = {
 	normaali = {},
@@ -430,6 +462,18 @@ K.VALAISTUKSET = {
 		{ Density = 0.2, Haze = 0.3, Glare = 0, Offset = 0, Color = { 220, 215, 205 }, Decay = { 150, 140, 130 } },
 		{ Intensity = 0.45, Size = 26, Threshold = 1.4 }, nil,
 		{ Brightness = 0.02, Contrast = 0.12, Saturation = 0.1, TintColor = { 255, 246, 235 } }),
+	-- sarjakuva: kirkas, pehmeät varjot, vahvat värit (Adopt Me- / cartoon-tyyli; sopii ääriviivojen kanssa)
+	sarjakuva = valaistus({ ClockTime = 14, Brightness = 2.2, Ambient = { 140, 140, 150 }, OutdoorAmbient = { 170, 172, 182 }, ExposureCompensation = 0.1,
+		EnvironmentDiffuseScale = 1, EnvironmentSpecularScale = 0.2, ShadowSoftness = 1, GeographicLatitude = 20 },
+		{ Density = 0.12, Haze = 0, Glare = 0, Offset = 0, Color = { 225, 235, 250 }, Decay = { 200, 210, 230 } },
+		{ Intensity = 0.25, Size = 20, Threshold = 2.2 }, nil,
+		{ Brightness = 0.04, Contrast = 0.08, Saturation = 0.35, TintColor = { 255, 252, 245 } }),
+	-- liminaali: tasainen kellertävä loisteputkivalo, sumuinen, hieman haalea (backrooms, anomaliat)
+	liminaali = valaistus({ ClockTime = 12, Brightness = 1.2, Ambient = { 150, 140, 95 }, OutdoorAmbient = { 140, 132, 95 }, ExposureCompensation = 0.25,
+		EnvironmentDiffuseScale = 0.3, EnvironmentSpecularScale = 0.2, ShadowSoftness = 0.8 },
+		{ Density = 0.32, Haze = 1.4, Glare = 0, Offset = 0, Color = { 225, 210, 150 }, Decay = { 170, 150, 90 } },
+		{ Intensity = 0.6, Size = 30, Threshold = 1.1 }, nil,
+		{ Brightness = 0.03, Contrast = -0.05, Saturation = -0.15, TintColor = { 255, 245, 205 } }),
 	studio = valaistus({ ClockTime = 12, Brightness = 2.6, Ambient = { 125, 125, 130 }, OutdoorAmbient = { 150, 150, 155 }, ExposureCompensation = 0.05,
 		EnvironmentDiffuseScale = 1, EnvironmentSpecularScale = 0.6, ShadowSoftness = 0.6, GeographicLatitude = 20 },
 		{ Density = 0.15, Haze = 0, Glare = 0, Offset = 0, Color = { 230, 235, 240 }, Decay = { 190, 195, 205 } },
@@ -551,6 +595,21 @@ K.KOMBOT = {
 		{ hahmo = "$toinen", kosketa = "$hahmo", kohta = "selka", kasi = "molemmat", kesto = 0.4, pida = "$kesto|1.5" },
 		{ hahmo = "$hahmo", ilme = "tyytyvainen" }, { hahmo = "$toinen", ilme = "tyytyvainen" }, { dt = 0.3, efekti = "sydamet", paikka = "$hahmo" } },
 	kaatuminen = { { hahmo = "$hahmo", ragdoll = true, isku = "$isku", voima = "$voima|14" }, { aani = "oof", dt = 0.1 }, { heilunta = 1, kesto = 0.2, dt = 0.1 } },
+	-- komiikan ja meemien perusliikkeet: tuplakatse (double take), katse kameraan (mockumentary), sigma edit, eepos ("cinematic bars")
+	tuplakatse = { { hahmo = "$hahmo", katse = "$kohde" }, { dt = 0.5, hahmo = "$hahmo", katse = false },
+		{ dt = 1.0, hahmo = "$hahmo", katse = "$kohde", kesto = 0.08 }, { dt = 1.0, hahmo = "$hahmo", ilme = "shokki", reaktio = "?!" },
+		{ dt = 1.0, hahmo = "$hahmo", poosi = "sapsahdys", kesto = 0.1, napakka = true, pida = 0.6 }, { dt = 1.0, zoomi = 1.25, kesto = 0.06, palaa = 0.9 } },
+	kameraan = { { hahmo = "$hahmo", katse = "kamera", kesto = "$kesto|0.9" }, { hahmo = "$hahmo", ilme = "$ilme|bruh" },
+		{ dt = 0.3, zoomi = 1.15, kesto = 1.4, tyyli = "Sine", palaa = 2.4 } },
+	sigma = { { kaistat = true, kesto = "$kesto|3" }, { filtteri = "mustavalko", kesto = 0.2, pois = "$kesto|3" }, { hidastus = 0.5, kesto = "$kesto|3", liuku = 0.25 },
+		{ hahmo = "$hahmo", katse = "kamera", kesto = 0.6 }, { hahmo = "$hahmo", ilme = "omahyvainen" } },
+	eepos = { { kaistat = true, kesto = "$kesto|2.5" }, { hidastus = 0.35, kesto = "$kesto|2.5", liuku = 0.2 },
+		{ zoomi = 1.12, kesto = 2, tyyli = "Sine", palaa = "$kesto|2.5" } },
+	-- viivästynyt reaktio (slow burn): ilmeetön pito ja hidas työntö, sitten tajuaminen kerralla (kesto = pidon pituus)
+	tajuaa_hitaasti = { { hahmo = "$hahmo", ilme = "tylsistynyt" }, { hahmo = "$hahmo", katse = "$kohde|kamera" }, { liike = "tyonto", kesto = "$kesto|1.6", maara = 0.18 },
+		{ dt = "$kesto|1.6", hahmo = "$hahmo", ilme = "shokki", reaktio = "!!" },
+		{ dt = "$kesto|1.6", hahmo = "$hahmo", poosi = "sapsahdys", kesto = 0.1, napakka = true, pida = 0.7 },
+		{ dt = "$kesto|1.6", zoomi = 1.25, kesto = 0.06, palaa = 0.9 } },
 }
 
 ---------------------------------------------------------------- peilikuvat

@@ -50,13 +50,28 @@ for nimi, rivit in pairs(K.KOMBOT) do
 		if type(r.reaktio) == "string" and r.reaktio:sub(1, 1) ~= "$" and not K.REAKTIOT[r.reaktio] then v("kombo " .. nimi .. ": tuntematon reaktio " .. r.reaktio) end
 		if type(r.aani) == "string" and r.aani:sub(1, 1) ~= "$" and not K.AANET[r.aani] then v("kombo " .. nimi .. ": tuntematon ääni " .. r.aani) end
 		if type(r.efekti) == "string" and r.efekti:sub(1, 1) ~= "$" and not (K.PARTIKKELIT[r.efekti] or K.KELLUJAT[r.efekti]
-			or ({ vinjetti = 1, vinjetti_pois = 1, iskuruutu = 1, rajahdys = 1, shokkiaalto = 1, salama = 1, kyyneleet = 1, valahdys = 1, rewind = 1 })[r.efekti]) then
+			or ({ vinjetti = 1, vinjetti_pois = 1, iskuruutu = 1, rajahdys = 1, shokkiaalto = 1, salama = 1, kyyneleet = 1, valahdys = 1, rewind = 1, glitch = 1 })[r.efekti]) then
 			v("kombo " .. nimi .. ": tuntematon efekti " .. r.efekti)
 		end
 	end
 end
 for nimi, spec in pairs(K.PUHEAANET or {}) do
 	if type(spec.aani) == "string" and not K.AANET[spec.aani] then v("puheääni " .. nimi .. ": tuntematon ääni " .. spec.aani) end
+end
+for nimi, spec in pairs(K.TTS_AANET or {}) do
+	if not tonumber(spec.id) then v("TTS-ääni " .. nimi .. ": id ei ole VoiceId-numero") end
+	if spec.savel and math.abs(spec.savel) > 12 then v("TTS-ääni " .. nimi .. ": savel yli ±12") end
+	if spec.nopeus and (spec.nopeus < 0.5 or spec.nopeus > 2) then v("TTS-ääni " .. nimi .. ": nopeus ei ole 0.5..2") end
+end
+for _, n in ipairs(K.TTS_OLETUS or {}) do
+	if not K.TTS_AANET[n] then v("TTS_OLETUS: tuntematon ääni " .. n) end
+end
+if K.TTS_KERTOJA and not K.TTS_AANET[K.TTS_KERTOJA] then v("TTS_KERTOJA: tuntematon ääni " .. K.TTS_KERTOJA) end
+local AUDIOLUOKAT = { AudioEqualizer = 1, AudioDistortion = 1, AudioEcho = 1, AudioReverb = 1, AudioFlanger = 1, AudioChorus = 1, AudioPitchShifter = 1, AudioCompressor = 1, AudioFader = 1 }
+for nimi, ketju in pairs(K.AANISUOTIMET or {}) do
+	for _, osa in ipairs(ketju) do
+		if not AUDIOLUOKAT[osa[1]] then v("suodin " .. nimi .. ": tuntematon luokka " .. tostring(osa[1])) end
+	end
 end
 for nimi, spec in pairs(K.ESINEET or {}) do
 	if #spec == 0 then v("esine " .. nimi .. " on tyhjä") end

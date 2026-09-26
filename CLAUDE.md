@@ -31,12 +31,13 @@ Luau-koodi, joka ajaa Roblox Studiossa kohtauksia aikajanalta YouTube Shorts -vi
   - Rekisteröinti tekee avaimesta tunnetun. Pelkät parametriavaimet (esim. `kesto`) ilmoitetaan `C.parametrit({...})`, muuten `E.tarkista` hylkää ne kirjoitusvirheinä.
   - Nimettyjen arvojen (poosi, ilme, kombo…) tarkistus: `C.tarkistaja(function(ev, v) … v("virheteksti") end)`.
 - **Aika**: käytä `C.tween`, `C.viive(s, fn, reaali)`, `C.odota(s, reaali)`, `C.aika()`. Ne noudattavat kohtauskelloa (hidastus, pysäytys, pikakelaus, `alku`). UI-kestot ovat reaaliaikaa (`reaali = true`). Älä käytä `task.wait`ia tai TweenServiceä suoraan kohtausajassa.
-- **Uudelleenkäynnistys (R)**: pitkissä toiminnoissa tarkista `if id ~= C.ajoId then return end`. Tila nollataan koukussa `C.kun("palauta", fn)`. Muut koukut: `paivitys`, `kamera`, `esisim`, `jalkisim`, `valmistele`, `aloita`, `skaala`.
+- **Uudelleenkäynnistys (R)**: pitkissä toiminnoissa tarkista `if id ~= C.ajoId then return end`. Tila nollataan koukussa `C.kun("palauta", fn)`. Muut koukut: `paivitys`, `kamera`, `esisim`, `jalkisim`, `valmistele`, `aloita`, `skaala`, `esilataa` (saa odottaa ennen ajon alkua, esim. TTS-lataus; `fn(kohtaus, as, id)`).
 - Kombot (`Kirjasto.KOMBOT`) avataan riveiksi ennen ajoa, parametrit muodossa `"$nimi|oletus"`.
+- **Ajoitus**: `C.laajenna` ratkaisee ensin suhteelliset ajat (`C.ratkaiseAjat`: `t = "+0.5"`, `jalkeen`) ja avaa sitten kombot. Repliikin kesto tulee `C.puheKesto(ev)`:stä (Aani: TTS:n oikea pituus tai tavuarvio). Lue rivien ajat `C.laajenna`n tai `C.ratkaiseAjat`in kautta, älä suoraan `kohtaus.tapahtumat`ista.
 
 ## Säännöt
 
-- **Robloxia ei voi ajaa pilvessä.** Omistaja testaa Studiossa. Aja ennen committia `bash tools/tarkista_syntaksi.sh` (luau-compile; tarkistaa vain syntaksin) ja `bash tools/tarkista_kirjasto.sh` (Kirjaston ristiviittaukset: eleiden poosit, kombot, ilmeiden FACS-nimet). Robloxista riippumatonta logiikkaa (esim. tavutus) voi testata `~/.cache/luau/luau`-tulkilla.
+- **Robloxia ei voi ajaa pilvessä.** Omistaja testaa Studiossa. Aja ennen committia `bash tools/tarkista_syntaksi.sh` (luau-compile; tarkistaa vain syntaksin) ja `bash tools/tarkista_kirjasto.sh` (Kirjaston ristiviittaukset: eleiden poosit, kombot, ilmeiden FACS-nimet) sekä `bash tools/testit.sh` (ydin ja moduulit Roblox-tyngillä: ajoitus, TTS-äänet, avainten tarkistus, kaikki kohtaukset ja kombot, kameran laskenta oikealla Vector3/CFrame-matematiikalla `tools/roblox_mat.luau`, lavasteapurit ja pohjat kevyellä Instance-mallilla; lisää testi uudelle logiikalle). Robloxista riippumatonta logiikkaa voi testata `~/.cache/luau/luau`-tulkilla.
 - Vanhojen kohtausten (`Kohtaukset/`) on toimittava edelleen: älä poista tai nimeä uudelleen olemassa olevia avaimia, poosien nimiä tai oletusarvoja. Tarkista käyttö `grep`illä.
 - Älä muokkaa valmiita kohtaustiedostoja ominaisuustyössä. Poikkeus: lisää uudesta ominaisuudesta esimerkkirivi `Demo_Elokuva4.luau`:hun.
 - Vain Robloxin omia API:ja, ei ulkoisia kirjastoja eikä HttpServiceä. Äänet ja assetit: vain lisenssiturvallisia (Robloxin omia).
