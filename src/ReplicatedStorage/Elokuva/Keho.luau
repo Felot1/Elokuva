@@ -1,0 +1,713 @@
+-- Elokuva.Keho – hahmojen liike ja keho: kävely/juoksu (reitit, joukon hajonta), kääntyminen, siirto,
+-- animaatiot, näkyvyys (myös häivyttäen), hyppy, koko, ragdoll-fysiikka, esineet käteen ja heittäminen,
+-- hehku, muuttuminen toiseksi hahmoksi, kasvokuva, joukot (kloonit).
+local M = {}
+local C
+
+local alkuCF = {}
+local ragdollit = {}
+local pitelyt = {}
+local kloonit = {}
+local hehkut = {}
+local joukot = {}
+local skaalat = {}
+local kasvoAlku = {}
+local jaatyneet = nil
+
+local function tilapaiskansio()
+	local f = workspace:FindFirstChild("ElokuvaTilapaiset")
+	if not f then
+		f = Instance.new("Folder")
+		f.Name = "ElokuvaTilapaiset"
+		f.Parent = workspace
+	end
+	return f
+end
+
+local function haeKohde(k)
+	if typeof(k) == "Vector3" then return k end
+	if typeof(k) == "CFrame" then return k.Position end
+	if k == "kamera" then return C.cam.CFrame.Position end
+	return C.paikka(C.etsi(k) or C.etsiOsa(k))
+end
+
+---------------------------------------------------------------- näkyvyys
+local function nakyvyys(m, arvo, kesto)
+	local osat = {}
+	for _, d in ipairs(m:GetDescendants()) do
+		if (d:IsA("BasePart") and d.Name ~= "HumanoidRootPart") or d:IsA("Decal") then table.insert(osat, d) end
+	end
+	if kesto and kesto > 0 then
+		local alku = osat[1] and osat[1].LocalTransparencyModifier or 0
+		C.tween(function(v)
+			for _, d in ipairs(osat) do d.LocalTransparencyModifier = v end
+		end, alku, arvo, kesto, "Sine")
+	else
+		for _, d in ipairs(osat) do d.LocalTransparencyModifier = arvo end
+	end
+end
+M.nakyvyys = nakyvyys
+
+---------------------------------------------------------------- liike
+local function pysayta(m)
+	local d = C.data(m)
+	d.liike = nil
+	if d.kavelyAnim then d.kavelyAnim:Stop(0.15) d.kavelyAnim = nil end
+end
+M.pysayta = pysayta
+
+local function reitti(m, kohteet, ev, i, n)
+	local r = C.juuri(m)
+	if type(kohteet) ~= "table" then kohteet = { kohteet } end
+	local y = r.Position.Y
+	local lista, prev, matka = {}, r.Position, 0
+	for j, k in ipairs(kohteet) do
+		local p = haeKohde(k)
+		if not p then error("reitti: '" .. tostring(k) .. "' ei löydy") end
+		p = Vector3.new(p.X, y, p.Z)
+		if j == #kohteet then
+			if type(k) == "string" and C.hahmo(k) then
+				local dd = p - prev
+				local raja = ev.lahelle or 3
+				if dd.Magnitude > raja then p = p - dd.Unit * raja else p = prev end
+			end
+			if n and n > 1 then
+				local rnd = Random.new(i * 7919 + #m.Name)
+				local a = rnd:NextNumber(0, math.pi * 2)
+				local rr = (ev.hajonta or 2.5) * math.sqrt(rnd:NextNumber())
+				p += Vector3.new(math.cos(a) * rr, 0, math.sin(a) * rr)
+			end
+		end
+		matka += (p - prev).Magnitude
+		table.insert(lista, p)
+		prev = p
+	end
+	return lista, matka, y
+end
+
+local function liiku(m, kohteet, perusnopeus, ev, animNimi, i, n)
+	local r = C.juuri(m)
+	if not r then error(m.Name .. ": HumanoidRootPart puuttuu") end
+	local lista, matka, y = reitti(m, kohteet, ev, i, n)
+	if matka < 0.05 then return end
+	local nop = ev.kesto and (matka / ev.kesto) or (ev.nopeus or perusnopeus)
+	local d = C.data(m)
+	pysayta(m)
+	local jako = animNimi == "juoksu" and 16 or 10
+	local t = C.soita(m, ev.animaatio or animNimi, true, math.clamp(nop / jako, 0.1, 3), Enum.AnimationPriority.Movement)
+	d.kavelyAnim = t
+	d.liike = { pisteet = lista, i = 1, nop = nop, y = y, anim = t, maasto = ev.maasto }
+end
+
+local function paivitaLiikkeet(dts)
+	for m, d in pairs(C.hahmoData) do
+		local r = (d.liike or d.hyppy) and m.Parent and C.juuri(m)
+		if r then
+			local pos = r.Position
+			local rot = r.CFrame.Rotation
+			local L = d.liike
+			local y = L and L.y or pos.Y
+			if L then
+				local jaljella = L.nop * dts
+				while jaljella > 0 and L.i <= #L.pisteet do
+					local kohde = L.pisteet[L.i]
+					local v = Vector3.new(kohde.X - pos.X, 0, kohde.Z - pos.Z)
+					local dist = v.Magnitude
+					if dist > 0.001 then L.suunta = v.Unit end
+					if dist <= jaljella then
+						pos = Vector3.new(kohde.X, pos.Y, kohde.Z)
+						jaljella -= dist
+						L.i += 1
+					else
+						pos += v.Unit * jaljella
+						jaljella = 0
+					end
+				end
+				if L.suunta and dts > 0 then
+					rot = rot:Lerp(CFrame.lookAt(Vector3.zero, L.suunta), math.min(1, dts * 14))
+				end
+				if L.maasto then
+					local f = C.lattia(pos, { m })
+					local hum = m:FindFirstChildOfClass("Humanoid")
+					if f and hum then
+						y = f + hum.HipHeight + r.Size.Y / 2
+						L.y = y
+					end
+				end
+				if L.i > #L.pisteet then
+					d.liike = nil
+					if L.anim then L.anim:Stop(0.25) end
+					if d.kavelyAnim == L.anim then d.kavelyAnim = nil end
+				end
+			end
+			local off = 0
+			local H = d.hyppy
+			if H then
+				local s = math.clamp((C.aika() - H.alku) / H.kesto, 0, 1)
+				off = 4 * H.korkeus * s * (1 - s)
+				if H.kohde then
+					local xz = H.alkuPos:Lerp(H.kohde, s)
+					pos = Vector3.new(xz.X, pos.Y, xz.Z)
+				end
+				if not L then y = H.y0 + ((H.kohdeY or H.y0) - H.y0) * s end
+				if s >= 1 then
+					d.hyppy = nil
+					off = 0
+					if H.valmis then task.spawn(H.valmis) end
+				end
+			end
+			r.CFrame = rot + Vector3.new(pos.X, y + off, pos.Z)
+		end
+	end
+end
+
+local function hyppaa(m, ev)
+	local r = C.juuri(m)
+	local d = C.data(m)
+	local H = { alku = C.aika(), kesto = ev.kesto or 0.6, korkeus = tonumber(ev.hyppaa) or 3, alkuPos = r.Position, y0 = r.Position.Y }
+	if ev.kohde then
+		local k = haeKohde(ev.kohde)
+		if not k then error("hyppaa: kohdetta '" .. tostring(ev.kohde) .. "' ei löydy") end
+		H.kohde = Vector3.new(k.X, r.Position.Y, k.Z)
+		local hum = m:FindFirstChildOfClass("Humanoid")
+		local f = C.lattia(k, { m })
+		H.kohdeY = f and hum and (f + hum.HipHeight + r.Size.Y / 2) or r.Position.Y
+		if (H.kohde - r.Position).Magnitude > 0.1 then
+			r.CFrame = CFrame.lookAt(r.Position, H.kohde)
+		end
+	end
+	local omaPoosi = ev.asento ~= false and C.Ilmaisu
+	if omaPoosi then C.Ilmaisu.poosi(m, "hyppy_ilmassa", math.min(0.15, H.kesto * 0.3)) end
+	H.valmis = function()
+		if omaPoosi then C.Ilmaisu.vapauta(m, 0.2) end
+		if ev.poly and C.Efektit then C.Efektit.aja("poly", C.juuri(m).Position, {}) end
+	end
+	d.hyppy = H
+end
+
+local function kaanny(m, kohde, kesto, tyyli)
+	local r = C.juuri(m)
+	local pos = r.Position
+	local rot
+	if type(kohde) == "number" then
+		rot = r.CFrame.Rotation * CFrame.Angles(0, -math.rad(kohde), 0)
+	else
+		local p = haeKohde(kohde)
+		if not p then error("kaanny: '" .. tostring(kohde) .. "' ei löydy") end
+		local tas = Vector3.new(p.X, pos.Y, p.Z)
+		if (tas - pos).Magnitude < 0.01 then return end
+		rot = CFrame.lookAt(pos, tas).Rotation
+	end
+	local d = C.data(m)
+	C.peru(d.kaannosTw)
+	d.kaannosTw = C.tween(function(v)
+		local rr = C.juuri(m)
+		if rr then rr.CFrame = v + rr.Position end
+	end, r.CFrame.Rotation, rot, kesto or 0.3, tyyli or "Sine", Enum.EasingDirection.InOut)
+end
+
+local function siirra(m, kohde, ev)
+	pysayta(m)
+	local r = C.juuri(m)
+	local o = typeof(kohde) == "Instance" and kohde or (type(kohde) == "string" and (C.etsi(kohde) or C.etsiOsa(kohde))) or nil
+	local p = (typeof(kohde) == "Vector3" and kohde) or (typeof(kohde) == "CFrame" and kohde.Position) or C.paikka(o)
+	if not p then error("siirra: '" .. tostring(kohde) .. "' ei löydy") end
+	local look = (typeof(kohde) == "CFrame" and kohde.LookVector) or (o and o:IsA("BasePart") and o.CFrame.LookVector) or r.CFrame.LookVector
+	look = Vector3.new(look.X, 0, look.Z)
+	if look.Magnitude < 0.01 then look = Vector3.new(0, 0, -1) end
+	local y = r.Position.Y
+	if o and o:IsA("BasePart") then
+		local hum = m:FindFirstChildOfClass("Humanoid")
+		local uusiY = (o.Position.Y - o.Size.Y / 2) + (hum and hum.HipHeight or 2) + r.Size.Y / 2
+		if math.abs(uusiY - y) > 0.75 or ev.taso then y = uusiY end
+	end
+	local pos = Vector3.new(p.X, y, p.Z)
+	r.CFrame = CFrame.lookAt(pos, pos + look.Unit)
+end
+
+---------------------------------------------------------------- koko
+local function skaalaa(m, ev)
+	local r = C.juuri(m)
+	if not skaalat[m] then
+		local f = C.lattia(r.Position, { m })
+		skaalat[m] = { s = m:GetScale(), korkeus = f and (r.Position.Y - f) or 3.2 }
+	end
+	local b = skaalat[m]
+	local nyt = m:GetScale()
+	local lattiaY = r.Position.Y - b.korkeus * (nyt / b.s)
+	C.tween(function(s)
+		m:ScaleTo(s)
+		local rr = C.juuri(m)
+		rr.CFrame = rr.CFrame.Rotation + Vector3.new(rr.Position.X, lattiaY + b.korkeus * (s / b.s), rr.Position.Z)
+	end, nyt, b.s * ev.skaala, ev.kesto or 0.5, ev.tyyli or "Back", Enum.EasingDirection.Out, {
+		valmis = function() if C.Ilmaisu then C.Ilmaisu.nollaa(m) end end,
+	})
+end
+
+---------------------------------------------------------------- fysiikkakloonit (ragdoll, heitot)
+local function kaikkiOsat(o)
+	local t = {}
+	if o:IsA("BasePart") then table.insert(t, o) end
+	for _, d in ipairs(o:GetDescendants()) do
+		if d:IsA("BasePart") then table.insert(t, d) end
+	end
+	return t
+end
+
+-- paikallinen kopio, joka putoaa fysiikalla (alkuperäinen piilotetaan)
+function M.fysiikkaKlooni(o)
+	local vanha = o.Archivable
+	o.Archivable = true
+	local k = o:Clone()
+	o.Archivable = vanha
+	for _, x in ipairs(k:GetDescendants()) do
+		if x:IsA("LuaSourceContainer") then x:Destroy() end
+	end
+	local osat = kaikkiOsat(k)
+	local juuriOsa = (k:IsA("Model") and k.PrimaryPart) or osat[1]
+	for _, p in ipairs(osat) do
+		if p ~= juuriOsa then
+			local w = Instance.new("WeldConstraint")
+			w.Part0 = juuriOsa
+			w.Part1 = p
+			w.Parent = p
+		end
+		p.LocalTransparencyModifier = 0
+	end
+	for _, p in ipairs(osat) do
+		p.Anchored = false
+		p.CanCollide = true
+	end
+	k.Parent = tilapaiskansio()
+	table.insert(kloonit, k)
+	return k, osat
+end
+
+local function ragdoll(m, ev)
+	if ev.ragdoll == false then
+		local k = ragdollit[m]
+		if not k then return end
+		local lt = k:FindFirstChild("LowerTorso") or k:FindFirstChild("Torso")
+		local r = C.juuri(m)
+		if lt and ev.paikalleen ~= false then
+			local hum = m:FindFirstChildOfClass("Humanoid")
+			local f = C.lattia(lt.Position, { k, m })
+			local y = (f and hum) and (f + hum.HipHeight + r.Size.Y / 2) or r.Position.Y
+			r.CFrame = r.CFrame.Rotation + Vector3.new(lt.Position.X, y, lt.Position.Z)
+		end
+		k:Destroy()
+		ragdollit[m] = nil
+		nakyvyys(m, 0)
+		return
+	end
+	if ragdollit[m] then return end
+	pysayta(m)
+	local vanha = m.Archivable
+	m.Archivable = true
+	local k = m:Clone()
+	m.Archivable = vanha
+	k.Name = m.Name .. "_Ragdoll"
+	for _, x in ipairs(k:GetDescendants()) do
+		if x:IsA("LuaSourceContainer") then x:Destroy() end
+	end
+	local kh = k:FindFirstChildOfClass("Humanoid")
+	if kh then
+		pcall(function() kh.EvaluateStateMachine = false end)
+		kh.PlatformStand = true
+		kh.RequiresNeck = false
+		kh.BreakJointsOnDeath = false
+	end
+	for _, x in ipairs(k:GetDescendants()) do
+		if x:IsA("AnimationConstraint") then
+			x.Enabled = false
+		elseif x:IsA("BallSocketConstraint") then
+			x.Enabled = true
+		elseif x:IsA("Motor6D") then
+			if x.Part0 and x.Part1 and x.Part0.Name ~= "HumanoidRootPart" then
+				local a0 = Instance.new("Attachment") a0.CFrame = x.C0 a0.Parent = x.Part0
+				local a1 = Instance.new("Attachment") a1.CFrame = x.C1 a1.Parent = x.Part1
+				local b = Instance.new("BallSocketConstraint")
+				b.Attachment0 = a0 b.Attachment1 = a1 b.LimitsEnabled = true b.UpperAngle = 70
+				b.TwistLimitsEnabled = true b.TwistLowerAngle = -45 b.TwistUpperAngle = 45
+				b.Parent = x.Part1
+			end
+			x.Enabled = false
+		end
+	end
+	local hrp = k:FindFirstChild("HumanoidRootPart")
+	for _, x in ipairs(k:GetDescendants()) do
+		if x:IsA("BasePart") then
+			if x == hrp then
+				x.Anchored = true
+				x.CanCollide = false
+				x.Transparency = 1
+			else
+				x.Anchored = false
+				if x:FindFirstAncestorOfClass("Accessory") then
+					x.CanCollide = false
+					x.Massless = true
+				else
+					x.CanCollide = true
+				end
+			end
+			x.LocalTransparencyModifier = 0
+		elseif x:IsA("Decal") then
+			x.LocalTransparencyModifier = 0
+		end
+	end
+	k.Parent = tilapaiskansio()
+	local r = C.juuri(m)
+	local voima = ev.voima or 14
+	local v
+	if typeof(ev.isku) == "Vector3" then
+		v = ev.isku
+	elseif ev.isku ~= nil and ev.isku ~= true then
+		local p = haeKohde(ev.isku)
+		if not p then error("isku: '" .. tostring(ev.isku) .. "' ei löydy") end
+		local dd = r.Position - p
+		dd = Vector3.new(dd.X, 0, dd.Z)
+		v = (dd.Magnitude > 0.01 and dd.Unit or -r.CFrame.LookVector) * voima + Vector3.new(0, voima * 0.45, 0)
+	else
+		v = -r.CFrame.LookVector * voima * 0.5 + Vector3.new(0, voima * 0.2, 0)
+	end
+	for _, x in ipairs(k:GetDescendants()) do
+		if x:IsA("BasePart") and not x.Anchored then x.AssemblyLinearVelocity = v end
+	end
+	local ut = k:FindFirstChild("UpperTorso") or k:FindFirstChild("Torso")
+	if ut then
+		local rnd = Random.new(#m.Name * 31 + 7)
+		ut.AssemblyAngularVelocity = Vector3.new(rnd:NextNumber(-8, 8), rnd:NextNumber(-4, 4), rnd:NextNumber(-8, 8)) * (voima / 14)
+	end
+	nakyvyys(m, 1)
+	ragdollit[m] = k
+end
+
+-- pysäytyskuva: fysiikka jäädytetään
+local function jaadyta(s)
+	if s == 0 and not jaatyneet then
+		jaatyneet = {}
+		local kaikki = {}
+		for _, k in pairs(ragdollit) do table.insert(kaikki, k) end
+		for _, k in ipairs(kloonit) do table.insert(kaikki, k) end
+		for _, k in ipairs(kaikki) do
+			if k.Parent then
+				for _, p in ipairs(kaikkiOsat(k)) do
+					if not p.Anchored then
+						table.insert(jaatyneet, { p = p, v = p.AssemblyLinearVelocity, w = p.AssemblyAngularVelocity })
+						p.Anchored = true
+					end
+				end
+			end
+		end
+	elseif s > 0 and jaatyneet then
+		for _, x in ipairs(jaatyneet) do
+			if x.p.Parent then x.p.Anchored = false end
+		end
+		for _, x in ipairs(jaatyneet) do
+			if x.p.Parent then
+				x.p.AssemblyLinearVelocity = x.v
+				x.p.AssemblyAngularVelocity = x.w
+			end
+		end
+		jaatyneet = nil
+	end
+end
+
+---------------------------------------------------------------- esineet käteen
+local function pitele(m, ev)
+	local o = C.etsiOsa(ev.pitele)
+	if not (o and o:IsA("PVInstance")) then error("pitele: '" .. tostring(ev.pitele) .. "' ei löydy") end
+	if C.Lavaste then C.Lavaste.snap(o) C.Lavaste.nakyvyys(o, true) end
+	local vasen = ev.kasi == "vasen"
+	local kasi = m:FindFirstChild(vasen and "LeftHand" or "RightHand") or m:FindFirstChild(vasen and "Left Arm" or "Right Arm")
+	local grip = kasi and kasi:FindFirstChild(vasen and "LeftGripAttachment" or "RightGripAttachment")
+	if not grip then error("pitele: kädestä puuttuu GripAttachment") end
+	local offset = CFrame.new()
+	local kahva = o:FindFirstChild("Kahva", true)
+	if kahva and kahva:IsA("Attachment") then offset = kahva.WorldCFrame:ToObjectSpace(o:GetPivot()) end
+	if typeof(ev.siirto) == "CFrame" then offset = ev.siirto * offset end
+	pitelyt[o] = { grip = grip, offset = offset, m = m }
+end
+
+local function irrota(m, ev)
+	for o, p in pairs(pitelyt) do
+		if p.m == m and (ev.irrota == true or o.Name == ev.irrota) then pitelyt[o] = nil end
+	end
+end
+
+local function heita(m, ev)
+	local o
+	if ev.esine then
+		o = C.etsiOsa(ev.esine)
+	else
+		for x, p in pairs(pitelyt) do
+			if p.m == m then o = x break end
+		end
+	end
+	if not o then error("heita: hahmolla ei ole esinettä (pitele ensin tai anna esine=)") end
+	pitelyt[o] = nil
+	local k, osat = M.fysiikkaKlooni(o)
+	if C.Lavaste then C.Lavaste.snap(o) C.Lavaste.nakyvyys(o, false) end
+	local alku = o:GetPivot().Position
+	local voima = ev.voima or 30
+	local v
+	if ev.heita == true then
+		v = C.juuri(m).CFrame.LookVector * voima + Vector3.new(0, voima * 0.3, 0)
+	else
+		local p = typeof(ev.heita) == "Vector3" and ev.heita or C.kohdePiste(ev.heita)
+		if not p then error("heita: kohdetta '" .. tostring(ev.heita) .. "' ei löydy") end
+		local d = p - alku
+		local vaaka = Vector3.new(d.X, 0, d.Z)
+		local t = math.max(0.3, vaaka.Magnitude / voima)
+		local g = workspace.Gravity
+		v = vaaka / t + Vector3.new(0, (d.Y + 0.5 * g * t * t) / t, 0)
+	end
+	for _, p in ipairs(osat) do p.AssemblyLinearVelocity = v end
+	if osat[1] then osat[1].AssemblyAngularVelocity = Vector3.new(6, 3, 8) end
+end
+
+---------------------------------------------------------------- hehku, muuttuminen, kasvot
+local function hohto(m, ev)
+	local h = hehkut[m]
+	if ev.hohto == false then
+		if h then
+			hehkut[m] = nil
+			C.tween(function(v) h.FillTransparency = v h.OutlineTransparency = v end, h.FillTransparency, 1, ev.kesto or 0.3, "Sine", nil,
+				{ valmis = function() h:Destroy() end })
+		end
+		return
+	end
+	local vari = C.vari(ev.hohto, C.vari(ev.vari, Color3.fromRGB(255, 60, 60)))
+	if not h then
+		h = Instance.new("Highlight")
+		h.Name = "ElokuvaHehku"
+		h.DepthMode = Enum.HighlightDepthMode.Occluded
+		h.FillTransparency = 1
+		h.OutlineTransparency = 1
+		h.Adornee = m
+		h.Parent = m
+		hehkut[m] = h
+	end
+	h.FillColor = vari
+	h.OutlineColor = vari:Lerp(Color3.new(1, 1, 1), 0.5)
+	local tavoite = ev.lapinakyvyys or 0.55
+	C.tween(function(v)
+		h.FillTransparency = v
+		h.OutlineTransparency = math.max(0, v - 0.45)
+	end, h.FillTransparency, tavoite, ev.kesto or 0.3, "Sine")
+end
+
+local function muunnu(m, ev)
+	local k = C.hahmo(ev.muunnu)
+	if not k then error("muunnu: hahmoa '" .. tostring(ev.muunnu) .. "' ei löydy") end
+	local r1, r2 = C.juuri(m), C.juuri(k)
+	pysayta(k)
+	pysayta(m)
+	local h1, h2 = m:FindFirstChildOfClass("Humanoid"), k:FindFirstChildOfClass("Humanoid")
+	local lattiaY = r1.Position.Y - ((h1 and h1.HipHeight or 2) + r1.Size.Y / 2)
+	local y = lattiaY + (h2 and h2.HipHeight or 2) + r2.Size.Y / 2
+	r2.CFrame = r1.CFrame.Rotation + Vector3.new(r1.Position.X, y, r1.Position.Z)
+	nakyvyys(k, 0)
+	nakyvyys(m, 1)
+	if ev.efekti ~= false and C.Efektit then C.Efektit.aja(ev.efekti or "savu", r1.Position, { koko = 1.2 }) end
+	if ev.valahdys ~= false then C.Ruutu.haivytys("valahdys", 0.25) end
+end
+
+local function kasvot(m, ev)
+	local head = m:FindFirstChild("Head")
+	if not head then return end
+	local dec = head:FindFirstChild("face") or head:FindFirstChildOfClass("Decal")
+	if ev.kasvot == false then
+		if dec and kasvoAlku[dec] then
+			if kasvoAlku[dec].luotu then dec:Destroy() else dec.Texture = kasvoAlku[dec].tekstuuri end
+			kasvoAlku[dec] = nil
+		end
+		return
+	end
+	if not dec then
+		dec = Instance.new("Decal")
+		dec.Name = "face"
+		dec.Face = Enum.NormalId.Front
+		dec.Parent = head
+		kasvoAlku[dec] = { luotu = true }
+	elseif not kasvoAlku[dec] then
+		kasvoAlku[dec] = { tekstuuri = dec.Texture }
+	end
+	dec.Texture = tonumber(ev.kasvot) and ("rbxassetid://" .. ev.kasvot) or tostring(ev.kasvot)
+end
+
+---------------------------------------------------------------- joukot
+local function joukko(ev)
+	local pohja = C.hahmo(ev.joukko)
+	if not (pohja and C.juuri(pohja)) then error("joukko: pohjahahmoa '" .. tostring(ev.joukko) .. "' ei löydy") end
+	local n = ev.maara or 8
+	local pr = C.juuri(pohja)
+	local keski = ev.paikka and haeKohde(ev.paikka) or pr.Position
+	if not keski then error("joukko: paikkaa '" .. tostring(ev.paikka) .. "' ei löydy") end
+	local sade = ev.sade or 8
+	local muoto = ev.muoto or "satunnainen"
+	local rnd = Random.new(ev.siemen or 12345)
+	local y = pr.Position.Y
+	local kohti = ev.kohti and haeKohde(ev.kohti)
+	local eteen = Vector3.new(pr.CFrame.LookVector.X, 0, pr.CFrame.LookVector.Z).Unit
+	local oikea = eteen:Cross(Vector3.yAxis)
+	local vali = ev.vali or 3
+	local cols = math.ceil(math.sqrt(n))
+	local vanha = pohja.Archivable
+	pohja.Archivable = true
+	for i = 1, n do
+		local p
+		if muoto == "ympyra" then
+			local a = (i / n) * math.pi * 2
+			p = keski + Vector3.new(math.cos(a) * sade, 0, math.sin(a) * sade)
+		elseif muoto == "rivi" then
+			p = keski + oikea * ((i - (n + 1) / 2) * vali)
+		elseif muoto == "ruudukko" then
+			local ri, ci = math.floor((i - 1) / cols), (i - 1) % cols
+			p = keski + oikea * ((ci - (cols - 1) / 2) * vali) - eteen * (ri * vali)
+		else
+			local a = rnd:NextNumber(0, math.pi * 2)
+			local rr = sade * math.sqrt(rnd:NextNumber())
+			p = keski + Vector3.new(math.cos(a) * rr, 0, math.sin(a) * rr)
+		end
+		p = Vector3.new(p.X, y, p.Z)
+		local suunta = eteen
+		if kohti then
+			suunta = Vector3.new(kohti.X - p.X, 0, kohti.Z - p.Z)
+		elseif muoto == "ympyra" then
+			suunta = Vector3.new(keski.X - p.X, 0, keski.Z - p.Z)
+		end
+		if suunta.Magnitude < 0.01 then suunta = eteen end
+		if ev.hajontakulma then
+			suunta = CFrame.Angles(0, math.rad(rnd:NextNumber(-ev.hajontakulma, ev.hajontakulma)), 0):VectorToWorldSpace(suunta)
+		end
+		local k = pohja:Clone()
+		k.Name = pohja.Name .. "_" .. i
+		for _, x in ipairs(k:GetDescendants()) do
+			if x:IsA("LuaSourceContainer") then x:Destroy() end
+		end
+		C.juuri(k).CFrame = CFrame.lookAt(p, p + suunta.Unit)
+		k.Parent = C.kansio("Hahmot")
+		nakyvyys(k, 0)
+		table.insert(joukot, k)
+		if C.asetukset.idle ~= false then
+			local t = C.soita(k, "idle", true, 1, Enum.AnimationPriority.Idle)
+			local alku = rnd:NextNumber(0, 3)
+			if t then task.delay(0.1, function() pcall(function() t.TimePosition = alku % math.max(0.1, t.Length) end) end) end
+		end
+	end
+	pohja.Archivable = vanha
+	if ev.piilotapohja then nakyvyys(pohja, 1) end
+end
+
+---------------------------------------------------------------- init
+function M.init(c)
+	C = c
+	C.nakyvyys = nakyvyys
+
+	C.kun("paivitys", function(dts) paivitaLiikkeet(dts) end)
+	C.kun("jalkisim", function()
+		for o, p in pairs(pitelyt) do
+			if o.Parent and p.grip.Parent then o:PivotTo(p.grip.WorldCFrame * p.offset) end
+		end
+	end)
+	C.kun("skaala", jaadyta)
+
+	C.kun("palauta", function()
+		jaatyneet = nil
+		for _, k in pairs(ragdollit) do k:Destroy() end
+		table.clear(ragdollit)
+		for _, k in ipairs(kloonit) do k:Destroy() end
+		table.clear(kloonit)
+		table.clear(pitelyt)
+		for _, h in pairs(hehkut) do h:Destroy() end
+		table.clear(hehkut)
+		for _, k in ipairs(joukot) do
+			C.hahmoData[k] = nil
+			k:Destroy()
+		end
+		table.clear(joukot)
+		for dec, a in pairs(kasvoAlku) do
+			if a.luotu then dec:Destroy() elseif dec.Parent then dec.Texture = a.tekstuuri end
+		end
+		table.clear(kasvoAlku)
+		for m, b in pairs(skaalat) do
+			if m.Parent then m:ScaleTo(b.s) end
+			if C.Ilmaisu then C.Ilmaisu.nollaa(m) end
+		end
+		table.clear(skaalat)
+		local f = C.kansio("Hahmot")
+		for _, m in ipairs(f and f:GetChildren() or {}) do
+			local r = m:IsA("Model") and C.juuri(m)
+			if r then
+				pysayta(m)
+				local d = C.data(m)
+				d.hyppy = nil
+				C.peru(d.kaannosTw)
+				if not alkuCF[m] then alkuCF[m] = r.CFrame end
+				r.CFrame = alkuCF[m]
+				C.lopetaAnim(m, "kaikki", 0)
+				nakyvyys(m, 0)
+			end
+		end
+	end)
+
+	C.kun("aloita", function(kohtaus, as)
+		if as.idle == false then return end
+		local f = C.kansio("Hahmot")
+		for _, m in ipairs(f and f:GetChildren() or {}) do
+			if m:IsA("Model") and C.juuri(m) then C.soita(m, "idle", true, 1, Enum.AnimationPriority.Idle) end
+		end
+	end)
+
+	C.parametrit({ "nopeus", "kesto", "looppi", "animnopeus", "animaatio", "lahelle", "hajonta", "maasto", "taso", "kohde", "asento",
+		"poly", "isku", "voima", "paikalleen", "kasi", "siirto", "esine", "lapinakyvyys", "valahdys", "maara", "sade", "muoto", "vali",
+		"kohti", "siemen", "piilotapohja", "hajontakulma", "tyyli", "vari", "paikka" })
+
+	C.rekisteroiHahmo("kavele", function(m, ev, id, i, n) liiku(m, ev.kavele, 8, ev, "kavely", i, n) end)
+	C.rekisteroiHahmo("juokse", function(m, ev, id, i, n) liiku(m, ev.juokse, 16, ev, "juoksu", i, n) end)
+	C.rekisteroiHahmo("kaanny", function(m, ev) kaanny(m, ev.kaanny, ev.kesto, ev.tyyli) end)
+	C.rekisteroiHahmo("siirra", function(m, ev) siirra(m, ev.siirra, ev) end)
+	C.rekisteroiHahmo("anim", function(m, ev, id)
+		local t = C.soita(m, ev.anim, ev.looppi, ev.animnopeus)
+		if t and ev.kesto then C.viive(ev.kesto, function() t:Stop(0.2) end) end
+	end)
+	C.rekisteroiHahmo("lopeta", function(m, ev) C.lopetaAnim(m, ev.lopeta) end)
+	C.rekisteroiHahmo("piilota", function(m, ev) nakyvyys(m, 1, ev.kesto) end)
+	C.rekisteroiHahmo("nayta", function(m, ev) nakyvyys(m, 0, ev.kesto) end)
+	C.rekisteroiHahmo("hyppaa", function(m, ev) hyppaa(m, ev) end)
+	C.rekisteroiHahmo("skaala", function(m, ev) skaalaa(m, ev) end)
+	C.rekisteroiHahmo("ragdoll", function(m, ev) ragdoll(m, ev) end)
+	C.rekisteroiHahmo("pitele", function(m, ev) pitele(m, ev) end)
+	C.rekisteroiHahmo("irrota", function(m, ev) irrota(m, ev) end)
+	C.rekisteroiHahmo("heita", function(m, ev) heita(m, ev) end)
+	C.rekisteroiHahmo("hohto", function(m, ev) hohto(m, ev) end)
+	C.rekisteroiHahmo("muunnu", function(m, ev) muunnu(m, ev) end)
+	C.rekisteroiHahmo("kasvot", function(m, ev) kasvot(m, ev) end)
+	C.rekisteroi("joukko", joukko)
+
+	C.tarkistaja(function(ev, v)
+		if ev.hahmo == nil then
+			if ev.joukko and not C.hahmo(ev.joukko) then v("joukko: pohjahahmoa '" .. tostring(ev.joukko) .. "' ei löydy") end
+			return
+		end
+		for _, kentta in ipairs({ "kavele", "juokse", "siirra" }) do
+			local arvo = ev[kentta]
+			if arvo ~= nil then
+				for _, n in ipairs(type(arvo) == "table" and arvo or { arvo }) do
+					if type(n) == "string" and not (C.etsi(n) or C.etsiOsa(n)) then v(kentta .. ": '" .. n .. "' ei löydy") end
+				end
+			end
+		end
+		if type(ev.kaanny) == "string" and ev.kaanny ~= "kamera" and not (C.etsi(ev.kaanny) or C.etsiOsa(ev.kaanny)) then
+			v("kaanny: '" .. ev.kaanny .. "' ei löydy")
+		end
+		if ev.pitele and not C.etsiOsa(ev.pitele) then v("pitele: '" .. tostring(ev.pitele) .. "' ei löydy") end
+		if ev.muunnu and not C.hahmo(ev.muunnu) then v("muunnu: hahmoa '" .. tostring(ev.muunnu) .. "' ei löydy") end
+		if type(ev.anim) == "string" and not C.ANIM[ev.anim] and not ev.anim:find("rbxasset") then
+			v("tuntematon animaatio '" .. ev.anim .. "' (käytä nimeä tai numeroa)")
+		end
+	end)
+end
+
+return M

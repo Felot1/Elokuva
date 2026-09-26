@@ -1,0 +1,250 @@
+-- Elokuva.Lavaste – lavasteen osat (osa=...), kyltit (kyltti=...) ja valot (valot=...).
+-- Osat palautetaan alkutilaan joka ajossa. Uutta: pudota/heita (paikallinen fysiikka), häivyttävä nayta/piilota.
+local M = {}
+local C
+
+local osaSnap = {}
+local pyorijat = {}
+local osaTweenit = {}
+
+local function kaikki(o)
+	local t = o:GetDescendants()
+	table.insert(t, o)
+	return t
+end
+
+function M.snap(o)
+	if osaSnap[o] then return end
+	local s = { pivot = o:IsA("PVInstance") and o:GetPivot() or nil, varit = {}, tekstit = {}, valot = {} }
+	if o:IsA("Model") then s.skaala = o:GetScale() end
+	for _, d in ipairs(kaikki(o)) do
+		if d:IsA("BasePart") then
+			s.varit[d] = { d.Color, d.Material }
+		elseif d:IsA("TextLabel") then
+			s.tekstit[d] = d.Text
+		elseif d:IsA("Light") then
+			s.valot[d] = { d.Color, d.Brightness, d.Enabled }
+		end
+	end
+	osaSnap[o] = s
+end
+
+function M.nakyvyys(o, nakyy, kesto)
+	local lista = {}
+	for _, d in ipairs(kaikki(o)) do
+		if d:IsA("BasePart") or d:IsA("Decal") or d:IsA("Texture") then
+			table.insert(lista, d)
+		elseif d:IsA("SurfaceGui") or d:IsA("BillboardGui") then
+			d.Enabled = nakyy
+		elseif d:IsA("Light") then
+			d.Enabled = nakyy
+		end
+	end
+	local tavoite = nakyy and 0 or 1
+	if kesto and kesto > 0 then
+		local alku = lista[1] and lista[1].LocalTransparencyModifier or (1 - tavoite)
+		C.tween(function(v) for _, d in ipairs(lista) do d.LocalTransparencyModifier = v end end, alku, tavoite, kesto, "Sine")
+	else
+		for _, d in ipairs(lista) do d.LocalTransparencyModifier = tavoite end
+	end
+end
+local osaNakyvyys = M.nakyvyys
+
+local function palautaOsat()
+	for _, tw in ipairs(osaTweenit) do C.peru(tw) end
+	osaTweenit = {}
+	table.clear(pyorijat)
+	for o, s in pairs(osaSnap) do
+		if o.Parent then
+			if s.skaala then o:ScaleTo(s.skaala) end
+			if s.pivot then o:PivotTo(s.pivot) end
+			for p, v in pairs(s.varit) do if p.Parent then p.Color = v[1] p.Material = v[2] end end
+			for l, v in pairs(s.tekstit) do if l.Parent then l.Text = v end end
+			for l, v in pairs(s.valot) do if l.Parent then l.Color = v[1] l.Brightness = v[2] l.Enabled = v[3] end end
+			osaNakyvyys(o, true)
+		end
+	end
+	for _, d in ipairs(workspace:GetDescendants()) do
+		if d:GetAttribute("Piilossa") then osaNakyvyys(d, false) end
+	end
+end
+
+local function tw(o, ...)
+	local t = C.tween(...)
+	t.o = o
+	table.insert(osaTweenit, t)
+	return t
+end
+
+local function osaTapahtuma(ev, id)
+	local o = C.etsiOsa(ev.osa)
+	if not o then error("osaa '" .. tostring(ev.osa) .. "' ei löydy") end
+	M.snap(o)
+	if ev.nayta then
+		osaNakyvyys(o, true, ev.kesto)
+	elseif ev.piilota then
+		osaNakyvyys(o, false, ev.kesto)
+	elseif ev.palauta then
+		local s = osaSnap[o]
+		pyorijat[o] = nil
+		for _, x in ipairs(osaTweenit) do
+			if x.o == o then C.peru(x) end
+		end
+		if s.skaala then o:ScaleTo(s.skaala) end
+		if s.pivot then o:PivotTo(s.pivot) end
+		for p, v in pairs(s.varit) do p.Color = v[1] p.Material = v[2] end
+	elseif ev.vari then
+		local vari = C.vari(ev.vari, Color3.new(1, 1, 1))
+		for _, d in ipairs(kaikki(o)) do
+			if d:IsA("BasePart") then
+				if ev.kesto then
+					tw(o, function(v) d.Color = v end, d.Color, vari, ev.kesto, "Sine")
+				else
+					d.Color = vari
+				end
+			end
+		end
+	elseif ev.kierra then
+		if ev.kierra == 0 then
+			pyorijat[o] = nil
+		else
+			pyorijat[o] = { nopeus = ev.kierra, loppu = ev.kesto and (C.aika() + ev.kesto), akseli = ev.akseli or "z" }
+		end
+	elseif ev.skaala then
+		local s = osaSnap[o]
+		if not s.skaala then error("skaala toimii vain malleille (Model)") end
+		if ev.looppi then
+			local kesto = ev.kesto or 1
+			local function edes(suunta)
+				if not o.Parent then return end
+				local a, b = s.skaala, s.skaala * ev.skaala
+				if not suunta then a, b = b, a end
+				tw(o, function(v) o:ScaleTo(v) end, a, b, kesto, "Sine", Enum.EasingDirection.InOut, { valmis = function() edes(not suunta) end })
+			end
+			edes(true)
+		else
+			tw(o, function(v) o:ScaleTo(v) end, o:GetScale(), s.skaala * ev.skaala, ev.kesto or 0.01, "Sine")
+		end
+	elseif ev.liiku then
+		local kohde = o:GetPivot() + ev.liiku
+		if ev.kesto and ev.kesto > 0 then
+			tw(o, function(c) if o.Parent then o:PivotTo(c) end end, o:GetPivot(), kohde, ev.kesto, ev.tyyli or "Sine")
+		else
+			o:PivotTo(kohde)
+		end
+	elseif ev.kaanna then
+		local alku = o:GetPivot()
+		tw(o, function(c) if o.Parent then o:PivotTo(c) end end, alku, alku * CFrame.Angles(0, math.rad(ev.kaanna), 0), ev.kesto or 0.3, ev.tyyli or "Quad")
+	elseif ev.ravista then
+		local p0 = o:GetPivot()
+		task.spawn(function()
+			local loppu = os.clock() + ev.ravista
+			while os.clock() < loppu and C.ajoId == id do
+				o:PivotTo(p0 * CFrame.new((math.random() - 0.5) * 0.12, 0, (math.random() - 0.5) * 0.12) * CFrame.Angles(0, math.rad((math.random() - 0.5) * 3), 0))
+				task.wait(0.04)
+			end
+			if o.Parent then o:PivotTo(p0) end
+		end)
+	elseif ev.pudota or ev.heita then
+		local k, osat = C.Keho.fysiikkaKlooni(o)
+		osaNakyvyys(o, false)
+		if ev.heita then
+			local v = typeof(ev.heita) == "Vector3" and ev.heita
+			if not v then
+				local p = C.kohdePiste(ev.heita)
+				if not p then error("heita: kohdetta '" .. tostring(ev.heita) .. "' ei löydy") end
+				local alku = o:GetPivot().Position
+				local d = p - alku
+				local vaaka = Vector3.new(d.X, 0, d.Z)
+				local t = math.max(0.3, vaaka.Magnitude / (ev.voima or 30))
+				v = vaaka / t + Vector3.new(0, (d.Y + 0.5 * workspace.Gravity * t * t) / t, 0)
+			end
+			for _, p in ipairs(osat) do p.AssemblyLinearVelocity = v end
+			if osat[1] then osat[1].AssemblyAngularVelocity = Vector3.new(5, 2, 7) end
+		end
+	else
+		error("osalle ei annettu toimintoa")
+	end
+end
+
+local function kylttiTapahtuma(ev)
+	local o = C.etsiOsa(ev.kyltti)
+	if not o then error("kylttiä '" .. tostring(ev.kyltti) .. "' ei löydy") end
+	M.snap(o)
+	local l = o:IsA("TextLabel") and o or o:FindFirstChildWhichIsA("TextLabel", true)
+	if not l then error("kyltissä '" .. ev.kyltti .. "' ei ole tekstiä") end
+	l.Text = ev.teksti or ""
+end
+
+local function valoTapahtuma(ev, id)
+	local o = C.etsiOsa(ev.valot)
+	if not o then error("valoja '" .. tostring(ev.valot) .. "' ei löydy") end
+	M.snap(o)
+	local osat, valot = {}, {}
+	for _, d in ipairs(kaikki(o)) do
+		if d:IsA("BasePart") and d.Material == Enum.Material.Neon then table.insert(osat, d) end
+		if d:IsA("Light") then table.insert(valot, d) end
+	end
+	if ev.vari then
+		local vari = C.vari(ev.vari, Color3.new(1, 1, 1))
+		for _, p in ipairs(osat) do p.Color = vari end
+		for _, l in ipairs(valot) do l.Color = vari end
+	end
+	if ev.palauta then
+		local s = osaSnap[o]
+		for p, v in pairs(s.varit) do p.Color = v[1] p.Material = v[2] end
+		for l, v in pairs(s.valot) do l.Color = v[1] l.Brightness = v[2] l.Enabled = v[3] end
+	end
+	if ev.valkkyy then
+		local loppu = os.clock() + ev.valkkyy
+		task.spawn(function()
+			while os.clock() < loppu and C.ajoId == id do
+				local paalla = math.random() > 0.45
+				for _, p in ipairs(osat) do p.Material = paalla and Enum.Material.Neon or Enum.Material.SmoothPlastic end
+				for _, l in ipairs(valot) do l.Enabled = paalla end
+				task.wait(0.04 + math.random() * 0.12)
+			end
+			for _, p in ipairs(osat) do p.Material = Enum.Material.Neon end
+			for _, l in ipairs(valot) do l.Enabled = true end
+		end)
+	end
+	if ev.sammuta then
+		for _, p in ipairs(osat) do p.Material = Enum.Material.SmoothPlastic end
+		for _, l in ipairs(valot) do l.Enabled = false end
+	elseif ev.sytyta then
+		for _, p in ipairs(osat) do p.Material = Enum.Material.Neon end
+		for _, l in ipairs(valot) do l.Enabled = true end
+	end
+end
+
+function M.init(c)
+	C = c
+	C.kun("valmistele", function() palautaOsat() end)
+	C.kun("palauta", function() palautaOsat() end)
+	C.kun("paivitys", function(dts)
+		local nyt = C.aika()
+		for o, s in pairs(pyorijat) do
+			if not o.Parent or (s.loppu and nyt > s.loppu) then
+				pyorijat[o] = nil
+			else
+				local a = math.rad(s.nopeus * dts)
+				local rot = s.akseli == "y" and CFrame.Angles(0, a, 0) or s.akseli == "x" and CFrame.Angles(a, 0, 0) or CFrame.Angles(0, 0, a)
+				o:PivotTo(o:GetPivot() * rot)
+			end
+		end
+	end)
+
+	C.parametrit({ "nayta", "piilota", "palauta", "vari", "kesto", "kierra", "akseli", "skaala", "looppi", "liiku", "kaanna", "ravista",
+		"teksti", "valkkyy", "sammuta", "sytyta", "pudota", "heita", "voima", "tyyli" })
+	C.rekisteroi("osa", osaTapahtuma, { prio = 5 })
+	C.rekisteroi("kyltti", kylttiTapahtuma, { prio = 5 })
+	C.rekisteroi("valot", valoTapahtuma, { prio = 5 })
+
+	C.tarkistaja(function(ev, v)
+		for _, kentta in ipairs({ "osa", "kyltti", "valot" }) do
+			if ev[kentta] and not C.etsiOsa(ev[kentta]) then v(kentta .. ": '" .. tostring(ev[kentta]) .. "' ei löydy lavasteesta") end
+		end
+	end)
+end
+
+return M

@@ -1,0 +1,83 @@
+-- Demo: Elokuva v4 -ominaisuudet (testikohtaus LastLoop-lavasteella). Toimii myös esimerkkinä uusista komennoista.
+local t = {}
+local function L(r) for _, x in ipairs(r) do table.insert(t, x) end end
+
+L({
+	-- alku: vilkutus ja puhe
+	{ t = 0, hahmo = "Max2", piilota = true },
+	{ t = 0, hahmo = "Max", siirra = "Alku" },
+	{ t = 0, hahmo = "Commuter", siirra = "Juliste_Eteen" },
+	{ t = 0, hahmo = "Commuter", kaanny = "Max" },
+	{ t = 0, kamera = { kohde = "Max", rajaus = "puoli", kulma = "vino" } },
+	{ t = 0.1, haivytys = "auki", kesto = 0.4 },
+	{ t = 0.3, hahmo = "Max", ele = "vilkuttaa" },
+	{ t = 0.3, hahmo = "Max", ilme = "hymy" },
+	{ t = 0.6, hahmo = "Max", puhu = "Hi! New tools today.", kesto = 1.6 },
+
+	-- lähikuva, katse kameraan, vine boom
+	{ t = 2.2, kamera = { kohde = "Max", rajaus = "lahi", kulma = "edesta" }, siirtyma = "pyyhkaisy_oikea" },
+	{ t = 2.4, hahmo = "Max", katse = "kamera" },
+	{ t = 2.6, kombo = "vineboom" },
+	{ t = 2.6, hahmo = "Max", ilme = "shokki", reaktio = "!" },
+	{ t = 2.6, hahmo = "Max", poosi = "kadet_poskille", kesto = 0.15, napakka = true },
+
+	-- olan yli, zombi lähestyy
+	{ t = 4.0, kamera = { yli = "Max", kohde = "Commuter", rajaus = "puoli" } },
+	{ t = 4.0, hahmo = "Max", poosi = false },
+	{ t = 4.0, hahmo = "Max", katse = false },
+	{ t = 4.0, hahmo = "Max", ilme = "normaali" },
+	{ t = 4.1, hahmo = "Commuter", kavele = "Max", nopeus = 10 },
+	{ t = 4.1, hahmo = "Commuter", poosi = "zombi_kadet", kesto = 0.4 },
+	{ t = 4.1, hahmo = "Commuter", ilme = "karmiva" },
+	{ t = 5.4, hahmo = "Commuter", puhu = "Braaains...", kesto = 1.2, huuto = true },
+
+	-- lyönti, ragdoll ja räjähdys
+	{ t = 6.6, kamera = { kohde = "Commuter", rajaus = "laaja", kulma = "vino_vasen" } },
+	{ t = 6.8, hahmo = "Max", ele = "lyo" },
+	{ t = 7.0, hahmo = "Commuter", ragdoll = true, isku = "Max", voima = 22 },
+	{ t = 7.0, kombo = "isku" },
+	{ t = 7.0, efekti = "rajahdys", paikka = "Commuter", koko = 0.6 },
+
+	-- pysäytyskuva
+	{ t = 8.2, kombo = "pysaytyskuva", kesto = 1.2 },
+	{ t = 8.2, teksti = "Me after one punch:", tyyli = "meemi", paikka = "keski", kesto = 1.2, pop = true },
+
+	-- joukko
+	{ t = 9.5, valikortti = "MEANWHILE...", kesto = 1.0 },
+	{ t = 10.5, joukko = "Max2", maara = 8, paikka = "Juliste_Ohi", sade = 5, kohti = "Max" },
+	{ t = 10.5, kamera = { kohde = "Max", rajaus = "koko", kulma = "takaa" } },
+	{ t = 10.6, hahmo = "Max2_*", kavele = "Max", nopeus = 7, porrastus = 0.1 },
+	{ t = 10.6, hahmo = "Max2_*", poosi = "zombi_kadet", kesto = 0.3 },
+	{ t = 11.2, hahmo = "Max", kaanny = "kamera", kesto = 0.3 },
+	{ t = 11.5, kamera = { kohde = "Max", rajaus = "lahi", kulma = "ala" } },
+	{ t = 11.5, kallistus = 12 },
+	{ t = 11.5, hahmo = "Max", vapina = 0.7, ilme = "kauhu" },
+	{ t = 11.5, filtteri = "kauhu", kesto = 0.3 },
+	{ t = 11.6, hahmo = "Max", reaktio = "kauhu" },
+
+	-- hyppy, hehku, voitto, hidastus
+	{ t = 13.0, kallistus = 0 },
+	{ t = 13.0, filtteri = false, kesto = 0.2 },
+	{ t = 13.0, hahmo = "Max", vapina = 0 },
+	{ t = 13.0, kamera = { kohde = "Max", rajaus = "koko", kulma = "vino" }, siirtyma = "zoomi" },
+	{ t = 13.2, hahmo = "Max", hohto = "sininen", kesto = 0.4 },
+	{ t = 13.2, hahmo = "Max", efekti = "aura", kesto = 2 },
+	{ t = 13.4, hahmo = "Max", hyppaa = 5, kesto = 0.8, poly = true },
+	{ t = 13.4, aani = "hyppy" },
+	{ t = 14.3, hahmo = "Max", poosi = "voitto", kesto = 0.2, napakka = true },
+	{ t = 14.3, hahmo = "Max", ilme = "virne" },
+	{ t = 14.3, efekti = "shokkiaalto", paikka = "Max" },
+	{ t = 14.3, efekti = "konfetti", paikka = "Max" },
+	{ t = 14.4, hidastus = 0.25, kesto = 1.2, liuku = 0.2 },
+	{ t = 14.4, vauhtiviivat = true, kesto = 1.6 },
+
+	-- meemiloppu
+	{ t = 15.2, kombo = "meemiloppu", emoji = "😎", kesto = 2 },
+	{ t = 15.3, haivytys = "mustaan", kesto = 2.2 },
+})
+
+return {
+	asetukset = { pystyruutu = true, kellonaika = 12, aloitaMustasta = true, automaattinen = 1, kasivara = 0.25,
+		otsikko = "Elokuva v4 <font color='#FF3B3B'>test demo</font>" },
+	tapahtumat = t,
+}

@@ -1,0 +1,361 @@
+-- Elokuva.Kirjasto – nimetyt poosit, eleet, ilmeet, äänet, filtterit, tekstityylit, partikkelit ja kombot.
+-- Lisää uusia tänne. Kulmat asteina, akselit hahmon omassa suunnassa:
+--   olka/lonkka: x+ = raaja eteen/ylös, z+ = oikea raaja ulos sivulle (vasemmalla z-), y = kierto
+--   kyynärpää: x+ = koukistus eteen; polvi: x- = koukistus taakse
+--   vartalo/lantio: x+ = taakse, x- = eteen, z+ = kallistus vasemmalle, y+ = kierto vasemmalle
+--   paa: x+ = ylös, x- = alas, y+ = vasemmalle, z+ = kallistus vasemmalle
+--   dx/dy/dz = siirto (vain lantio), koko=true: määrittelemättömät nivelet suoriksi
+--   oKasi/vKasi = { kohde="paa"|"rinta"|"lantio", siirto=Vector3 } -> käsi vietään pisteeseen (IK)
+--   maahan=true: poosi lasketaan niin, että alin kohta on lattiassa; ilme="nimi" asettaa ilmeen
+local K = {}
+local V3 = Vector3.new
+
+K.VARIT = {
+	punainen = Color3.fromRGB(255, 45, 45), tummanpunainen = Color3.fromRGB(150, 0, 0), vihrea = Color3.fromRGB(70, 255, 110),
+	myrkky = Color3.fromRGB(140, 255, 60), sininen = Color3.fromRGB(60, 140, 255), vaaleansininen = Color3.fromRGB(120, 210, 255),
+	keltainen = Color3.fromRGB(255, 220, 40), oranssi = Color3.fromRGB(255, 140, 20), violetti = Color3.fromRGB(170, 70, 255),
+	pinkki = Color3.fromRGB(255, 90, 190), valkoinen = Color3.new(1, 1, 1), musta = Color3.new(0, 0, 0),
+	harmaa = Color3.fromRGB(128, 128, 128), kulta = Color3.fromRGB(255, 200, 60), turkoosi = Color3.fromRGB(40, 230, 210),
+	ruskea = Color3.fromRGB(120, 80, 45),
+}
+
+---------------------------------------------------------------- POOSIT
+local P = {}
+K.POOSIT = P
+
+P.neutraali = { koko = true }
+P.seisoo = { koko = true, oOlka = { 0, 0, 4 }, vOlka = { 0, 0, -4 }, oKyynar = { 8, 0, 0 }, vKyynar = { 8, 0, 0 } }
+P.neutraali_paa = { paa = { 0, 0, 0 } }
+P.neutraali_kadet = { oOlka = { 0, 0, 0 }, oKyynar = { 0, 0, 0 }, oRanne = { 0, 0, 0 }, vOlka = { 0, 0, 0 }, vKyynar = { 0, 0, 0 }, vRanne = { 0, 0, 0 } }
+
+-- pää
+P.paa_alas = { paa = { -35, 0, 0 } }
+P.paa_ylos = { paa = { 30, 0, 0 } }
+P.paa_kallellaan = { paa = { 0, 0, 22 } }
+P.paa_vasemmalle = { paa = { 0, 60, 0 } }
+P.paa_oikealle = { paa = { 0, -60, 0 } }
+P.paa_pudistus_a = { paa = { 0, 28, 0 } }
+P.paa_pudistus_b = { paa = { 0, -28, 0 } }
+
+-- yksi käsi (oikea; _v-loppuinen versio vasemmalla kädellä tehdään automaattisesti)
+P.osoita = { oOlka = { 90, 0, 6 }, oKyynar = { 4, 0, 0 } }
+P.osoita_ylos = { oOlka = { 165, 0, 12 }, oKyynar = { 5, 0, 0 }, paa = { 15, 0, 0 } }
+P.osoita_alas = { oOlka = { 40, 0, 12 }, oKyynar = { 0, 0, 0 }, paa = { -20, 0, 0 } }
+P.osoita_itseaan = { oKasi = { kohde = "rinta", siirto = V3(0.1, 0.25, -0.75) }, paa = { -8, 0, 0 } }
+P.kasi_ylos = { oOlka = { 0, 0, 168 }, oKyynar = { 0, 0, 10 } }
+P.vilkutus = { oOlka = { 0, 0, 125 }, oKyynar = { 0, 0, 50 } }
+P.vilkutus_b = { oOlka = { 0, 0, 125 }, oKyynar = { 0, 0, 12 } }
+P.tuuletus = { oOlka = { 0, 0, 160 }, oKyynar = { 0, 0, 25 }, paa = { 15, 0, 0 } }
+P.tuuletus_alas = { oOlka = { 35, 0, 15 }, oKyynar = { 115, 0, 0 }, vartalo = { -8, 0, 0 } }
+P.puhelin = { oKasi = { kohde = "paa", siirto = V3(0.75, -0.05, -0.1) }, paa = { 0, 0, -8 } }
+P.selfie = { oOlka = { 105, 0, 35 }, oKyynar = { 25, 0, 0 }, paa = { 5, -12, 0 } }
+P.facepalm = { oKasi = { kohde = "paa", siirto = V3(0.05, -0.05, -0.8) }, paa = { -20, 0, 0 } }
+P.miettii = { oKasi = { kohde = "paa", siirto = V3(0.1, -0.5, -0.7) }, vKasi = { kohde = "rinta", siirto = V3(0.55, -0.45, -0.65) }, paa = { 12, 0, 6 } }
+P.suu_kiinni = { oKasi = { kohde = "paa", siirto = V3(0.05, -0.28, -0.78) } }
+P.kasi_sydamella = { oKasi = { kohde = "rinta", siirto = V3(-0.35, 0.25, -0.65) }, paa = { 5, 0, 0 } }
+P.lyonti = { oOlka = { 88, 12, 0 }, oKyynar = { 0, 0, 0 }, vKasi = { kohde = "paa", siirto = V3(-0.35, -0.4, -0.95) }, vartalo = { 0, 22, 0 } }
+P.kurkistaa = { vartalo = { 0, 0, -28 }, paa = { 0, 0, -12 }, lantio = { 0, 0, -5 } }
+P.potku_valmistelu = { oLonkka = { 55, 0, 0 }, oPolvi = { -95, 0, 0 }, vartalo = { 8, 0, 0 }, oOlka = { 20, 0, 40 }, vOlka = { 20, 0, -40 } }
+P.potku = { oLonkka = { 88, 0, 0 }, oPolvi = { -5, 0, 0 }, oNilkka = { -20, 0, 0 }, vartalo = { 18, 0, 0 }, oOlka = { 10, 0, 50 }, vOlka = { 20, 0, -50 } }
+P.dab = { paa = { -30, 30, 0 }, oOlka = { 0, 0, 125 }, oKyynar = { 0, 0, 0 }, vKasi = { kohde = "paa", siirto = V3(0.8, 0.35, -0.75) } }
+P.polvi_maassa = { koko = true, maahan = true, oLonkka = { 85, 0, 4 }, oPolvi = { -90, 0, 0 }, vLonkka = { -10, 0, -4 }, vPolvi = { -90, 0, 0 }, vNilkka = { -70, 0, 0 }, oOlka = { 40, 0, 5 }, oKyynar = { 40, 0, 0 }, vOlka = { 10, 0, -8 } }
+
+-- molemmat kädet
+P.kadet_ylos = { oOlka = { 0, 0, 150 }, oKyynar = { 0, 0, 10 }, vOlka = { 0, 0, -150 }, vKyynar = { 0, 0, -10 }, paa = { 15, 0, 0 } }
+P.antautuu = { oOlka = { 0, 0, 85 }, oKyynar = { 0, 0, 95 }, vOlka = { 0, 0, -85 }, vKyynar = { 0, 0, -95 } }
+P.kadet_levalleen = { oOlka = { 0, 0, 100 }, oKyynar = { 0, 0, 0 }, vOlka = { 0, 0, -100 }, vKyynar = { 0, 0, 0 }, paa = { 10, 0, 0 } }
+P.t_poosi = { koko = true, oOlka = { 0, 0, 90 }, vOlka = { 0, 0, -90 } }
+P.kadet_lanteille = { oKasi = { kohde = "lantio", siirto = V3(1.05, 0.2, -0.1) }, vKasi = { kohde = "lantio", siirto = V3(-1.05, 0.2, -0.1) } }
+P.ylpea = { oKasi = { kohde = "lantio", siirto = V3(1.05, 0.2, -0.1) }, vKasi = { kohde = "lantio", siirto = V3(-1.05, 0.2, -0.1) }, vartalo = { 8, 0, 0 }, paa = { 12, 0, 0 } }
+P.kadet_ristissa = { oKasi = { kohde = "rinta", siirto = V3(-0.7, -0.15, -0.65) }, vKasi = { kohde = "rinta", siirto = V3(0.7, -0.05, -0.72) } }
+P.kadet_poskille = { oKasi = { kohde = "paa", siirto = V3(0.72, -0.12, -0.3) }, vKasi = { kohde = "paa", siirto = V3(-0.72, -0.12, -0.3) }, vartalo = { 8, 0, 0 }, paa = { 6, 0, 0 } }
+P.peittaa_silmat = { oKasi = { kohde = "paa", siirto = V3(0.28, 0.05, -0.8) }, vKasi = { kohde = "paa", siirto = V3(-0.28, 0.05, -0.8) }, paa = { -10, 0, 0 } }
+P.korvat_kiinni = { oKasi = { kohde = "paa", siirto = V3(0.78, 0, -0.05) }, vKasi = { kohde = "paa", siirto = V3(-0.78, 0, -0.05) }, paa = { -8, 0, 0 } }
+P.rukoilee = { oKasi = { kohde = "rinta", siirto = V3(0.12, 0.3, -0.9) }, vKasi = { kohde = "rinta", siirto = V3(-0.12, 0.3, -0.9) }, paa = { -15, 0, 0 } }
+P.taputus_auki = { oKasi = { kohde = "rinta", siirto = V3(0.5, 0.25, -1.05) }, vKasi = { kohde = "rinta", siirto = V3(-0.5, 0.25, -1.05) } }
+P.taputus_kiinni = { oKasi = { kohde = "rinta", siirto = V3(0.1, 0.25, -1.05) }, vKasi = { kohde = "rinta", siirto = V3(-0.1, 0.25, -1.05) } }
+P.nyrkit = { oKasi = { kohde = "paa", siirto = V3(0.4, -0.45, -1.0) }, vKasi = { kohde = "paa", siirto = V3(-0.4, -0.35, -0.95) }, vartalo = { -6, 0, 0 } }
+P.tahtaa = { oKasi = { kohde = "rinta", siirto = V3(0.25, 0.6, -1.9) }, vKasi = { kohde = "rinta", siirto = V3(0.05, 0.55, -1.55) }, paa = { 0, -6, 0 } }
+P.kantaa = { oKasi = { kohde = "rinta", siirto = V3(0.6, -0.35, -1.25) }, vKasi = { kohde = "rinta", siirto = V3(-0.6, -0.35, -1.25) } }
+P.halaus = { oOlka = { 80, 0, 35 }, oKyynar = { 30, 0, 0 }, vOlka = { 80, 0, -35 }, vKyynar = { 30, 0, 0 } }
+P.olankohautus = { oOlka = { 15, 0, 28 }, oKyynar = { 85, 0, -35 }, vOlka = { 15, 0, -28 }, vKyynar = { 85, 0, 35 }, paa = { 0, 0, 12 } }
+P.nayttaa_lihaksia = { oOlka = { 0, 0, 90 }, oKyynar = { 0, 0, 115 }, vOlka = { 0, 0, -90 }, vKyynar = { 0, 0, -115 }, vartalo = { 5, 0, 0 } }
+P.voitto = { oOlka = { 0, 0, 160 }, oKyynar = { 0, 0, 25 }, vOlka = { 0, 0, -160 }, vKyynar = { 0, 0, -25 }, paa = { 20, 0, 0 } }
+P.naruto_kadet = { oOlka = { -75, 0, 12 }, oKyynar = { 0, 0, 0 }, vOlka = { -75, 0, -12 }, vKyynar = { 0, 0, 0 }, vartalo = { -28, 0, 0 }, paa = { 20, 0, 0 } }
+P.zombi_kadet = { oOlka = { 90, 0, 4 }, oKyynar = { 8, 0, 0 }, vOlka = { 90, 0, -4 }, vKyynar = { 8, 0, 0 }, paa = { -5, 0, 10 } }
+P.paniikki_a = { oOlka = { 0, 0, 150 }, oKyynar = { 0, 0, 30 }, vOlka = { 0, 0, -110 }, vKyynar = { 0, 0, -60 } }
+P.paniikki_b = { oOlka = { 0, 0, 110 }, oKyynar = { 0, 0, 60 }, vOlka = { 0, 0, -150 }, vKyynar = { 0, 0, -30 } }
+
+-- koko keho
+P.kyykky = { koko = true, maahan = true, vartalo = { -18, 0, 0 }, paa = { 12, 0, 0 },
+	oLonkka = { 80, 0, 8 }, oPolvi = { -125, 0, 0 }, oNilkka = { 45, 0, 0 }, vLonkka = { 80, 0, -8 }, vPolvi = { -125, 0, 0 }, vNilkka = { 45, 0, 0 },
+	oOlka = { 30, 0, 12 }, oKyynar = { 45, 0, 0 }, vOlka = { 30, 0, -12 }, vKyynar = { 45, 0, 0 } }
+P.kyykky_kevyt = { koko = true, maahan = true, vartalo = { -8, 0, 0 }, oLonkka = { 35, 0, 4 }, oPolvi = { -55, 0, 0 }, oNilkka = { 20, 0, 0 },
+	vLonkka = { 35, 0, -4 }, vPolvi = { -55, 0, 0 }, vNilkka = { 20, 0, 0 }, oOlka = { 10, 0, 8 }, vOlka = { 10, 0, -8 }, oKyynar = { 20, 0, 0 }, vKyynar = { 20, 0, 0 } }
+P.hiipii = { koko = true, maahan = true, vartalo = { -20, 0, 0 }, paa = { 15, 0, 0 }, oLonkka = { 35, 0, 4 }, oPolvi = { -55, 0, 0 }, oNilkka = { 20, 0, 0 },
+	vLonkka = { 35, 0, -4 }, vPolvi = { -55, 0, 0 }, vNilkka = { 20, 0, 0 }, oOlka = { 50, 0, 20 }, oKyynar = { 70, 0, 0 }, vOlka = { 50, 0, -20 }, vKyynar = { 70, 0, 0 } }
+P.istuu = { koko = true, lantio = { 0, 0, 0, dy = -0.75 }, oLonkka = { 90, 0, 4 }, oPolvi = { -90, 0, 0 }, vLonkka = { 90, 0, -4 }, vPolvi = { -90, 0, 0 },
+	oOlka = { 25, 0, 6 }, oKyynar = { 45, 0, 0 }, vOlka = { 25, 0, -6 }, vKyynar = { 45, 0, 0 } }
+-- istuu pulpetissa: kädet rentoina sivuilla pöytälevyn alapuolella (eivät osu pöytään kääntyessä)
+P.istuu_rento = { koko = true, lantio = { 0, 0, 0, dy = -0.75 }, oLonkka = { 90, 0, 4 }, oPolvi = { -90, 0, 0 }, vLonkka = { 90, 0, -4 }, vPolvi = { -90, 0, 0 },
+	oOlka = { 4, 0, 2 }, oKyynar = { 12, 0, 0 }, vOlka = { 4, 0, -2 }, vKyynar = { 12, 0, 0 } }
+P.istuu_maassa = { koko = true, maahan = true, vartalo = { 8, 0, 0 }, oLonkka = { 90, 0, 6 }, oPolvi = { -8, 0, 0 }, vLonkka = { 90, 0, -6 }, vPolvi = { -8, 0, 0 },
+	oOlka = { -30, 0, 18 }, vOlka = { -30, 0, -18 } }
+P.polvillaan = { koko = true, maahan = true, oLonkka = { 0, 0, 5 }, oPolvi = { -90, 0, 0 }, oNilkka = { -70, 0, 0 }, vLonkka = { 0, 0, -5 }, vPolvi = { -90, 0, 0 }, vNilkka = { -70, 0, 0 } }
+P.epatoivo = { koko = true, maahan = true, oLonkka = { 0, 0, 5 }, oPolvi = { -90, 0, 0 }, oNilkka = { -70, 0, 0 }, vLonkka = { 0, 0, -5 }, vPolvi = { -90, 0, 0 }, vNilkka = { -70, 0, 0 },
+	oOlka = { 0, 0, 150 }, oKyynar = { 0, 0, 10 }, vOlka = { 0, 0, -150 }, vKyynar = { 0, 0, -10 }, paa = { 35, 0, 0 }, vartalo = { 12, 0, 0 }, ilme = "huuto" }
+P.makaa_selallaan = { koko = true, maahan = true, lantio = { 90, 0, 0 }, oOlka = { 0, 0, 25 }, vOlka = { 0, 0, -25 }, oLonkka = { 0, 0, 6 }, vLonkka = { 0, 0, -6 } }
+P.makaa_vatsallaan = { koko = true, maahan = true, lantio = { -90, 0, 0 }, paa = { 35, 0, 0 }, oOlka = { 0, 0, 20 }, vOlka = { 0, 0, -20 } }
+P.kumarrus = { vartalo = { -50, 0, 0 }, paa = { -10, 0, 0 }, oOlka = { 0, 0, 0 }, vOlka = { 0, 0, 0 }, oKyynar = { 0, 0, 0 }, vKyynar = { 0, 0, 0 } }
+P.nojaa_taakse = { vartalo = { 18, 0, 0 }, paa = { 12, 0, 0 }, oOlka = { 35, 0, 28 }, oKyynar = { 65, 0, 0 }, vOlka = { 35, 0, -28 }, vKyynar = { 65, 0, 0 } }
+P.nojaa_eteen = { vartalo = { -25, 0, 0 }, paa = { 18, 0, 0 }, oOlka = { -25, 0, 10 }, vOlka = { -25, 0, -10 } }
+P.hyppy_ilmassa = { koko = true, oLonkka = { 70, 0, 6 }, oPolvi = { -110, 0, 0 }, vLonkka = { 70, 0, -6 }, vPolvi = { -110, 0, 0 },
+	oOlka = { 0, 0, 150 }, oKyynar = { 0, 0, 15 }, vOlka = { 0, 0, -150 }, vKyynar = { 0, 0, -15 } }
+P.ilohyppy = { koko = true, lantio = { 0, 0, 0, dy = 1.3 }, oLonkka = { 45, 0, 6 }, oPolvi = { -80, 0, 0 }, vLonkka = { 45, 0, -6 }, vPolvi = { -80, 0, 0 },
+	oOlka = { 0, 0, 150 }, oKyynar = { 0, 0, 15 }, vOlka = { 0, 0, -150 }, vKyynar = { 0, 0, -15 }, paa = { 15, 0, 0 } }
+P.lentaa_taakse = { koko = true, lantio = { 30, 0, 0 }, vartalo = { 12, 0, 0 }, paa = { 18, 0, 0 }, oOlka = { 105, 0, 30 }, vOlka = { 80, 0, -30 },
+	oLonkka = { 45, 0, 5 }, vLonkka = { 65, 0, -5 }, vPolvi = { -35, 0, 0 } }
+P.superman = { koko = true, lantio = { -80, 0, 0 }, paa = { 60, 0, 0 }, oOlka = { 175, 0, 5 }, vOlka = { 0, 0, -12 } }
+P.juoksu_poosi = { koko = true, vartalo = { -15, 0, 0 }, oLonkka = { -30, 0, 0 }, oPolvi = { -85, 0, 0 }, vLonkka = { 55, 0, 0 }, vPolvi = { -40, 0, 0 },
+	oOlka = { 60, 0, 10 }, oKyynar = { 85, 0, 0 }, vOlka = { -50, 0, -10 }, vKyynar = { 65, 0, 0 } }
+P.pelkaa = { maahan = true, vartalo = { -15, 0, 0 }, paa = { -18, 0, 0 }, oKasi = { kohde = "paa", siirto = V3(0.3, -0.1, -0.95) }, vKasi = { kohde = "paa", siirto = V3(-0.3, 0.05, -0.95) },
+	oLonkka = { 25, 0, 6 }, oPolvi = { -45, 0, 0 }, vLonkka = { 25, 0, -6 }, vPolvi = { -45, 0, 0 }, oNilkka = { 20, 0, 0 }, vNilkka = { 20, 0, 0 }, ilme = "pelko" }
+P.suru = { vartalo = { -15, 0, 0 }, paa = { -35, 0, 0 }, oOlka = { 5, 0, -2 }, vOlka = { 5, 0, 2 }, oKyynar = { 5, 0, 0 }, vKyynar = { 5, 0, 0 }, ilme = "suru" }
+P.vihainen = { oOlka = { 0, 0, 18 }, oKyynar = { 25, 0, 0 }, vOlka = { 0, 0, -18 }, vKyynar = { 25, 0, 0 }, vartalo = { -8, 0, 0 }, paa = { -8, 0, 0 }, ilme = "vihainen" }
+P.itku = { oKasi = { kohde = "paa", siirto = V3(0.3, 0.05, -0.75) }, vKasi = { kohde = "paa", siirto = V3(-0.3, 0.05, -0.75) }, paa = { -20, 0, 0 }, vartalo = { -10, 0, 0 }, ilme = "itku" }
+P.nauru_taakse = { vartalo = { 15, 0, 0 }, paa = { 20, 0, 0 }, oKasi = { kohde = "lantio", siirto = V3(0.5, 0.45, -0.65) }, vKasi = { kohde = "lantio", siirto = V3(-0.5, 0.45, -0.65) }, ilme = "naurava" }
+P.nauru_eteen = { vartalo = { -15, 0, 0 }, oKasi = { kohde = "lantio", siirto = V3(0.5, 0.45, -0.65) }, vKasi = { kohde = "lantio", siirto = V3(-0.5, 0.45, -0.65) }, ilme = "naurava" }
+
+-- näistä tehdään peilikuva nimellä <nimi>_v (vasen käsi/jalka)
+K.PEILAA = { "osoita", "osoita_ylos", "osoita_alas", "osoita_itseaan", "kasi_ylos", "vilkutus", "vilkutus_b", "tuuletus", "tuuletus_alas",
+	"puhelin", "selfie", "facepalm", "miettii", "suu_kiinni", "lyonti", "kurkistaa", "potku_valmistelu", "potku", "dab", "polvi_maassa", "kasi_sydamella" }
+
+---------------------------------------------------------------- ELEET (poosisarjat)
+-- { pituus = kierroksen pituus, kerrat = oletustoistot, loppu = pito ennen vapautusta, pida = true (ei vapauteta),
+--   { aika, "poosi", siirtymä, tyyli, ilme = "..." }, ... }
+local E = {}
+K.ELEET = E
+E.nyokkaa = { pituus = 0.6, kerrat = 1, loppu = 0.05, { 0, "paa_alas", 0.12 }, { 0.15, "neutraali_paa", 0.12 }, { 0.3, "paa_alas", 0.12 }, { 0.45, "neutraali_paa", 0.12 } }
+E.pudistaa = { pituus = 0.8, kerrat = 1, loppu = 0.05, { 0, "paa_pudistus_a", 0.12 }, { 0.16, "paa_pudistus_b", 0.14 }, { 0.34, "paa_pudistus_a", 0.14 }, { 0.52, "paa_pudistus_b", 0.14 }, { 0.68, "neutraali_paa", 0.1 } }
+E.vilkuttaa = { pituus = 0.5, kerrat = 3, loppu = 0.15, { 0, "vilkutus", 0.2, "Sine" }, { 0.25, "vilkutus_b", 0.2, "Sine" } }
+E.taputtaa = { pituus = 0.28, kerrat = 5, loppu = 0.1, { 0, "taputus_auki", 0.1 }, { 0.14, "taputus_kiinni", 0.08 } }
+E.tuulettaa = { pituus = 0.4, kerrat = 2, loppu = 0.3, { 0, "tuuletus", 0.12, "Back" }, { 0.2, "tuuletus_alas", 0.12 } }
+E.hyppii_ilosta = { pituus = 0.5, kerrat = 3, loppu = 0.1, { 0, "kyykky_kevyt", 0.1 }, { 0.12, "ilohyppy", 0.18, "Quad" }, { 0.32, "kyykky_kevyt", 0.16, "Quad" } }
+E.tuplatakki = { kerrat = 1, loppu = 0.6, { 0, "paa_oikealle", 0.15 }, { 0.3, "neutraali_paa", 0.12 }, { 0.6, "paa_oikealle", 0.07, "Back", ilme = "shokki" } }
+E.facepalm = { kerrat = 1, loppu = 1.2, { 0, "facepalm", 0.25 } }
+E.olankohautus = { kerrat = 1, loppu = 0.7, { 0, "olankohautus", 0.15, "Back" } }
+E.kumartaa = { kerrat = 1, loppu = 0.6, { 0, "kumarrus", 0.35 } }
+E.lyo = { kerrat = 1, loppu = 0.25, { 0, "nyrkit", 0.1 }, { 0.14, "lyonti", 0.06, "Quad" }, { 0.4, "nyrkit", 0.12 } }
+E.lyo_sarja = { pituus = 0.5, kerrat = 3, loppu = 0.2, { 0, "lyonti", 0.06 }, { 0.12, "nyrkit", 0.1 }, { 0.25, "lyonti_v", 0.06 }, { 0.37, "nyrkit", 0.1 } }
+E.potkaisee = { kerrat = 1, loppu = 0.25, { 0, "potku_valmistelu", 0.12 }, { 0.16, "potku", 0.07, "Quad" } }
+E.paniikki = { pituus = 0.26, kerrat = 6, loppu = 0.1, { 0, "paniikki_a", 0.12 }, { 0.13, "paniikki_b", 0.12 } }
+E.nauraa = { pituus = 0.36, kerrat = 4, loppu = 0.1, { 0, "nauru_taakse", 0.15 }, { 0.18, "nauru_eteen", 0.16 } }
+E.itkee = { kerrat = 1, loppu = 2, { 0, "itku", 0.3 } }
+E.kaatuu_taakse = { kerrat = 1, pida = true, { 0, "lentaa_taakse", 0.18, "Quad" }, { 0.22, "makaa_selallaan", 0.35, "Bounce" } }
+E.nousee = { kerrat = 1, loppu = 0.2, { 0, "polvillaan", 0.45 }, { 0.5, "kyykky", 0.3 }, { 0.8, "seisoo", 0.3 } }
+E.dab = { kerrat = 1, loppu = 1.0, { 0, "dab", 0.12, "Back" } }
+E.osoittaa = { kerrat = 1, loppu = 1.2, { 0, "osoita", 0.15, "Back" } }
+E.ihmettelee = { kerrat = 1, loppu = 0.2, { 0, "paa_vasemmalle", 0.3 }, { 0.6, "paa_oikealle", 0.45 }, { 1.3, "neutraali_paa", 0.3 } }
+E.selfie = { kerrat = 1, loppu = 1.5, { 0, "selfie", 0.3 } }
+
+---------------------------------------------------------------- ILMEET (dynaaminen pää, FaceControls 0..1)
+local I = {}
+K.ILMEET = I
+I.normaali = {}
+I.hymy = { LeftLipCornerPuller = 0.9, RightLipCornerPuller = 0.9, LeftCheekRaiser = 0.5, RightCheekRaiser = 0.5 }
+I.virne = { LeftLipCornerPuller = 1, RightLipCornerPuller = 1, LeftCheekRaiser = 0.8, RightCheekRaiser = 0.8, LeftUpperLipRaiser = 0.35, RightUpperLipRaiser = 0.35,
+	LeftLowerLipDepressor = 0.3, RightLowerLipDepressor = 0.3, JawDrop = 0.08, LeftLipStretcher = 0.3, RightLipStretcher = 0.3 }
+I.naurava = { JawDrop = 0.55, LeftLipCornerPuller = 1, RightLipCornerPuller = 1, LeftCheekRaiser = 1, RightCheekRaiser = 1, LeftEyeClosed = 0.55, RightEyeClosed = 0.55,
+	LeftInnerBrowRaiser = 0.3, RightInnerBrowRaiser = 0.3 }
+I.karmiva = { JawDrop = 0.12, LeftLipCornerPuller = 1, RightLipCornerPuller = 1, LeftLipStretcher = 1, RightLipStretcher = 1, LeftCheekRaiser = 0.8, RightCheekRaiser = 0.8 }
+I.shokki = { JawDrop = 0.75, LeftInnerBrowRaiser = 1, RightInnerBrowRaiser = 1, LeftOuterBrowRaiser = 1, RightOuterBrowRaiser = 1, LeftLipStretcher = 0.4, RightLipStretcher = 0.4,
+	LeftEyeUpperLidRaiser = 1, RightEyeUpperLidRaiser = 1 }
+I.yllattynyt = { LeftInnerBrowRaiser = 0.9, RightInnerBrowRaiser = 0.9, LeftOuterBrowRaiser = 0.9, RightOuterBrowRaiser = 0.9, LeftEyeUpperLidRaiser = 0.8, RightEyeUpperLidRaiser = 0.8,
+	JawDrop = 0.35, Funneler = 0.3 }
+I.pelko = { JawDrop = 0.3, LeftInnerBrowRaiser = 1, RightInnerBrowRaiser = 1, LeftBrowLowerer = 0.3, RightBrowLowerer = 0.3, LeftLipStretcher = 0.8, RightLipStretcher = 0.8,
+	LeftEyeUpperLidRaiser = 0.8, RightEyeUpperLidRaiser = 0.8 }
+I.kauhu = { JawDrop = 0.9, LeftInnerBrowRaiser = 1, RightInnerBrowRaiser = 1, LeftOuterBrowRaiser = 0.6, RightOuterBrowRaiser = 0.6, LeftBrowLowerer = 0.3, RightBrowLowerer = 0.3,
+	LeftLipStretcher = 1, RightLipStretcher = 1, LeftEyeUpperLidRaiser = 1, RightEyeUpperLidRaiser = 1, Corrugator = 0.4 }
+I.huuto = { JawDrop = 1, LeftLipStretcher = 0.7, RightLipStretcher = 0.7, LeftUpperLipRaiser = 0.6, RightUpperLipRaiser = 0.6, LeftLowerLipDepressor = 0.8, RightLowerLipDepressor = 0.8,
+	LeftInnerBrowRaiser = 1, RightInnerBrowRaiser = 1, LeftBrowLowerer = 0.4, RightBrowLowerer = 0.4, LeftEyeUpperLidRaiser = 0.7, RightEyeUpperLidRaiser = 0.7,
+	LeftNoseWrinkler = 0.3, RightNoseWrinkler = 0.3 }
+I.paniikki = { JawDrop = 0.6, LeftLipStretcher = 1, RightLipStretcher = 1, LeftInnerBrowRaiser = 1, RightInnerBrowRaiser = 1, LeftEyeUpperLidRaiser = 1, RightEyeUpperLidRaiser = 1, Corrugator = 0.5 }
+I.vihainen = { LeftBrowLowerer = 1, RightBrowLowerer = 1, LeftLipStretcher = 0.3, RightLipStretcher = 0.3, JawDrop = 0.1, LeftNoseWrinkler = 0.3, RightNoseWrinkler = 0.3,
+	LipPresser = 0.4, LeftEyeUpperLidRaiser = 0.3, RightEyeUpperLidRaiser = 0.3 }
+I.raivo = { LeftBrowLowerer = 1, RightBrowLowerer = 1, LeftNoseWrinkler = 0.8, RightNoseWrinkler = 0.8, LeftUpperLipRaiser = 0.8, RightUpperLipRaiser = 0.8, JawDrop = 0.35,
+	LeftLipStretcher = 0.8, RightLipStretcher = 0.8, Corrugator = 1, LeftEyeUpperLidRaiser = 0.6, RightEyeUpperLidRaiser = 0.6 }
+I.suru = { LeftInnerBrowRaiser = 1, RightInnerBrowRaiser = 1, LeftBrowLowerer = 0.2, RightBrowLowerer = 0.2, LeftLipCornerDown = 1, RightLipCornerDown = 1, ChinRaiser = 0.5,
+	LeftEyeClosed = 0.2, RightEyeClosed = 0.2, EyesLookDown = 0.3 }
+I.itku = { LeftInnerBrowRaiser = 1, RightInnerBrowRaiser = 1, Corrugator = 0.6, LeftLipCornerDown = 1, RightLipCornerDown = 1, JawDrop = 0.35, LeftLipStretcher = 0.6, RightLipStretcher = 0.6,
+	LeftEyeClosed = 0.7, RightEyeClosed = 0.7, ChinRaiser = 0.4 }
+I.inho = { LeftNoseWrinkler = 1, RightNoseWrinkler = 1, LeftUpperLipRaiser = 0.9, RightUpperLipRaiser = 0.9, LeftBrowLowerer = 0.6, RightBrowLowerer = 0.6,
+	LeftLipCornerDown = 0.4, RightLipCornerDown = 0.4, LeftEyeClosed = 0.25, RightEyeClosed = 0.25, MouthLeft = 0.3 }
+I.epaily = { LeftBrowLowerer = 0.8, RightOuterBrowRaiser = 0.7, RightInnerBrowRaiser = 0.3, LeftEyeClosed = 0.35, RightEyeClosed = 0.3, LipPresser = 0.5, MouthRight = 0.3 }
+I.hammentynyt = { LeftInnerBrowRaiser = 0.8, LeftOuterBrowRaiser = 0.6, RightBrowLowerer = 0.6, MouthLeft = 0.4, LipPresser = 0.3, EyesLookUp = 0.3 }
+I.tylsistynyt = { LeftEyeClosed = 0.45, RightEyeClosed = 0.45, LipPresser = 0.3, MouthLeft = 0.2, LeftLipCornerDown = 0.2, RightLipCornerDown = 0.2 }
+I.vasynyt = { LeftEyeClosed = 0.6, RightEyeClosed = 0.6, JawDrop = 0.1, LeftInnerBrowRaiser = 0.3, RightInnerBrowRaiser = 0.3, LeftLipCornerDown = 0.3, RightLipCornerDown = 0.3 }
+I.silmat_kiinni = { LeftEyeClosed = 1, RightEyeClosed = 1 }
+I.iske = { LeftEyeClosed = 1, LeftCheekRaiser = 0.6, LeftLipCornerPuller = 0.6, RightLipCornerPuller = 0.9, RightCheekRaiser = 0.3 }
+I.omahyvainen = { RightLipCornerPuller = 1, LeftLipCornerPuller = 0.2, RightCheekRaiser = 0.5, LeftEyeClosed = 0.3, RightEyeClosed = 0.3, LeftBrowLowerer = 0.2, RightOuterBrowRaiser = 0.3 }
+I.pusu = { Pucker = 1, Funneler = 0.4, LeftEyeClosed = 0.7, RightEyeClosed = 0.7 }
+I.kieli = { JawDrop = 0.3, TongueOut = 1, TongueDown = 0.3, LeftLipCornerPuller = 0.5, RightLipCornerPuller = 0.5, LeftEyeClosed = 0.3 }
+I.miettii = { EyesLookUp = 0.6, EyesLookRight = 0.4, MouthRight = 0.4, LipPresser = 0.4, LeftBrowLowerer = 0.4, RightOuterBrowRaiser = 0.4 }
+I.nolo = { LeftLipCornerPuller = 0.5, RightLipCornerPuller = 0.5, LipPresser = 0.4, EyesLookDown = 0.7, LeftInnerBrowRaiser = 0.6, RightInnerBrowRaiser = 0.6, LeftEyeClosed = 0.2, RightEyeClosed = 0.2 }
+I.tyytyvainen = { LeftLipCornerPuller = 0.6, RightLipCornerPuller = 0.6, LeftCheekRaiser = 0.4, RightCheekRaiser = 0.4, LeftEyeClosed = 0.5, RightEyeClosed = 0.5 }
+I.posket = { LeftCheekPuff = 1, RightCheekPuff = 1, LipsTogether = 1 }
+
+---------------------------------------------------------------- ÄÄNET (nimi -> id; myös rbxassetid-numerot käyvät suoraan)
+K.AANET = {
+	ding = "rbxasset://sounds/electronicpingshort.wav", tomahdys = "rbxasset://sounds/collide.wav", oof = "rbxasset://sounds/uuhhh.mp3",
+	hyppy = "rbxasset://sounds/action_jump.mp3", putoaminen = "rbxasset://sounds/action_falling.mp3", loiskis = "rbxasset://sounds/impact_water.mp3",
+	klikkaus = "rbxasset://sounds/button.wav", napsautus = "rbxasset://sounds/snap.wav", klik = "rbxasset://sounds/clickfast.wav",
+	kytkin = "rbxasset://sounds/switch.wav", lasi = "rbxasset://sounds/glassbreak.wav", litsahdys = "rbxasset://sounds/splat.wav",
+	isku = "rbxasset://sounds/hit.wav", voitto = "rbxasset://sounds/victory.wav", boom = "rbxasset://sounds/bass.wav",
+	laukaus = "rbxasset://sounds/Rocket shot.wav", raketti = "rbxasset://sounds/Launching rocket.wav", suhahdus = "rbxasset://sounds/Rocket whoosh 01.wav",
+	whoosh = "rbxasset://sounds/swordlunge.wav", viuh = "rbxasset://sounds/swordslash.wav", miekka = "rbxasset://sounds/unsheath.wav",
+	haamu = "rbxasset://sounds/HalloweenGhost.wav", askeleet = "rbxasset://sounds/action_footsteps_plastic.mp3", askeleet2 = "rbxasset://sounds/bfsl-minifigfoots1.mp3",
+	nousu = "rbxasset://sounds/action_get_up.mp3", uinti = "rbxasset://sounds/action_swim.mp3", laskeutuminen = "rbxasset://sounds/action_jump_land.mp3",
+	auts = "rbxasset://sounds/Kid saying Ouch.wav", paintball = "rbxasset://sounds/paintball.wav",
+}
+
+---------------------------------------------------------------- FILTTERIT (ColorCorrection + lisät)
+K.FILTTERIT = {
+	normaali = {},
+	mustavalko = { Saturation = -1, Contrast = 0.12 },
+	sepia = { Saturation = -0.65, TintColor = Color3.fromRGB(255, 226, 185), Contrast = 0.05 },
+	vanha = { Saturation = -0.7, TintColor = Color3.fromRGB(255, 225, 180), Contrast = 0.1, Brightness = -0.03, vinjetti = 0.8 },
+	punainen = { TintColor = Color3.fromRGB(255, 120, 120), Saturation = 0.2, Contrast = 0.25 },
+	kylma = { TintColor = Color3.fromRGB(190, 215, 255), Saturation = -0.2 },
+	lammin = { TintColor = Color3.fromRGB(255, 226, 190), Saturation = 0.12 },
+	kauhu = { Saturation = -0.55, TintColor = Color3.fromRGB(205, 255, 215), Contrast = 0.35, Brightness = -0.08, vinjetti = 0.9 },
+	unelma = { Brightness = 0.08, Saturation = -0.1, Contrast = -0.12, sumennus = 3, bloom = 1.2 },
+	muisto = { Saturation = -0.7, TintColor = Color3.fromRGB(255, 240, 220), Brightness = 0.05, sumennus = 2, vinjetti = 0.7 },
+	kirkas = { Saturation = 0.45, Contrast = 0.2 },
+	kontrasti = { Contrast = 0.4, Saturation = 0.25 },
+	yonako = { Saturation = -1, TintColor = Color3.fromRGB(120, 255, 120), Brightness = 0.12, Contrast = 0.2, vinjetti = 0.8 },
+	raivo = { TintColor = Color3.fromRGB(255, 90, 90), Saturation = 0.3, Contrast = 0.45, Brightness = -0.02, vinjetti = 0.6 },
+	aavemainen = { Saturation = -0.4, TintColor = Color3.fromRGB(190, 200, 255), Brightness = 0.04, bloom = 1.5 },
+	myrkky = { TintColor = Color3.fromRGB(170, 255, 140), Saturation = 0.1 },
+}
+
+---------------------------------------------------------------- TEKSTITYYLIT (teksti/otsikko: tyyli="...")
+local VALK, MUSTA = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
+K.TEKSTITYYLIT = {
+	tiktok = { fontti = "GothamBold", vari = VALK, reuna = MUSTA, paksuus = 1 },
+	meemi = { fontti = "LuckiestGuy", vari = VALK, reuna = MUSTA, paksuus = 1.6, isot = true, koko = 1.25 },
+	tekstitys = { fontti = "BuilderSansBold", vari = Color3.fromRGB(255, 232, 70), reuna = MUSTA, paksuus = 1, paikka = "ala", koko = 0.9 },
+	iso = { fontti = "GothamBlack", vari = VALK, reuna = MUSTA, paksuus = 2, koko = 2.2, paikka = "keski", pop = true },
+	kauhu = { fontti = "Creepster", vari = Color3.fromRGB(230, 30, 30), reuna = Color3.fromRGB(20, 0, 0), paksuus = 1.2, koko = 1.4 },
+	kasin = { fontti = "PermanentMarker", vari = VALK, reuna = MUSTA, paksuus = 1 },
+	sarjakuva = { fontti = "Bangers", vari = Color3.fromRGB(255, 230, 40), reuna = MUSTA, paksuus = 1.8, koko = 1.3 },
+	konekirjoitus = { fontti = "SpecialElite", vari = VALK, reuna = MUSTA, paksuus = 0.8, kirjoitus = true },
+	uutinen = { fontti = "GothamBlack", vari = VALK, tausta = Color3.fromRGB(200, 20, 30), paikka = "ala", koko = 0.9, isot = true },
+}
+
+---------------------------------------------------------------- REAKTIOT (merkki hahmon pään yläpuolelle)
+K.REAKTIOT = {
+	["!"] = { "!", "keltainen" }, ["!!"] = { "!!", "punainen" }, ["?"] = { "?", "vaaleansininen" }, ["?!"] = { "?!", "oranssi" },
+	["..."] = { "...", "valkoinen" }, vihainen = { "💢" }, hiki = { "💧" }, sydan = { "❤️" }, zzz = { "💤" }, idea = { "💡" },
+	tahdet = { "✨" }, kallo = { "💀" }, tuli = { "🔥" }, nuotti = { "🎵" }, raha = { "💰" }, silmat = { "👀" }, kauhu = { "😱" },
+}
+
+---------------------------------------------------------------- PARTIKKELIT (efekti="nimi")
+-- tekstuuri: smoke, fire, sparkles, core, shockwave, implosion, esmoke, firesparks, glow, vortex tai rbxassetid
+K.TEKSTUURIT = {
+	smoke = "rbxasset://textures/particles/smoke_main.dds", fire = "rbxasset://textures/particles/fire_main.dds",
+	sparkles = "rbxasset://textures/particles/sparkles_main.dds", core = "rbxasset://textures/particles/explosion01_core_main.dds",
+	shockwave = "rbxasset://textures/particles/explosion01_shockwave_main.dds", implosion = "rbxasset://textures/particles/explosion01_implosion_main.dds",
+	esmoke = "rbxasset://textures/particles/explosion01_smoke_main.dds", firesparks = "rbxasset://textures/particles/fire_sparks_main.dds",
+	glow = "rbxasset://textures/particles/forcefield_glow_main.dds", vortex = "rbxasset://textures/particles/forcefield_vortex_main.dds",
+}
+local G = Color3.fromRGB
+K.PARTIKKELIT = {
+	savu = { tekstuuri = "smoke", vari = { G(205, 205, 205), G(245, 245, 245) }, koko = { 1.5, 5 }, lapi = { 0.2, 1 }, elinika = { 0.7, 1.3 },
+		nopeus = { 4, 9 }, levinta = { 180, 180 }, vastus = 3, maara = 28, kierto = { 0, 360 }, kiertonopeus = { -60, 60 }, kiihtyvyys = V3(0, 2, 0) },
+	savupilvi = { tekstuuri = "smoke", vari = { G(150, 150, 150), G(220, 220, 220) }, koko = { 3, 9 }, lapi = { 0.35, 1 }, elinika = { 2, 3.5 },
+		nopeus = { 1, 3 }, levinta = { 180, 180 }, vastus = 1, tiheys = 12, kesto = 3, kierto = { 0, 360 }, kiertonopeus = { -25, 25 }, kiihtyvyys = V3(0, 1.2, 0) },
+	poly = { tekstuuri = "smoke", vari = { G(190, 170, 140) }, koko = { 1, 4 }, lapi = { 0.3, 1 }, elinika = { 0.6, 1.1 }, nopeus = { 7, 12 },
+		suunta = "Top", levinta = { 85, 85 }, vastus = 4, maara = 30, kiihtyvyys = V3(0, -2, 0), korkeus = -2.6 },
+	tuli = { tekstuuri = "fire", vari = { G(255, 200, 60), G(255, 60, 20) }, koko = { 2, 0.4 }, lapi = { 0.1, 1 }, valo = 1, elinika = { 0.4, 0.8 },
+		nopeus = { 3, 6 }, suunta = "Top", levinta = { 12, 12 }, tiheys = 70, kesto = 3, valonvari = G(255, 140, 40), alue = V3(1.5, 0.3, 1.5) },
+	kipinat = { tekstuuri = "sparkles", vari = { G(255, 240, 120), G(255, 140, 30) }, koko = { 0.35, 0 }, valo = 1, elinika = { 0.3, 0.7 },
+		nopeus = { 15, 30 }, levinta = { 180, 180 }, kiihtyvyys = V3(0, -40, 0), maara = 45 },
+	kaasu = { tekstuuri = "smoke", vari = { G(100, 255, 100), G(160, 255, 120) }, koko = { 3, 9 }, lapi = { 0.5, 1 }, elinika = { 2.5, 4 },
+		nopeus = { 1, 3 }, levinta = { 180, 180 }, tiheys = 14, kesto = 3, kiihtyvyys = V3(0, 0.6, 0), kiertonopeus = { -20, 20 }, vastus = 0.5 },
+	roiske = { tekstuuri = "sparkles", vari = { G(200, 20, 20) }, koko = { 0.5, 0.2 }, elinika = { 0.4, 0.8 }, nopeus = { 10, 22 },
+		levinta = { 70, 70 }, kiihtyvyys = V3(0, -50, 0), maara = 35 },
+	konfetti = { tekstuuri = "sparkles", varit = { "punainen", "keltainen", "sininen", "vihrea", "pinkki" }, koko = { 0.35, 0.3 }, elinika = { 1.5, 2.5 },
+		nopeus = { 18, 30 }, suunta = "Top", levinta = { 35, 35 }, kiihtyvyys = V3(0, -25, 0), vastus = 1.5, maara = 60, kiertonopeus = { -300, 300 } },
+	aura = { tekstuuri = "sparkles", vari = { G(120, 200, 255) }, koko = { 0.6, 0 }, elinika = { 0.8, 1.3 }, nopeus = { 3, 6 }, suunta = "Top",
+		levinta = { 10, 10 }, tiheys = 40, alue = V3(3, 0.2, 2), valo = 1, kesto = 3, korkeus = -2.6 },
+	kimallus = { tekstuuri = "sparkles", vari = { G(255, 255, 200) }, koko = { 0.5, 0 }, valo = 1, elinika = { 0.5, 1 }, nopeus = { 1, 3 },
+		levinta = { 180, 180 }, maara = 25, alue = V3(2, 4, 2) },
+	pyorre = { tekstuuri = "vortex", vari = { G(170, 90, 255) }, koko = { 6, 10 }, lapi = { 0.3, 1 }, valo = 1, elinika = { 1, 1.5 },
+		nopeus = { 0, 0 }, tiheys = 6, kesto = 3, kiertonopeus = { 90, 180 } },
+}
+
+-- kelluvat emojit (efekti="nimi"): merkki, määrä, liike
+K.KELLUJAT = {
+	hiki = { "💧", maara = 1, liike = "valuu" }, sydamet = { "❤️", maara = 5, liike = "nousee" }, zzz = { "💤", maara = 3, liike = "nousee" },
+	tahdet = { "⭐", maara = 3, liike = "kiertaa" }, nuotit = { "🎵", maara = 4, liike = "nousee" }, raha = { "💸", maara = 6, liike = "nousee" },
+	kysymys = { "❓", maara = 3, liike = "nousee" }, vihainen = { "💢", maara = 2, liike = "sykkii" },
+}
+
+---------------------------------------------------------------- KOMBOT (kombo="nimi"): valmiit yhdistelmät, dt = viive
+-- "$nimi" = kombotapahtuman arvo (esim. "$hahmo"), "$nimi|oletus" = oletusarvolla
+K.KOMBOT = {
+	vineboom = { { zoomi = 1.35, kesto = 0.05, palaa = 0.7 }, { aani = "boom", voimakkuus = 1 }, { heilunta = 1.4, kesto = 0.25 } },
+	isku = { { heilunta = 2.2, kesto = 0.3 }, { aani = "isku" }, { haivytys = "valahdys", kesto = 0.12 }, { zoomi = 1.12, kesto = 0.04, palaa = 0.25 } },
+	jumpscare = { { zoomi = 1.55, kesto = 0.05 }, { heilunta = 3.5, kesto = 0.5 }, { filtteri = "punainen", kesto = 0, pois = 0.45 }, { aani = "boom", voimakkuus = 1 } },
+	dramaattinen = { { zoomi = 1.5, kesto = "$kesto|1.4", tyyli = "Quad" }, { filtteri = "kontrasti", kesto = 0.4, pois = 2 }, { efekti = "vinjetti", kesto = 2 } },
+	pysaytyskuva = { { pysayta = "$kesto|1.5" }, { filtteri = "mustavalko", kesto = 0, pois = "$kesto|1.5" }, { zoomi = 1.25, kesto = 0.12, palaa = "$kesto|1.5" }, { aani = "napsautus" } },
+	meemiloppu = { { pysayta = "$kesto|2.5" }, { filtteri = "mustavalko", kesto = 0.2, pois = "$kesto|2.5" }, { emoji = "$emoji|😐", paikka = "ala", koko = 0.4, kesto = "$kesto|2.5" } },
+	oof = { { aani = "oof" }, { heilunta = 0.8, kesto = 0.15 } },
+	paljastus = { { haivytys = "valahdys", kesto = 0.4 }, { aani = "ding" }, { zoomi = 1.1, kesto = 0.3, tyyli = "Back", palaa = 1.2 } },
+	voitto = { { efekti = "konfetti", paikka = "$hahmo" }, { aani = "voitto" } },
+	muutos = { { haivytys = "valahdys", kesto = 0.35 }, { efekti = "savu", paikka = "$hahmo" }, { heilunta = 1.5, kesto = 0.3 }, { aani = "boom" } },
+	nolo = { { zoomi = 1.2, kesto = 0.8, tyyli = "Sine" }, { reaktio = "hiki", hahmo = "$hahmo" } },
+	vauhti = { { vauhtiviivat = true, kesto = "$kesto|1" }, { aani = "whoosh" }, { zoomi = 1.1, kesto = 0.15, palaa = "$kesto|1" } },
+	kauhu_paljastus = { { filtteri = "kauhu", kesto = 0.2 }, { heilunta = 1.2, kesto = 0.6 }, { aani = "haamu" } },
+	kaatuminen = { { hahmo = "$hahmo", ragdoll = true, isku = "$isku", voima = "$voima|14" }, { aani = "oof", dt = 0.1 }, { heilunta = 1, kesto = 0.2, dt = 0.1 } },
+}
+
+---------------------------------------------------------------- peilikuvat
+local function peilaaArvo(v)
+	if type(v) ~= "table" then return v end
+	local u = table.clone(v)
+	if u[2] then u[2] = -u[2] end
+	if u[3] then u[3] = -u[3] end
+	if u.dx then u.dx = -u.dx end
+	return u
+end
+
+function K.peilaa(p)
+	local u = {}
+	for k, v in pairs(p) do
+		local nk = k
+		if type(k) == "string" then
+			local a = k:sub(1, 1)
+			if (a == "o" or a == "v") and k:sub(2, 2):match("%u") then
+				nk = (a == "o" and "v" or "o") .. k:sub(2)
+			end
+		end
+		if type(nk) == "string" and nk:sub(2) == "Kasi" and type(v) == "table" then
+			local s = table.clone(v)
+			if s.siirto then s.siirto = Vector3.new(-s.siirto.X, s.siirto.Y, s.siirto.Z) end
+			if s.ranne then s.ranne = peilaaArvo(s.ranne) end
+			u[nk] = s
+		elseif type(v) == "table" then
+			u[nk] = peilaaArvo(v)
+		else
+			u[nk] = v
+		end
+	end
+	return u
+end
+
+for _, n in ipairs(K.PEILAA) do
+	if P[n] and not P[n .. "_v"] then P[n .. "_v"] = K.peilaa(P[n]) end
+end
+
+return K

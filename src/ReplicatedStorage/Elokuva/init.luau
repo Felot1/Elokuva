@@ -1,0 +1,725 @@
+-- Elokuva v4.0 – aikajanapohjainen kohtaustyökalu Roblox-videoille (YDIN)
+-- Ydin: kohtauskello (hidastus/pysäytys), tween-moottori, aikajana, jakelija, tarkistus.
+-- Moduulit (lapsina): Kirjasto (data), Ruutu (UI), Kamera, Keho (liike/fysiikka/rekvisiitta),
+--   Ilmaisu (poosit/eleet/ilmeet/katse), Efektit, Aani, Lavaste (osa/kyltti/valot), Tyokalut (Edit-apurit).
+-- Kohtausten kirjoittaja ei tarvitse tätä tiedostoa: komennot on kuvattu roblox-elokuva-taidossa.
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local StarterGui = game:GetService("StarterGui")
+local UserInputService = game:GetService("UserInputService")
+
+local E = {}
+local C = {}
+E.C = C
+C.versio = "4.0"
+C.player = Players.LocalPlayer
+C.cam = workspace.CurrentCamera
+C.ajoId = 0
+C.asetukset = {}
+C.hahmoData = {}
+C.ui = {}
+
+---------------------------------------------------------------- yleiset apurit
+function C.kansio(n) return workspace:FindFirstChild(n) end
+
+function C.etsi(nimi) -- Hahmot, Pisteet, Kamerat
+	if typeof(nimi) == "Instance" then return nimi end
+	if type(nimi) ~= "string" then return nil end
+	for _, k in ipairs({ "Hahmot", "Pisteet", "Kamerat" }) do
+		local f = C.kansio(k)
+		local o = f and f:FindFirstChild(nimi)
+		if o then return o end
+	end
+	return nil
+end
+
+function C.etsiOsa(nimi) -- Anomaliat, Lavaste, Rekvisiitta, lopuksi koko workspace
+	if typeof(nimi) == "Instance" then return nimi end
+	if type(nimi) ~= "string" then return nil end
+	for _, k in ipairs({ "Anomaliat", "Lavaste", "Rekvisiitta" }) do
+		local f = C.kansio(k)
+		if f then
+			if f.Name == nimi then return f end
+			local o = f:FindFirstChild(nimi, true)
+			if o then return o end
+		end
+	end
+	return workspace:FindFirstChild(nimi, true)
+end
+
+function C.etsiMika(nimi) return C.etsi(nimi) or C.etsiOsa(nimi) end
+
+function C.hahmo(nimi)
+	if typeof(nimi) == "Instance" then return nimi end
+	local f = C.kansio("Hahmot")
+	return f and type(nimi) == "string" and f:FindFirstChild(nimi) or nil
+end
+
+local function luonnollinen(a, b)
+	local pa, na = a.Name:match("^(.-)(%d*)$")
+	local pb, nb = b.Name:match("^(.-)(%d*)$")
+	if pa ~= pb then return a.Name < b.Name end
+	return (tonumber(na) or 0) < (tonumber(nb) or 0)
+end
+
+-- hahmo="Nimi" | {"A","B"} | "Zombi*" (kaikki joiden nimi alkaa Zombi)
+function C.hahmot(nimi)
+	local tulos = {}
+	if type(nimi) == "table" then
+		for _, n in ipairs(nimi) do
+			for _, m in ipairs(C.hahmot(n)) do table.insert(tulos, m) end
+		end
+		return tulos
+	end
+	local f = C.kansio("Hahmot")
+	if not f then return tulos end
+	if type(nimi) == "string" and nimi:sub(-1) == "*" then
+		local alku = nimi:sub(1, -2)
+		for _, m in ipairs(f:GetChildren()) do
+			if m:IsA("Model") and m.Name:sub(1, #alku) == alku and m:FindFirstChild("HumanoidRootPart") then
+				table.insert(tulos, m)
+			end
+		end
+		table.sort(tulos, luonnollinen)
+		return tulos
+	end
+	local m = C.hahmo(nimi)
+	if m then table.insert(tulos, m) end
+	return tulos
+end
+
+function C.juuri(m) return m and m:FindFirstChild("HumanoidRootPart") end
+
+function C.paikka(o)
+	if typeof(o) == "Vector3" then return o end
+	if typeof(o) == "CFrame" then return o.Position end
+	if type(o) == "string" then o = C.etsiMika(o) end
+	if typeof(o) ~= "Instance" then return nil end
+	if o:IsA("Model") then
+		local r = C.juuri(o)
+		return r and r.Position or o:GetPivot().Position
+	elseif o:IsA("BasePart") then
+		return o.Position
+	elseif o:IsA("Attachment") then
+		return o.WorldPosition
+	elseif o:IsA("PVInstance") then
+		return o:GetPivot().Position
+	end
+	return nil
+end
+
+function C.paa(m)
+	local h = m:FindFirstChild("Head")
+	return h and h.Position or ((C.paikka(m) or Vector3.zero) + Vector3.new(0, 1.5, 0))
+end
+
+-- katsekohta: hahmolle pää, muulle keskipiste
+function C.kohdePiste(o)
+	if typeof(o) == "Vector3" then return o end
+	if type(o) == "string" then
+		if o == "kamera" then return C.cam.CFrame.Position end
+		o = C.etsiMika(o)
+	end
+	if typeof(o) == "Instance" and o:IsA("Model") and o:FindFirstChildOfClass("Humanoid") then return C.paa(o) end
+	return C.paikka(o)
+end
+
+function C.vari(v, oletus)
+	if typeof(v) == "Color3" then return v end
+	if type(v) == "string" then
+		local k = C.K and C.K.VARIT[v]
+		if k then return k end
+		local ok, c = pcall(Color3.fromHex, v)
+		if ok then return c end
+	end
+	return oletus
+end
+
+function C.tyyli(n)
+	if typeof(n) == "EnumItem" then return n end
+	local ok, s = pcall(function() return Enum.EasingStyle[n or "Sine"] end)
+	return ok and s or Enum.EasingStyle.Sine
+end
+
+function C.suunta(n, oletus)
+	if typeof(n) == "EnumItem" then return n end
+	local ok, s = pcall(function() return Enum.EasingDirection[n] end)
+	return (n and ok and s) or oletus or Enum.EasingDirection.Out
+end
+
+-- lattian korkeus pisteen alla (ohittaa hahmot ja apuosat)
+function C.lattia(pos, ohita)
+	local p = RaycastParams.new()
+	p.FilterType = Enum.RaycastFilterType.Exclude
+	local lista = {}
+	for _, n in ipairs({ "Hahmot", "Kamerat", "Pisteet" }) do
+		local f = C.kansio(n)
+		if f then table.insert(lista, f) end
+	end
+	for _, x in ipairs(ohita or {}) do table.insert(lista, x) end
+	p.FilterDescendantsInstances = lista
+	local r = workspace:Raycast(pos + Vector3.new(0, 2, 0), Vector3.new(0, -80, 0), p)
+	return r and r.Position.Y or nil
+end
+
+-- hahmon korkeus (jalat -> pään yläreuna) ja jalkojen taso
+function C.hahmonMitat(m)
+	local r = C.juuri(m)
+	local hum = m:FindFirstChildOfClass("Humanoid")
+	local head = m:FindFirstChild("Head")
+	if not (r and hum and head) then return 5.5, (r and r.Position.Y - 3) or 0 end
+	local jalat = r.Position.Y - (hum.HipHeight + r.Size.Y / 2)
+	local yla = head.Position.Y + head.Size.Y / 2
+	return math.max(1, yla - jalat), jalat
+end
+
+---------------------------------------------------------------- kohtauskello ja tween-moottori
+local kello = { aika = 0, skaala = 1 }
+C.kello = kello
+function C.aika() return kello.aika end
+
+local function lerpCF(a, b, e)
+	if e >= 0 and e <= 1 then return a:Lerp(b, e) end
+	local rel = a.Rotation:Inverse() * b.Rotation
+	local ax, kulma = rel:ToAxisAngle()
+	local rot = a.Rotation * CFrame.fromAxisAngle(ax, kulma * e)
+	return rot + (a.Position + (b.Position - a.Position) * e)
+end
+C.lerpCF = lerpCF
+
+local function lerp(a, b, e)
+	local t = typeof(a)
+	if t == "number" then return a + (b - a) * e end
+	if t == "CFrame" then return lerpCF(a, b, e) end
+	if t == "Color3" then return a:Lerp(b, math.clamp(e, 0, 1)) end
+	return a:Lerp(b, e)
+end
+C.lerp = lerp
+
+local tweenit = {}
+-- C.tween(aseta, a, b, kesto, tyyli, suunta, {reaali=true, valmis=fn})
+-- kohtausaika (oletus) seuraa hidastusta/pysäytystä, reaali=true kulkee aina normaalisti
+function C.tween(aseta, a, b, kesto, tyyliNimi, suunta, opt)
+	opt = opt or {}
+	local tw = {
+		aseta = aseta, a = a, b = b, kesto = kesto or 0, t = 0,
+		tyyli = C.tyyli(tyyliNimi), suunta = C.suunta(suunta, Enum.EasingDirection.Out),
+		reaali = opt.reaali, valmis = opt.valmis,
+	}
+	if tw.kesto <= 0 then
+		pcall(aseta, b)
+		tw.ohi = true
+		if tw.valmis then task.spawn(tw.valmis) end
+		return tw
+	end
+	pcall(aseta, a)
+	table.insert(tweenit, tw)
+	return tw
+end
+
+function C.peru(tw) if tw then tw.ohi = true end end
+
+local function paivitaTweenit(dts, dt)
+	local i = 1
+	while i <= #tweenit do
+		local tw = tweenit[i]
+		if tw.ohi then
+			table.remove(tweenit, i)
+		else
+			tw.t += tw.reaali and dt or dts
+			local al = math.clamp(tw.t / tw.kesto, 0, 1)
+			local e = TweenService:GetValue(al, tw.tyyli, tw.suunta)
+			local ok, err = pcall(tw.aseta, lerp(tw.a, tw.b, e))
+			if not ok then
+				warn("Elokuva (tween): " .. tostring(err))
+				tw.ohi = true
+			end
+			if al >= 1 then
+				tw.ohi = true
+				if tw.valmis then task.spawn(tw.valmis) end
+			end
+			i += 1
+		end
+	end
+end
+
+-- viiveet kohtausajassa (tai reaali=true); perutaan automaattisesti kun kohtaus aloitetaan alusta
+local viiveet = {}
+function C.viive(s, fn, reaali)
+	local v = { jaljella = s or 0, fn = fn, id = C.ajoId, reaali = reaali }
+	table.insert(viiveet, v)
+	return v
+end
+
+local function paivitaViiveet(dts, dt)
+	local i = 1
+	while i <= #viiveet do
+		local v = viiveet[i]
+		v.jaljella -= v.reaali and dt or dts
+		if v.peruttu or v.id ~= C.ajoId then
+			table.remove(viiveet, i)
+		elseif v.jaljella <= 0 then
+			table.remove(viiveet, i)
+			task.spawn(function()
+				local ok, err = pcall(v.fn)
+				if not ok then warn("Elokuva (viive): " .. tostring(err)) end
+			end)
+		else
+			i += 1
+		end
+	end
+end
+
+-- odottaa kohtausajassa (vain korutiineissa)
+function C.odota(s, reaali)
+	local th = coroutine.running()
+	C.viive(s, function() task.spawn(th) end, reaali)
+	coroutine.yield()
+end
+
+---------------------------------------------------------------- koukut
+local HOOK = { paivitys = {}, kamera = {}, esisim = {}, jalkisim = {}, palauta = {}, valmistele = {}, aloita = {}, skaala = {} }
+function C.kun(tyyppi, fn)
+	assert(HOOK[tyyppi], "tuntematon koukku " .. tostring(tyyppi))
+	table.insert(HOOK[tyyppi], fn)
+end
+
+local varoitetut = {}
+local function ajaKoukut(lista, ...)
+	for _, f in ipairs(lista) do
+		local ok, err = pcall(f, ...)
+		if not ok then
+			local s = tostring(err)
+			if not varoitetut[s] then
+				varoitetut[s] = true
+				warn("Elokuva: " .. s)
+			end
+		end
+	end
+end
+
+function C.asetaSkaala(s)
+	kello.skaala = math.max(0, s)
+	ajaKoukut(HOOK.skaala, kello.skaala)
+end
+
+---------------------------------------------------------------- animaatiot (yhteiset)
+local ANIM = {
+	idle = 507766388, kavely = 507777826, juoksu = 507767714, hyppy = 507765000,
+	putoaminen = 507767968, istu = 2506281703, vilkutus = 507770239, osoitus = 507770453,
+	hurraus = 507770677, nauru = 507770818, tanssi = 507771019, tanssi2 = 507776043, tanssi3 = 507777268,
+}
+C.ANIM = ANIM
+
+function C.data(m)
+	local d = C.hahmoData[m]
+	if not d then
+		local hum = m:FindFirstChildOfClass("Humanoid")
+		local an = hum and hum:FindFirstChildOfClass("Animator")
+		if hum and not an then
+			an = Instance.new("Animator")
+			an.Parent = hum
+		end
+		d = { animator = an, cache = {}, nopeudet = {} }
+		C.hahmoData[m] = d
+	end
+	return d
+end
+
+function C.lataaAnim(m, nimi)
+	local d = C.data(m)
+	if not d.animator then return nil end
+	local key = tostring(nimi)
+	if d.cache[key] then return d.cache[key] end
+	local id = ANIM[nimi] or tonumber(nimi)
+	local a = Instance.new("Animation")
+	a.AnimationId = id and ("rbxassetid://" .. id) or tostring(nimi)
+	local t = d.animator:LoadAnimation(a)
+	d.cache[key] = t
+	return t
+end
+
+function C.soita(m, nimi, looppi, nopeus, prio, haivytys)
+	local t = C.lataaAnim(m, nimi)
+	if not t then return nil end
+	local d = C.data(m)
+	t.Looped = looppi and true or false
+	t.Priority = prio or Enum.AnimationPriority.Action
+	t:Play(haivytys or 0.2)
+	d.nopeudet[t] = nopeus or 1
+	t:AdjustSpeed((nopeus or 1) * kello.skaala)
+	return t
+end
+
+function C.animNopeus(m, t, nopeus)
+	if not t then return end
+	C.data(m).nopeudet[t] = nopeus
+	t:AdjustSpeed(nopeus * kello.skaala)
+end
+
+function C.lopetaAnim(m, nimi, haivytys)
+	local d = C.data(m)
+	for n, t in pairs(d.cache) do
+		if nimi == "kaikki" or n == tostring(nimi) then t:Stop(haivytys or 0.2) end
+	end
+end
+
+C.kun("skaala", function(s)
+	for m, d in pairs(C.hahmoData) do
+		for t, n in pairs(d.nopeudet) do
+			if t.IsPlaying then t:AdjustSpeed(n * s) end
+		end
+	end
+end)
+
+---------------------------------------------------------------- rekisteri ja jakelija
+local YLA, HAHMO = {}, {}
+local TUNNETUT = { t = true, hahmo = true, kombo = true, porrastus = true, hajonta = true }
+local TARKISTAJAT = {}
+
+-- avaimet: merkkijono tai lista; ensimmäinen rivillä oleva avain käynnistää fn(ev, id)
+-- opt.lisa = true: ajetaan myös toisen toiminnon lisänä samalla rivillä (esim. aani)
+-- opt.prio: suurempi voittaa, jos rivillä on useita toimintoavaimia (oletus 0)
+local jarjNro = 0
+local function lisaaRek(lista, avaimet, fn, opt)
+	if type(avaimet) == "string" then avaimet = { avaimet } end
+	for _, a in ipairs(avaimet) do
+		jarjNro += 1
+		table.insert(lista, { avain = a, fn = fn, lisa = opt and opt.lisa, prio = (opt and opt.prio) or 0, nro = jarjNro })
+		TUNNETUT[a] = true
+	end
+	table.sort(lista, function(x, y)
+		if x.prio ~= y.prio then return x.prio > y.prio end
+		return x.nro < y.nro
+	end)
+end
+function C.rekisteroi(avaimet, fn, opt) lisaaRek(YLA, avaimet, fn, opt) end
+
+-- hahmon toiminnot: fn(m, ev, id, indeksi, maara, onLisa)
+function C.rekisteroiHahmo(avaimet, fn, opt) lisaaRek(HAHMO, avaimet, fn, opt) end
+
+function C.parametrit(lista)
+	for _, a in ipairs(lista) do TUNNETUT[a] = true end
+end
+
+-- fn(ev, v) jossa v(teksti) kirjaa virheen
+function C.tarkistaja(fn) table.insert(TARKISTAJAT, fn) end
+
+local function valitse(lista, ev)
+	local paa
+	for _, r in ipairs(lista) do
+		if ev[r.avain] ~= nil and not r.lisa then paa = r break end
+	end
+	if not paa then
+		for _, r in ipairs(lista) do
+			if ev[r.avain] ~= nil then paa = r break end
+		end
+	end
+	local lisat, nahty = {}, {}
+	if paa then nahty[paa.fn] = true end
+	for _, r in ipairs(lista) do
+		if r.lisa and ev[r.avain] ~= nil and not nahty[r.fn] then
+			nahty[r.fn] = true
+			table.insert(lisat, r)
+		end
+	end
+	return paa, lisat
+end
+
+local function kasittele(ev, id)
+	if ev.hahmo ~= nil then
+		local lista = C.hahmot(ev.hahmo)
+		if #lista == 0 then error("hahmoa '" .. tostring(ev.hahmo) .. "' ei löydy kansiosta Hahmot") end
+		local paa, lisat = valitse(HAHMO, ev)
+		if not paa then error("hahmolle ei annettu toimintoa") end
+		local porr = ev.porrastus or 0
+		for i, m in ipairs(lista) do
+			local function tee()
+				if id ~= C.ajoId then return end
+				paa.fn(m, ev, id, i, #lista, false)
+				for _, r in ipairs(lisat) do
+					local ok, err = pcall(r.fn, m, ev, id, i, #lista, true)
+					if not ok then warn("Elokuva (" .. r.avain .. "): " .. tostring(err)) end
+				end
+			end
+			if porr > 0 and i > 1 then C.viive(porr * (i - 1), tee) else tee() end
+		end
+		return
+	end
+	local paa, lisat = valitse(YLA, ev)
+	if not paa then error("tuntematon tapahtuma (ei toimintoa)") end
+	paa.fn(ev, id, false)
+	for _, r in ipairs(lisat) do
+		local ok, err = pcall(r.fn, ev, id, true)
+		if not ok then warn("Elokuva (" .. r.avain .. "): " .. tostring(err)) end
+	end
+end
+
+---------------------------------------------------------------- kombot (Kirjasto.KOMBOT) avataan ennen ajoa
+local function laajenna(tapahtumat)
+	local out = {}
+	local function lisaa(ev, n, syvyys)
+		if ev.kombo ~= nil and syvyys < 5 then
+			local k = C.K.KOMBOT[ev.kombo]
+			if not k then
+				warn(("Tapahtuma #%d: tuntematon kombo '%s'"):format(n, tostring(ev.kombo)))
+				return
+			end
+			for _, osa in ipairs(k) do
+				local uusi = {}
+				for a, v in pairs(osa) do
+					-- "$nimi" = kombotapahtuman arvo, "$nimi|oletus" = oletusarvolla
+					if type(v) == "string" and v:sub(1, 1) == "$" then
+						local nimi, oletus = v:match("^%$([%w_]+)|(.*)$")
+						if not nimi then nimi = v:sub(2) end
+						v = ev[nimi]
+						if v == nil and oletus then v = tonumber(oletus) or oletus end
+					end
+					if a ~= "dt" and v ~= nil then uusi[a] = v end
+				end
+				uusi.t = (ev.t or 0) + (osa.dt or 0)
+				lisaa(uusi, n, syvyys + 1)
+			end
+		else
+			table.insert(out, { n = n, ev = ev })
+		end
+	end
+	for i, ev in ipairs(tapahtumat) do lisaa(ev, i, 0) end
+	return out
+end
+C.laajenna = laajenna
+
+---------------------------------------------------------------- ajan hallinta
+local skaalaTw
+local jaa = nil -- jäädytys: { ennen = skaala }; hidastukset päivittävät vain muistettua arvoa
+local function perusSkaala(s)
+	if jaa then jaa.ennen = s else C.asetaSkaala(s) end
+end
+local function hidastusTw(a, b, liuku, tyyli)
+	C.peru(skaalaTw)
+	skaalaTw = C.tween(perusSkaala, a, b, liuku, tyyli or "Quad", Enum.EasingDirection.InOut, { reaali = true })
+end
+
+C.rekisteroi({ "hidastus", "pikakelaus" }, function(ev, id)
+	if C.esikelaus then return end
+	local kohde = ev.hidastus or ev.pikakelaus
+	local liuku = ev.liuku or 0
+	hidastusTw(jaa and jaa.ennen or kello.skaala, kohde, liuku, ev.tyyli)
+	if ev.kesto then
+		C.viive(ev.kesto + liuku, function()
+			hidastusTw(jaa and jaa.ennen or kello.skaala, 1, liuku, ev.tyyli)
+		end, true)
+	end
+end)
+
+function C.jaadyta(kesto)
+	if not jaa then jaa = { ennen = kello.skaala > 0 and kello.skaala or 1 } end
+	C.asetaSkaala(0)
+	local oma = {}
+	jaa.id = oma
+	if kesto then
+		C.viive(kesto, function()
+			if jaa and jaa.id == oma then C.sulata() end
+		end, true)
+	end
+end
+
+function C.sulata()
+	if not jaa then return end
+	local e = jaa.ennen
+	jaa = nil
+	C.asetaSkaala(e)
+end
+
+C.rekisteroi("pysayta", function(ev, id)
+	if C.esikelaus then return end
+	C.jaadyta(ev.pysayta)
+end)
+
+---------------------------------------------------------------- tarkistus (toimii myös Edit-tilassa)
+function E.tarkista(kohtaus, hiljaa)
+	local virheet = 0
+	local viestit = {}
+	local lista = laajenna((kohtaus and kohtaus.tapahtumat) or {})
+	for _, x in ipairs(lista) do
+		local ev, i = x.ev, x.n
+		local function v(teksti)
+			virheet += 1
+			local s = ("Tapahtuma #%d: %s"):format(i, teksti)
+			table.insert(viestit, s)
+			if not hiljaa then warn(s) end
+		end
+		if type(ev.t) ~= "number" then v("t puuttuu") end
+		for a in pairs(ev) do
+			if not TUNNETUT[a] then v("tuntematon avain '" .. tostring(a) .. "' (kirjoitusvirhe?)") end
+		end
+		if ev.hahmo ~= nil then
+			local nimet = type(ev.hahmo) == "table" and ev.hahmo or { ev.hahmo }
+			for _, n in ipairs(nimet) do
+				if type(n) == "string" and n:sub(-1) ~= "*" and not C.hahmo(n) then
+					v("hahmoa '" .. n .. "' ei löydy kansiosta Hahmot")
+				end
+			end
+		end
+		for _, f in ipairs(TARKISTAJAT) do
+			local ok, err = pcall(f, ev, v)
+			if not ok then v("tarkistusvirhe: " .. tostring(err)) end
+		end
+	end
+	return virheet, viestit
+end
+
+---------------------------------------------------------------- pääsilmukka
+local jono, jonoI = {}, 1
+local yhteydet = {}
+
+local function suorita(ev, n, id)
+	if id ~= C.ajoId then return end
+	local ok, err = pcall(kasittele, ev, id)
+	if not ok then warn(("Tapahtuma #%d: %s"):format(n, tostring(err))) end
+end
+
+local function kaynnista()
+	if #yhteydet > 0 then return end
+	table.insert(yhteydet, RunService.RenderStepped:Connect(function(dt)
+		local dts = dt * kello.skaala
+		kello.aika += dts
+		local as = C.asetukset
+		if C.esikelaus and kello.aika >= (as.alku or 0) then
+			C.esikelaus = false
+			C.asetaSkaala(1)
+		end
+		if as.pysahdy and not C.pysahtynyt and kello.aika >= as.pysahdy and C.kaynnissa then
+			C.pysahtynyt = true
+			C.jaadyta()
+		end
+		workspace:SetAttribute("ElokuvaAika", kello.aika)
+		-- testiohjaus attribuuteilla: ElokuvaPysahdy = aika (pysäyttää kuvan), ElokuvaJatka = true
+		local ps = workspace:GetAttribute("ElokuvaPysahdy")
+		if ps and C.kaynnissa and kello.aika >= ps then
+			workspace:SetAttribute("ElokuvaPysahdy", nil)
+			C.jaadyta()
+		end
+		if workspace:GetAttribute("ElokuvaJatka") then
+			workspace:SetAttribute("ElokuvaJatka", nil)
+			C.sulata()
+		end
+		while jonoI <= #jono and (jono[jonoI].ev.t or 0) <= kello.aika do
+			local x = jono[jonoI]
+			jonoI += 1
+			task.spawn(suorita, x.ev, x.n, C.ajoId)
+		end
+		paivitaViiveet(dts, dt)
+		paivitaTweenit(dts, dt)
+		ajaKoukut(HOOK.paivitys, dts, dt)
+		ajaKoukut(HOOK.kamera, dts, dt)
+	end))
+	table.insert(yhteydet, RunService.PreSimulation:Connect(function(dt)
+		ajaKoukut(HOOK.esisim, dt * kello.skaala, dt)
+	end))
+	table.insert(yhteydet, RunService.PostSimulation:Connect(function(dt)
+		ajaKoukut(HOOK.jalkisim, dt * kello.skaala, dt)
+	end))
+end
+
+function E.valmistele(kohtaus)
+	local as = (kohtaus and kohtaus.asetukset) or {}
+	C.asetukset = as
+	if type(as.kellonaika) == "number" then game:GetService("Lighting").ClockTime = as.kellonaika end
+	pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.All, false) end)
+	task.spawn(function()
+		for _ = 1, 40 do
+			local ok = pcall(function() StarterGui:SetCore("TopbarEnabled", false) end)
+			if ok then break end
+			task.wait(0.25)
+		end
+	end)
+	UserInputService.MouseIconEnabled = false
+	pcall(function() UserInputService.ModalEnabled = true end)
+	pcall(function() game:GetService("GuiService").TouchControlsEnabled = false end)
+	local pg = C.player:FindFirstChildOfClass("PlayerGui")
+	local tg = pg and pg:FindFirstChild("TouchGui")
+	if tg then tg.Enabled = false end
+	for _, k in ipairs({ "Pisteet", "Kamerat" }) do
+		local f = C.kansio(k)
+		if f then
+			for _, p in ipairs(f:GetDescendants()) do
+				if p:IsA("BasePart") then p.LocalTransparencyModifier = 1 end
+			end
+		end
+	end
+	local ch = C.player.Character
+	if ch then
+		for _, d in ipairs(ch:GetDescendants()) do
+			if d:IsA("BasePart") or d:IsA("Decal") then d.LocalTransparencyModifier = 1 end
+		end
+	end
+	ajaKoukut(HOOK.valmistele, kohtaus, as)
+	kaynnista()
+end
+
+function E.aja(kohtaus)
+	C.ajoId += 1
+	local as = kohtaus.asetukset or {}
+	E.valmistele(kohtaus)
+	for _, tw in ipairs(tweenit) do tw.ohi = true end
+	table.clear(viiveet)
+	jono, jonoI = {}, 1
+	kello.aika = 0
+	jaa = nil
+	C.peru(skaalaTw)
+	C.asetaSkaala(1)
+	for _, f in ipairs(HOOK.palauta) do
+		local ok, err = pcall(f)
+		if not ok then warn("Elokuva (palauta): " .. tostring(err)) end
+	end
+	local virheet = E.tarkista(kohtaus)
+	if virheet > 0 then warn(("Elokuva: %d virhettä, virheelliset rivit ohitetaan"):format(virheet)) end
+	for _, f in ipairs(HOOK.aloita) do
+		local ok, err = pcall(f, kohtaus, as)
+		if not ok then warn("Elokuva (aloita): " .. tostring(err)) end
+	end
+	local lista = laajenna(kohtaus.tapahtumat or {})
+	table.sort(lista, function(a, b)
+		local ta, tb = a.ev.t or 0, b.ev.t or 0
+		if ta == tb then return a.n < b.n end
+		return ta < tb
+	end)
+	kello.aika = 0
+	jono, jonoI = lista, 1
+	C.kaynnissa = true
+	C.pysahtynyt = false
+	-- testaus: asetukset.alku = aloita kohdasta (pikakelaus hiljaa), asetukset.pysahdy = pysäytä kuva kohdassa
+	if as.alku and as.alku > 0 then
+		C.esikelaus = true
+		C.asetaSkaala(as.kelausnopeus or 10)
+	else
+		C.esikelaus = false
+	end
+end
+
+-- pysäyttää kohtauksen (kello jatkuu, tapahtumat eivät)
+function E.seis()
+	C.ajoId += 1
+	jono, jonoI = {}, 1
+end
+
+---------------------------------------------------------------- moduulit
+local JARJESTYS = { "Kirjasto", "Ruutu", "Kamera", "Keho", "Ilmaisu", "Efektit", "Aani", "Lavaste" }
+for _, n in ipairs(JARJESTYS) do
+	local ms = script:FindFirstChild(n)
+	if not ms then
+		warn("Elokuva: moduuli puuttuu: " .. n)
+	else
+		local mod = require(ms)
+		if n == "Kirjasto" then
+			C.K = mod
+		else
+			C[n] = mod
+			if mod.init then mod.init(C) end
+		end
+	end
+end
+
+return E

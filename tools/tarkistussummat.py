@@ -40,7 +40,7 @@ def main():
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
     src = Path(a.src)
-    tulos = {studiopolku(p, src): fnv(p.read_bytes()) for p in sorted(src.rglob("*.luau"))}
+    tulos = dict(sorted((studiopolku(p, src), fnv(p.read_bytes())) for p in src.rglob("*.luau")))
     if a.json:
         print(json.dumps(tulos, indent=1, ensure_ascii=False))
     else:
