@@ -34,6 +34,65 @@ Rytmi: nopeakaan tempo ei tarkoita, että jokainen kuva on 0,5 s. Katsojan pitä
 - **Ilmeet liioitellaan**: reaktiossa vaihda ilme täysin (neutraali → shokki), älä hienovaraisesti. Puhuessa ilme tukee repliikkiä.
 - **Teksti**: max 2–3 riviä, iso ja selkeä. Otsikko pysyy koko videon ajan. Kuplat pysyvät 9:16-kuvan sisällä automaattisesti.
 
+## Miten esikuvat tekevät videonsa
+
+- **Työkalut**: suurin osa ammattimaisista Roblox-animaattoreista käyttää Moon Animatoria (IK, omat easing-käyrät, useamman hahmon ja kameran animointi samalla aikajanalla). Osa tekee vaativat liikkeet Blenderissä ja tuo ne FBX:nä. Elokuva v4 korvaa tämän: poosit ja IK-kädet, eleet, easing-tyylit, suhteutetut kamerat ja aikajana ovat samat rakennuspalat koodina.
+- **Pehmeys syntyy easingista**: sekä hahmon että kameran avainkohtiin kuuluu ease in/out. Kamera liikkuu harkiten ja pehmeästi, ja tärinää käytetään vain tarkoituksella (isku, POV-juoksu).
+- **Valaistus**: Future-valaistus, hillitty Bloom (vain aidosti kirkkaat kohdat hehkuvat), SunRays 0,1–0,2, ColorCorrection Saturation −0,1…−0,2 ja Contrast noin 0,15, Atmosphere syvyyteen. "Vähemmän on enemmän": ylilyöty bloom näyttää amatöörimäiseltä. Tunnelmat (`valaistus = "elokuva"` jne.) on viritetty näiden arvojen mukaan.
+- **Leikkaus**: jotain muuttuu 1,5–3 sekunnin välein (leikkaus, zoomi, tekstin vaihto, efekti tai ääni). Tekstitys 1–4 sanaa kerrallaan ja puhuttu sana korostettuna (`sanoittain = 3`). Poltetut tekstitykset nostavat katsojapysyvyyttä 15–25 %.
+- **Aiheet**: samaistuttavat POV-koulutilanteet (päiväunet tunnilla, sijaisopettaja, "se yksi kovis joka nöyryytetään", kun vihdoin tajuat opettajan asian), meemitrendit (Skibidi, peliviittaukset kuten Forsaken ja Ink Game), sekä "Roblox sad story" (tunnemusiikki, tekstitys, draama ja käänne lopussa; Broblox teki formaatin tunnetuksi TikTokissa 2023).
+- **Lisää esikuvia**: PMDamiann, OoferGuide, CodysTooBig, Xoaterz, Shadowmid, Zillgo (suurimpia Roblox-animaatiokanavia), Zevireth (~7 M keskikatselut), Broblox (sad story).
+
+## Animaation 12 periaatetta → Elokuva-avaimet
+
+| Periaate | Miten tehdään |
+|---|---|
+| Ennakointi (anticipation) | `poosi = "…", ennakko = true` ennen isoa liikettä; hyppyyn `kyykky_kevyt` 0,1 s ennen `hyppaa` |
+| Slow in / slow out | Oletukset hoitavat: poosit Quad/Sine, kamera Sine InOut, kävely kiihtyy ja hidastuu (`pehmeakavely`) |
+| Jatkoliike (overlapping action) | Oletuksena päällä: kyynärät, ranteet ja pää seuraavat vartaloa viiveellä (`jatkoliike`) |
+| Follow through / ylilyönti | `napakka = true` (Back-easing) + `pida = 0.6` (pito ennen vapautusta) |
+| Liioittelu | Täydet ilmeet (neutraali → shokki), reaktiokombot, zoomi-iskut |
+| Ajoitus | Pito ennen punchlinea (0,4–0,8 s hiljaisuus), reaktio 0,1–0,2 s tapahtuman jälkeen |
+| Sivutoiminta (secondary action) | Puheen aikana `ele = "selittaa"`, kuulijan ilme ja katse (`kuuntelijat`), hengitys (`elavoitys`) |
+| Kaaret | IK-kädet kulkevat kaaressa välipoosin kautta (eleet koostuvat 2–3 poosista) |
+| Lavastus (staging) | Yksi selkeä asia per kuva: lähikuva reaktioon, laaja tilanteeseen, `sommittelu = "vasen"` jättää tilaa kuplalle |
+| Vetovoima (appeal) | Siistit lavasteet (`L:valmisHuone`), kasvovalot, tunnelmavalaistus |
+
+## Komiikan ajoitus (tutkimus)
+
+- **Tauko ennen punchlinea**: "beat" eli hiljainen pito ennen punchlinea voi lisätä naurua jopa 30 %. Pidä reaktiokuva tavallista pidempään. Leikata voi aina, mutta reaktiota ei voi keksiä jälkikäteen.
+- **Äänen viive**: iskuääni 3–5 ruutua (noin 0,12–0,2 s) visuaalisen iskun jälkeen tuntuu hauskemmalta. Katsoja näkee ensin, ja ääni vahvistaa. Laita editissä ääni hieman `T.aanilista`n ajan jälkeen.
+- **Tilaa naurulle**: älä peitä punchlinea heti musiikkinousulla tai whip-panilla. Jätä noin 0,5 s ilmaa.
+- **Pieni tauko ennen punchlinea**: 4–6 punchlinea minuutissa, jokainen oma selkeä hetki.
+
+## Valmiit käsikirjoituspohjat (Shortsit 20–40 s)
+
+**1. POV-koulu (samaistuttava)**
+- 0,0 otsikko "POV: …", lähikuva päähenkilöön, tylsistynyt ilme, `sanoittain`-tekstitys.
+- 1,5 laaja kuva luokasta (`L:valmisHuone("luokka")`), opettaja puhuu siansaksaa.
+- 4 käänne: opettaja kysyy jotain (`puhu = "…?"`), zoomi päähenkilöön, `kombo = "kauhistuu"`.
+- 6–15 eskalaatio: yritys selvitä (`ele = "raapii_paata"`, `sus`, kaverin kuiskaus), 2–3 punchlinea.
+- 16 punchline ja reaktio (luokka nauraa: `ele = "nauraa"` joukolle).
+- 18 loppu `meemiloppu` tai looppi alkukuvaan.
+
+**2. Odotus vs. todellisuus / nöyryytys**
+- 0 kovis esittelee itsensä (`ylpea`, `katse = "kamera"`, matala kamera `kulma = "ala"`).
+- 3 itsevarma yritys (`juokse`, `hyppaa`, `ennakko = true`).
+- 5 epäonnistuminen (`kombo = "kaatuminen"`, hidastus, pysäytyskuva + "Me:").
+- 7 kaikkien reaktio (erlahi-kuvat 0,6 s välein), loppu.
+
+**3. Sad story (tunne ja käänne)**
+- `valaistus = "pilvinen"` tai `"ilta"`, `filtteri = "muisto"` takaumissa, hidas `ajo` puheeseen.
+- Setup (kuka ja mitä hän haluaa) → menetys → yksinäisyys (`istuu_surullinen`, sade) → käänne (joku palaa, `helpotus`) → tunnekuva ja teksti.
+- Tekstitys kantaa tarinan; musiikki editissä ("emotional piano", "sad violin").
+
+## Nauhoitus pehmeäksi (60 fps)
+
+- Studio: File → Studio Settings → Rendering: Framerate Manager / FPS-raja vähintään 60. Grafiikkataso korkeimmaksi (Edit Quality Level 21) ja Future-valaistus (`T.valaistus`).
+- OBS: Video → FPS 60, Base ja Output 1920×1080 (rajaa 9:16 Crop/Pad-suodattimella) tai pystycanvas 1080×1920. Recording: CQP/CRF 16–20 (ei CBR). Näytön virkistystaajuus 60 Hz ja pelin FPS-raja 60, jolloin ruutuja ei muunneta.
+- CapCut: vie 1080p 60 fps.
+- Kuvaa ilman hidastusta: kohtauskello hoitaa hidastukset (`hidastus`), jolloin liike pysyy sulavana.
+
 ## Äänet editissä (CapCut)
 
 Hae äänet mieluiten näistä (lisenssi kunnossa Shortsissa):
@@ -66,6 +125,13 @@ Hae äänet mieluiten näistä (lisenssi kunnossa Shortsissa):
 | Musiikki | funny background music no copyright, sneaky music, tension music |
 
 ## Lähteet
+- [Moon Animator vs Blender – Roblox DevForum](https://devforum.roblox.com/t/making-animation-videos-moon-animator-or-blender/2588304), [Moon Animator vs Animation Editor – Kitsblox](https://kitsblox.com/blog/moon-animator-vs-roblox-animation-editor)
+- [12 principles in video games – Game Developer](https://www.gamedeveloper.com/production/the-12-principles-of-animation-in-video-games), [Game Anim](https://www.gameanim.com/2019/05/15/the-12-principles-of-animation-in-video-games/)
+- [Post-processing effects – Roblox Creator Hub](https://create.roblox.com/docs/environment/post-processing-effects), [Roblox Lighting & Atmosphere – Simplified Media](https://simplified.media/guides/roblox-lighting-atmosphere)
+- [Sound effects timing in comedy – SFX Engine](https://sfxengine.com/blog/sound-effects-timing-in-comedy-videos), [Comedy timing mistakes – Tuberflix](https://tuberflix.com/blog/comedy-timing-common-mistakes-and-how-to-fix-them)
+- [YouTube Shorts editing tips – Schedulala](https://schedulala.com/blog/youtube-shorts-editing-tips-pro-techniques), [Shorts retention curve – Aibrify](https://aibrify.com/blog/youtube-shorts-retention-curve-playbook)
+- [Roblox Sad Story – Know Your Meme](https://knowyourmeme.com/memes/roblox-sad-story), [Roblox school meme – TikTok](https://www.tiktok.com/discover/roblox-school-meme)
+- [OBS: Settings to record Roblox](https://obsproject.com/forum/threads/settings-to-record-roblox-with-obs.182210/), [Moon Animator smooth camera – DevForum](https://devforum.roblox.com/t/how-do-i-get-smooth-camera-movements-in-moon-animator/4097717)
 
 - [Hawks RBX – vidIQ-tilastot](https://vidiq.com/youtube-stats/channel/UCeWOkLIhGfUAGQPfBvaFmkQ/), [Famous Birthdays](https://www.famousbirthdays.com/people/hawks-rbx.html)
 - [StreenMan – YouTube](https://www.youtube.com/@StreenMann)

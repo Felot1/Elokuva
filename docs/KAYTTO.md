@@ -140,9 +140,10 @@ return T.yhteenveto()
 - Reaktio = reaktiokombo (`tajuaa`, `sus`, `kauhistuu`…) tai ilme + poosi/ele + merkki + zoomi-isku. Liioittele ilmeet (neutraali → shokki). Puheen aikana `ele = "selittaa"`, kuulija reagoi ilmeellä.
 - Liike: anticipation (pieni vastaliike) → iso poosi `napakka = true` → pito (`pida`). Käytä `katse` ja `kaanny` ennen kävelyä.
 - Viimeistely: aina `valaistus` + `kasvovalot = true`, `kasivara = 0.25`, lavaste täynnä kalusteita (`L:kaluste`), hidas `ajo` puheeseen, `siirtyma` kohtausvaihtoihin.
-- Teksti max 2–3 riviä; repliikit lyhyiksi (yksi ajatus per kupla). Ilman TTS:ää: `siansaksa = true` + kuplat.
+- Jotain muuttuu 1.5–3 s välein (kuva, zoomi, teksti, efekti). Pito ennen punchlinea (0.4–0.8 s), reaktio 0.1–0.2 s tapahtuman jälkeen, 0.5 s ilmaa punchlinen jälkeen. Isoihin liikkeisiin `ennakko = true`. Pohjat: POV-koulu, odotus vs. todellisuus, sad story (docs/TYYLIOPAS.md).
+- Teksti max 2–3 riviä; kertojan teksti `sanoittain = 3`; repliikit lyhyiksi (yksi ajatus per kupla). Ilman TTS:ää: `siansaksa = true` + kuplat.
 - Loppu: `kombo = "meemiloppu"` / `"pysaytyskuva"` / `pysayta` + teksti, tai `valikortti`.
-- Äänet tekee käyttäjä editissä (CapCut). Älä lisää `aani`-rivejä, ellei pyydetä. Kohtauksen valmistuttua anna äänilista: `return T.aanilista(nimi)` → taulukko `Kohta videossa | Aika | Hakusanat`. Täydennä se tarvittaessa ja kerro lähteet: CapCutin äänikirjasto, Pixabay Sound Effects, YouTube Audio Library, Freesound (CC0).
+- Äänet tekee käyttäjä editissä (CapCut); neuvo sijoittamaan iskuäänet 3–5 ruutua (0.12–0.2 s) visuaalisen iskun jälkeen. Älä lisää `aani`-rivejä, ellei pyydetä. Kohtauksen valmistuttua anna äänilista: `return T.aanilista(nimi)` → taulukko `Kohta videossa | Aika | Hakusanat`. Täydennä se tarvittaessa ja kerro lähteet: CapCutin äänikirjasto, Pixabay Sound Effects, YouTube Audio Library, Freesound (CC0).
 
 ## Tokenien säästäminen (tärkeää)
 - Älä lue Elokuva-moduuleja; tämä ohje riittää. Jos jotain pitää muuttaa, etsi kohta `script_grep`illä ja muokkaa vain sitä (`multi_edit`).
