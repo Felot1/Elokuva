@@ -470,6 +470,12 @@ K.PARTIKKELIT = {
 		nopeus = { 3, 6 }, suunta = "Top", levinta = { 12, 12 }, tiheys = 70, kesto = 3, valonvari = G(255, 140, 40), alue = V3(1.5, 0.3, 1.5) },
 	kipinat = { tekstuuri = "sparkles", vari = { G(255, 240, 120), G(255, 140, 30) }, koko = { 0.35, 0 }, valo = 1, elinika = { 0.3, 0.7 },
 		nopeus = { 15, 30 }, levinta = { 180, 180 }, kiihtyvyys = V3(0, -40, 0), maara = 45 },
+	-- tunnelmahiukkaset: valossa leijuva pöly ja putoavat lehdet (paikka = huoneen/alueen keskipiste, kesto = kauanko jatkuu)
+	polyhiukkaset = { tekstuuri = "sparkles", vari = { G(255, 245, 220) }, koko = { 0.09, 0.07 }, lapi = { 0.35, 1 }, valo = 0.4, elinika = { 4, 7 },
+		nopeus = { 0.1, 0.35 }, levinta = { 180, 180 }, tiheys = 22, kesto = 30, alue = V3(24, 10, 24), kiihtyvyys = V3(0, 0.05, 0) },
+	lehdet = { tekstuuri = "sparkles", vari = { G(230, 140, 40), G(200, 80, 30) }, koko = { 0.45, 0.4 }, lapi = { 0, 0.2 }, elinika = { 4, 6 },
+		nopeus = { 0.5, 1.5 }, levinta = { 180, 180 }, tiheys = 8, kesto = 30, alue = V3(30, 14, 30), kiihtyvyys = V3(0.6, -1.2, 0),
+		kierto = { 0, 360 }, kiertonopeus = { -120, 120 } },
 	kaasu = { tekstuuri = "smoke", vari = { G(100, 255, 100), G(160, 255, 120) }, koko = { 3, 9 }, lapi = { 0.5, 1 }, elinika = { 2.5, 4 },
 		nopeus = { 1, 3 }, levinta = { 180, 180 }, tiheys = 14, kesto = 3, kiihtyvyys = V3(0, 0.6, 0), kiertonopeus = { -20, 20 }, vastus = 0.5 },
 	roiske = { tekstuuri = "sparkles", vari = { G(200, 20, 20) }, koko = { 0.5, 0.2 }, elinika = { 0.4, 0.8 }, nopeus = { 10, 22 },

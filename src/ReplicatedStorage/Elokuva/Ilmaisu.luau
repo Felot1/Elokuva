@@ -350,6 +350,9 @@ function M.katse(m, kohde, kesto)
 		s.katse = kohde
 		s.kwTw = C.tween(function(v) s.kw = v end, s.kw, 1, kesto or 0.25, "Sine")
 	end
+	-- ihmiset räpäyttävät usein kääntäessään katsetta
+	local f = kasvot[m]
+	if f and C.asetukset.elavoitys ~= false and math.random() < 0.7 then f.rapSeur = C.aika() + 0.03 end
 end
 
 local function sovellaKatse(m, s, r, dts)
@@ -663,6 +666,16 @@ local function paivitaKasvot(dts)
 					arvot.RightEyeClosed = math.max(arvot.RightEyeClosed or 0, v)
 				end
 			end
+			-- sakkadit: silmät tekevät pieniä satunnaisia hyppyjä (elävöitys)
+			if C.asetukset.elavoitys ~= false then
+				if nyt >= (f.sakSeur or 0) then
+					f.sakSeur = nyt + 0.6 + math.random() * 2.2
+					f.sakX, f.sakY = (math.random() * 2 - 1) * 0.18, (math.random() * 2 - 1) * 0.1
+				end
+				local sx, sy = f.sakX or 0, f.sakY or 0
+				if sx > 0 then arvot.EyesLookRight = math.clamp((arvot.EyesLookRight or 0) + sx, 0, 1) else arvot.EyesLookLeft = math.clamp((arvot.EyesLookLeft or 0) - sx, 0, 1) end
+				if sy > 0 then arvot.EyesLookUp = math.clamp((arvot.EyesLookUp or 0) + sy, 0, 1) else arvot.EyesLookDown = math.clamp((arvot.EyesLookDown or 0) - sy, 0, 1) end
+			end
 			local p, tv, env = puheTila(m, nyt)
 			if tv then
 				f.leukaKohde = env * tv.auki * (p.huuto and 1.25 or 1)
@@ -776,7 +789,7 @@ function M.init(c)
 			local head = m:FindFirstChild("Head")
 			local fc = head and head:FindFirstChildOfClass("FaceControls")
 			if fc then
-				for _, p in ipairs({ "JawDrop", "LeftEyeClosed", "RightEyeClosed", "Funneler", "TongueOut", "Pucker" }) do
+				for _, p in ipairs({ "JawDrop", "LeftEyeClosed", "RightEyeClosed", "Funneler", "TongueOut", "Pucker", "EyesLookLeft", "EyesLookRight", "EyesLookUp", "EyesLookDown", "LeftLipStretcher", "RightLipStretcher" }) do
 					pcall(function() fc[p] = 0 end)
 				end
 				for p in pairs(K.ILMEET.shokki) do pcall(function() fc[p] = 0 end) end
