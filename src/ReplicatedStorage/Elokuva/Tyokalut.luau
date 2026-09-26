@@ -7,7 +7,7 @@
 --     L:valo(osa, "piste"|"pinta"|"spotti", vari, kirkkaus, kantama) ; L:teksti(osa, teksti, pinta, vari, tausta)
 --     L:kaluste(tyyppi, nimi, paikka, {kierto=, skaala=, vari=, vari2=}) ; T.valaistus("elokuva") ; T.aanilista(nimi)
 --   T.pohja("pov_koulu"|"odotus_todellisuus"|"dialogi"|"sad_story", nimi, {hahmot={"A","B","C"}})
---     L:valmisHuone(teema, nimi, keski, {koko=}) ; L:talo(nimi, paikka, {...}) ; L:katu(nimi, a, b) ; L:portaat(nimi, paikka, {...})
+--     L:valmisHuone(teema, nimi, keski, {koko=}) ; L:valmisAlue("puisto"|"koulunpiha"|"katu", nimi, keski) ; L:talo(nimi, paikka, {...}) ; L:katu(nimi, a, b) ; L:portaat(nimi, paikka, {...})
 --   T.siivoa(malli) poistaa skriptit, T.yhteenveto() listaa hahmot/pisteet/kamerat
 --   T.kohtaus(nimi, lahde) ; T.valitse(nimi) ; T.tarkista(nimi)
 --   T.arkistoi(nimi) / T.palautaArkistosta(nimi)  (ServerStorage.Video_<nimi>)
@@ -105,7 +105,7 @@ local function materiaali(m)
 end
 
 ---------------------------------------------------------------- apuosat
-function T.piste(nimi, paikka, katso)
+function T.piste(nimi, paikka, katso, lattiaY)
 	local f = kansio("Pisteet")
 	local p = f:FindFirstChild(nimi) or Instance.new("Part")
 	p.Name = nimi
@@ -114,7 +114,7 @@ function T.piste(nimi, paikka, katso)
 	p.Color = Color3.fromRGB(255, 220, 0)
 	p.Transparency = 0.3
 	local q = v3(paikka)
-	local y = T.lattia(q) + 0.1
+	local y = (lattiaY or T.lattia(q)) + 0.1
 	local pos = Vector3.new(q.X, y, q.Z)
 	local k = katso and v3(katso)
 	p.CFrame = (k and (Vector3.new(k.X, y, k.Z) - pos).Magnitude > 0.01) and CFrame.lookAt(pos, Vector3.new(k.X, y, k.Z)) or CFrame.new(pos)
@@ -840,11 +840,28 @@ function Rak:valmisHuone(teema, nimi, keski, opt)
 		elseif seina == "taka" then return k("ikkuna", n, siirto, S / 2 - 0.05, 0, lisa)
 		else return k("ikkuna", n, siirto, -S / 2 + 0.05, 180, lisa) end
 	end
+	-- nimetyt pisteet: <nimi>_Keski, _Ovi, teemakohtaiset (Paikka1.., Sohva, Sanky...)
+	local function piste(n, x, z, kx, kz)
+		local p = (b * CFrame.new(x, 0, z)).Position
+		local kp = kx and (b * CFrame.new(kx, 0, kz)).Position or nil
+		T.piste(nimi .. "_" .. n, p, kp, b.Position.Y)
+	end
+	piste("Keski", 0, 0, 0, -S / 2)
+	local ovi = hopt.ovi
+	if ovi then
+		local os = ovi.siirto or 0
+		if ovi.seina == "vasen" then piste("Ovi", -L / 2 + 2.5, os, 0, os)
+		elseif ovi.seina == "oikea" then piste("Ovi", L / 2 - 2.5, os, 0, os)
+		elseif ovi.seina == "taka" then piste("Ovi", os, S / 2 - 2.5, os, 0)
+		else piste("Ovi", os, -S / 2 + 2.5, os, 0) end
+	end
 	for i, x in ipairs({ -L / 4, L / 4 }) do
 		for j, z in ipairs({ -S / 4, S / 4 }) do k("kattovalo", "Kattovalo" .. i .. j, x, z, 0, { korkeus = H, kantama = math.max(L, S) * 0.7 }) end
 	end
 	if teema == "luokka" then
 		k("liitutaulu", "Liitutaulu", 0, -S / 2 + 0.2, 180, { leveys = math.min(16, L - 8) })
+		piste("Taulu", 3, -S / 2 + 3, 3, 0)
+		piste("Opettaja", -L / 4, -S / 2 + 3.4, -L / 4, 0)
 		k("poyta", "OpettajanPoyta", -L / 4, -S / 2 + 6, 180)
 		k("tuoli", "OpettajanTuoli", -L / 4, -S / 2 + 3.4, 180)
 		local r = 0
@@ -853,6 +870,7 @@ function Rak:valmisHuone(teema, nimi, keski, opt)
 				r += 1
 				k("pulpetti", "Pulpetti" .. r, x, z)
 				k("tuoli", "Tuoli" .. r, x, z + 2.3, 0, { vari = { 60, 110, 180 } })
+				piste("Paikka" .. r, x, z + 2.3, x, -S / 2)
 			end
 		end
 		for i, z in ipairs({ -S / 4, 0, S / 4 }) do ikkuna("Ikkuna" .. i, "oikea", z, { leveys = 6 }) end
@@ -864,6 +882,8 @@ function Rak:valmisHuone(teema, nimi, keski, opt)
 		k("taulu", "Juliste2", -L / 2 + 0.1, S / 4, -90, { vari = { 90, 170, 220 }, leveys = 3.5, korkeus = 4.5 })
 	elseif teema == "makuuhuone" then
 		k("sanky", "Sanky", -L / 4 + 1, S / 2 - 4.5)
+		piste("Sanky", -L / 4 + 1, S / 2 - 4.5, -L / 4 + 1, -S / 2)
+		piste("Poyta", -L / 2 + 4.6, -S / 4, -L / 2, -S / 4)
 		k("lipasto", "Yopoyta", -L / 4 + 4.4, S / 2 - 1.2, 0, { skaala = 0.6 })
 		k("lamppu", "Lamppu", L / 2 - 1.5, S / 2 - 1.5, 0, { skaala = 0.8 })
 		k("kaappi", "Vaatekaappi", L / 2 - 1.1, -S / 4, 90)
@@ -876,6 +896,8 @@ function Rak:valmisHuone(teema, nimi, keski, opt)
 		k("kasvi", "Kasvi", L / 2 - 1.5, -S / 2 + 1.5)
 	elseif teema == "olohuone" then
 		k("sohva", "Sohva", 0, S / 2 - 2.2)
+		piste("Sohva", 0, S / 2 - 2.4, 0, -S / 2)
+		piste("TV", 0, -S / 2 + 4, 0, 0)
 		k("sohvapoyta", "Sohvapoyta", 0, S / 2 - 7)
 		k("lipasto", "TVTaso", 0, -S / 2 + 1.1, 180, { vari = { 60, 50, 45 } })
 		k("tv", "TV", 0, -S / 2 + 0.4, 180, { alareuna = 3.4 })
@@ -890,17 +912,22 @@ function Rak:valmisHuone(teema, nimi, keski, opt)
 		k("jaakaappi", "Jaakaappi", -L / 2 + 2, S / 2 - 1.4)
 		k("keittiotaso", "Taso", -L / 2 + 8, S / 2 - 1.3, 0, { leveys = 8 })
 		k("liesi", "Liesi", -L / 2 + 13.5, S / 2 - 1.4)
+		piste("Liesi", -L / 2 + 13.5, S / 2 - 4, -L / 2 + 13.5, S / 2)
+		piste("Jaakaappi", -L / 2 + 2, S / 2 - 4.5, -L / 2 + 2, S / 2)
 		k("mikro", "Mikro", -L / 2 + 6, S / 2 - 1.2, 0, { korotus = 3.25 })
 		k("pyoreapoyta", "Poyta", L / 6, -S / 8)
 		for i, a in ipairs({ 0, 90, 180, 270 }) do
 			local r = math.rad(a)
 			k("tuoli", "Tuoli" .. i, L / 6 + math.sin(r) * 3.6, -S / 8 + math.cos(r) * 3.6, a)
+			piste("Tuoli" .. i, L / 6 + math.sin(r) * 3.6, -S / 8 + math.cos(r) * 3.6, L / 6, -S / 8)
 		end
 		ikkuna("Ikkuna", "oikea", 0, { leveys = 6 })
 		k("seinakello", "Kello", 0, -S / 2 + 0.2, 180)
 		k("kasvi", "Kasvi", L / 2 - 1.5, S / 2 - 1.5)
 	elseif teema == "vessa" then
 		k("wc", "WC", -L / 4, S / 2 - 1.5)
+		piste("WC", -L / 4, S / 2 - 3.5, -L / 4, -S / 2)
+		piste("Peili", L / 2 - 3.2, 0, L / 2, 0)
 		k("lavuaari", "Lavuaari", L / 2 - 1.3, 0, 90)
 		k("suihku", "Suihku", -L / 2 + 2.2, -S / 2 + 2.2, 180)
 		k("matto", "Matto", L / 6, 0, 0, { leveys = 3, syvyys = 2, vari = { 90, 150, 200 } })
@@ -913,6 +940,7 @@ function Rak:valmisHuone(teema, nimi, keski, opt)
 				k("poyta", "Poyta" .. r, x, z)
 				k("tietokone", "Tietokone" .. r, x, z - 0.4, 180, { korotus = 3.3 })
 				k("toimistotuoli", "Tuoli" .. r, x, z + 2.8)
+				piste("Tuoli" .. r, x, z + 2.8, x, z)
 			end
 		end
 		k("hylly", "Hylly", -L / 2 + 1, 0, -90)
@@ -923,6 +951,82 @@ function Rak:valmisHuone(teema, nimi, keski, opt)
 		ikkuna("Ikkuna2", "oikea", S / 5, { leveys = 6 })
 	end
 	return huone
+end
+
+-- valmis ulkoalue: L:valmisAlue("puisto"|"koulunpiha"|"katu", nimi, keski, { kierto }) + nimetyt pisteet <nimi>_*
+function Rak:valmisAlue(teema, nimi, keski, opt)
+	opt = opt or {}
+	local b = kanta(keski, opt.kierto)
+	local ryhma = nimi .. "_Alue"
+	local kk = opt.kierto or 0
+	local function paikka(x, z) return (b * CFrame.new(x, 0, z)).Position end
+	local function k(tyyppi, n, x, z, kierto, lisa)
+		local o = { ryhma = ryhma, kierto = kk + (kierto or 0) }
+		for a, v in pairs(lisa or {}) do o[a] = v end
+		return self:kaluste(tyyppi, n, paikka(x, z), o)
+	end
+	local function piste(n, x, z, kx, kz) T.piste(nimi .. "_" .. n, paikka(x, z), kx and paikka(kx, kz) or nil, b.Position.Y) end
+	local function maa(n, koko, x, z, vari, mat)
+		return self:osa(n, Vector3.new(koko.X, 1, koko.Y), b * CFrame.new(x, -0.45, z), vari, mat, { ryhma = ryhma })
+	end
+	if teema == "puisto" then
+		maa("Nurmi", Vector2.new(70, 70), 0, 0, { 90, 150, 70 }, "Grass")
+		self:osa("PolkuX", Vector3.new(70, 0.2, 7), b * CFrame.new(0, 0.1, 0), { 190, 180, 160 }, "Pavement", { ryhma = ryhma })
+		self:osa("PolkuZ", Vector3.new(7, 0.2, 70), b * CFrame.new(0, 0.11, 0), { 190, 180, 160 }, "Pavement", { ryhma = ryhma })
+		self:osa("Allas", Vector3.new(2, 12, 12), b * CFrame.new(0, 1, 0) * CFrame.Angles(0, 0, math.rad(90)), { 170, 170, 175 }, "Concrete", { ryhma = ryhma, muoto = "sylinteri" })
+		self:osa("Vesi", Vector3.new(0.3, 10.6, 10.6), b * CFrame.new(0, 1.9, 0) * CFrame.Angles(0, 0, math.rad(90)), { 90, 170, 220 }, "Glass", { ryhma = ryhma, muoto = "sylinteri", lapinakyvyys = 0.3 })
+		self:osa("Pylvas", Vector3.new(4, 1.2, 1.2), b * CFrame.new(0, 3, 0) * CFrame.Angles(0, 0, math.rad(90)), { 170, 170, 175 }, "Concrete", { ryhma = ryhma, muoto = "sylinteri" })
+		local r = 0
+		for _, xz in ipairs({ { -22, -22 }, { 22, -22 }, { -22, 22 }, { 22, 22 }, { -30, 5 }, { 30, -8 } }) do
+			r += 1
+			k("puu", "Puu" .. r, xz[1], xz[2], r * 40, { korkeus = 11 + (r % 3) * 2 })
+		end
+		-- penkit polun varrella kasvot suihkulähteeseen päin
+		for i, v in ipairs({ { -12, -6, 180 }, { 12, -6, 180 }, { -12, 6, 0 }, { 12, 6, 0 } }) do
+			k("penkki", "Penkki" .. i, v[1], v[2], v[3])
+			piste("Penkki" .. i, v[1], v[2], v[1], 0)
+		end
+		for i, v in ipairs({ { -5, -12 }, { 5, 12 }, { -5, 25 }, { 5, -25 } }) do k("katulamppu", "Lamppu" .. i, v[1], v[2], i * 90) end
+		k("kukkapenkki", "Kukat1", -12, -12) k("kukkapenkki", "Kukat2", 12, 12)
+		k("roskis", "Roskis1", -6, -9, 0, { skaala = 0.6 }) k("roskis", "Roskis2", 6, 9, 0, { skaala = 0.6 })
+		for i, v in ipairs({ { -28, -12 }, { 28, 14 }, { -14, 28 }, { 16, -30 } }) do k("pensas", "Pensas" .. i, v[1], v[2]) end
+		piste("Keski", 0, -9, 0, 0)
+		piste("Alku", 0, -32, 0, 0)
+	elseif teema == "koulunpiha" then
+		maa("Asfaltti", Vector2.new(80, 70), 0, 0, { 70, 70, 75 }, "Asphalt")
+		self:talo("Koulu", paikka(0, 22), { leveys = 56, syvyys = 18, kerrokset = 2, katto = "tasa", vari = { 225, 190, 120 }, kierto = kk, ryhma = ryhma })
+		k("koripallokori", "Kori1", -25, -20, 0) k("koripallokori", "Kori2", 25, -20, 0)
+		for i, x in ipairs({ -12, 12 }) do k("penkki", "Penkki" .. i, x, 8, 0) end
+		k("aita", "AitaV", -40, -5, 90, { pituus = 60 }) k("aita", "AitaO", 40, -5, 90, { pituus = 60 })
+		k("aita", "AitaE1", -26, -35, 0, { pituus = 28 }) k("aita", "AitaE2", 26, -35, 0, { pituus = 28 })
+		for i, x in ipairs({ -34, 34 }) do k("puu", "Puu" .. i, x, 10, i * 70) end
+		k("roskis", "Roskis", 0, 9, 0, { skaala = 0.6 })
+		piste("Ovi", 0, 10, 0, 22)
+		piste("Keski", 0, -5, 0, 22)
+		piste("Portti", 0, -33, 0, 0)
+		piste("Kori", -25, -12, -25, -20)
+	elseif teema == "katu" then
+		self:katu(nimi .. "_Katu", paikka(-70, 0), paikka(70, 0), { ryhma = ryhma })
+		local varit = { { 225, 205, 175 }, { 190, 210, 230 }, { 230, 190, 170 }, { 200, 220, 190 }, { 235, 225, 200 }, { 210, 190, 220 } }
+		for i, x in ipairs({ -45, 0, 45 }) do
+			self:talo("TaloT" .. i, paikka(x, 32), { leveys = 30, syvyys = 20, kerrokset = 2 + i % 2, vari = varit[i], kierto = kk, ryhma = ryhma, valot = opt.valot })
+			self:talo("TaloE" .. i, paikka(x, -32), { leveys = 30, syvyys = 20, kerrokset = 1 + i % 3, vari = varit[i + 3], kierto = kk + 180, ryhma = ryhma, valot = opt.valot, katto = (i % 2 == 0) and "tasa" or "harja" })
+		end
+		for i, x in ipairs({ -50, -20, 10, 40 }) do
+			k("katulamppu", "LamppuT" .. i, x, 13, 0) k("katulamppu", "LamppuE" .. i, x + 15, -13, 180)
+		end
+		k("bussipysakki", "Pysakki", 20, 14, 0)
+		k("liikennevalo", "Valo", -12.5, 12.5, 90, { vaihe = opt.vaihe or "punainen" })
+		k("paloposti", "Paloposti", -30, -12, 0) k("postilaatikko", "Posti", 30, -12.5, 0)
+		k("auto", "Auto1", -35, -4.5, 90) k("auto", "Auto2", 38, 4.5, -90, { vari = { 40, 90, 200 } })
+		piste("Alku", -60, 14, 60, 14)
+		piste("Loppu", 60, 14, -60, 14)
+		piste("Pysakki", 20, 13.5, 20, 0)
+		piste("Keski", 0, 14, 0, 0)
+	else
+		error("tuntematon alue: " .. tostring(teema) .. " (puisto, koulunpiha, katu)")
+	end
+	return self:ryhma(ryhma)
 end
 
 -- valaistus Edit-tilassa pysyvästi (Future-valaistus + tunnelma Kirjasto.VALAISTUKSET), näkyy myös rakentaessa

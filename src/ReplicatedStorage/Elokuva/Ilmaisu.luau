@@ -474,7 +474,7 @@ function M.puheEle(m, kesto)
 end
 
 -- kuuntelijat: lähellä olevat hahmot, joiden katse on vapaa, katsovat puhujaa puheen ajan
-function M.kuuntele(puhuja, kesto)
+function M.kuuntele(puhuja, kesto, huuto)
 	local fo = C.kansio("Hahmot")
 	local pp = C.paikka(puhuja)
 	if not (fo and pp) then return end
@@ -485,6 +485,15 @@ function M.kuuntele(puhuja, kesto)
 			if p and (p - pp).Magnitude < 22 and (s.kw < 0.05 or s.kuuntelee) then
 				s.kuuntelee = (s.kuuntelee or 0) + 1
 				local oma = s.kuuntelee
+				-- huutoon kuulija säpsähtää: yllättynyt ilme hetkeksi, sitten entinen ilme takaisin
+				local f = huuto and kasvot[m]
+				if f then
+					local ennen = table.clone(f.to)
+					C.viive(0.12, function()
+						M.ilme(m, "yllattynyt", 0.08)
+						C.viive(0.7, function() M.ilme(m, ennen, 0.3) end)
+					end)
+				end
 				C.viive(0.1 + math.random() * 0.25, function()
 					if s.kuuntelee == oma then M.katse(m, puhuja, 0.35) end
 				end)
