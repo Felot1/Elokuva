@@ -314,6 +314,34 @@ K.AANET = {
 	auts = "rbxasset://sounds/Kid saying Ouch.wav", paintball = "rbxasset://sounds/paintball.wav",
 }
 
+---------------------------------------------------------------- ESINEET (ota = "nimi": luodaan käteen)
+-- osa: { nimi, {koko}, {paikka}, {r,g,b}, materiaali, muoto ("sylinteri"|"pallo"), kierto = {x,y,z}, valo = {kirkkaus, kantama, {r,g,b}} }
+-- pysty = true: esine pysyy pystyssä hahmon suunnassa käden kohdalla (x oikealle, y ylös, -z eteen);
+-- muuten esine seuraa kämmentä (käsi alhaalla: -z = eteenpäin, -y = alas).
+local SYL = { 0, 0, 90 }
+K.ESINEET = {
+	puhelin = { pysty = true, { "Runko", { 0.5, 0.95, 0.08 }, { 0, 0.3, -0.15 }, { 25, 25, 30 } },
+		{ "Naytto", { 0.44, 0.84, 0.02 }, { 0, 0.3, -0.2 }, { 90, 160, 255 }, "Neon" } },
+	muki = { pysty = true, { "Muki", { 0.6, 0.5, 0.5 }, { 0, 0.15, -0.3 }, { 240, 240, 235 }, "SmoothPlastic", "sylinteri", kierto = SYL },
+		{ "Kahva", { 0.1, 0.32, 0.12 }, { 0.3, 0.15, -0.3 }, { 240, 240, 235 } }, { "Kahvi", { 0.02, 0.44, 0.44 }, { 0, 0.44, -0.3 }, { 90, 55, 30 }, "SmoothPlastic", "sylinteri", kierto = SYL } },
+	limsa = { pysty = true, { "Tolkki", { 0.65, 0.36, 0.36 }, { 0, 0.15, -0.28 }, { 210, 30, 40 }, "Metal", "sylinteri", kierto = SYL } },
+	kirja = { pysty = true, { "Kansi", { 0.95, 1.25, 0.28 }, { 0, 0.2, -0.3 }, { 170, 50, 50 } }, { "Sivut", { 0.88, 1.17, 0.3 }, { 0.04, 0.2, -0.3 }, { 245, 240, 225 } } },
+	paperi = { pysty = true, { "Paperi", { 0.85, 1.1, 0.03 }, { 0, 0.3, -0.3 }, { 250, 250, 250 } }, { "Arvosana", { 0.25, 0.25, 0.02 }, { 0.2, 0.62, -0.32 }, { 220, 30, 30 }, "Neon" } },
+	laukku = { pysty = true, { "Laukku", { 1.3, 1, 0.55 }, { 0, -0.65, 0 }, { 60, 90, 160 }, "Fabric" }, { "Hihna", { 0.12, 0.6, 0.12 }, { 0, -0.05, 0 }, { 30, 30, 35 } } },
+	pizza = { pysty = true, { "Laatikko", { 1.7, 0.22, 1.7 }, { 0, 0.05, -0.75 }, { 225, 200, 160 }, "Cardboard" } },
+	pallo = { pysty = true, { "Pallo", { 1, 1, 1 }, { 0, 0, -0.5 }, { 235, 120, 40 }, "SmoothPlastic", "pallo" } },
+	jaatelo = { pysty = true, { "Tuutti", { 0.55, 0.28, 0.28 }, { 0, 0.15, -0.25 }, { 210, 160, 90 }, "SmoothPlastic", "sylinteri", kierto = SYL },
+		{ "Pallo", { 0.42, 0.42, 0.42 }, { 0, 0.55, -0.25 }, { 255, 170, 200 }, "SmoothPlastic", "pallo" } },
+	lahja = { pysty = true, { "Paketti", { 1, 0.85, 1 }, { 0, 0.1, -0.55 }, { 210, 40, 50 } }, { "Nauha1", { 1.02, 0.87, 0.18 }, { 0, 0.1, -0.55 }, { 250, 210, 60 } },
+		{ "Nauha2", { 0.18, 0.87, 1.02 }, { 0, 0.1, -0.55 }, { 250, 210, 60 } } },
+	kyltti = { pysty = true, { "Keppi", { 0.12, 3, 0.12 }, { 0, 1.2, -0.2 }, { 150, 105, 68 }, "Wood" }, { "Taulu", { 2.4, 1.6, 0.1 }, { 0, 3.1, -0.2 }, { 250, 250, 245 } } },
+	miekka = { { "Kahva", { 0.2, 0.2, 0.8 }, { 0, -0.15, -0.1 }, { 60, 40, 30 } }, { "Vaste", { 1, 0.14, 0.18 }, { 0, -0.15, -0.55 }, { 200, 170, 60 }, "Metal" },
+		{ "Terä", { 0.1, 0.32, 3.2 }, { 0, -0.15, -2.2 }, { 210, 215, 225 }, "Metal" } },
+	maila = { { "Maila", { 0.3, 0.3, 3 }, { 0, -0.15, -1.3 }, { 190, 150, 100 }, "Wood" } },
+	taskulamppu = { { "Runko", { 0.28, 0.28, 1 }, { 0, -0.15, -0.45 }, { 40, 40, 45 }, "Metal" },
+		{ "Linssi", { 0.26, 0.26, 0.05 }, { 0, -0.15, -0.97 }, { 255, 250, 220 }, "Neon", valo = { 3, 40, { 255, 245, 220 } } } },
+}
+
 ---------------------------------------------------------------- PUHEÄÄNET (siansaksa: lyhyt pätkä ääntä jokaisella tavulla)
 -- aani = nimi/id, savel = perussävel, vaihtelu = satunnainen sävelero, alku = {min, max} (mistä kohtaa näytettä pätkä otetaan),
 -- pituus = pätkän pituus (s), voimakkuus. Oma ääni: asetukset.puheaanet = { Kettu = { aani = 1234567, savel = 1.2 } }

@@ -535,6 +535,54 @@ local function pitele(m, ev)
 	pitelyt[o] = { grip = grip, offset = offset, m = m }
 end
 
+-- ota = "muki": luo Kirjasto.ESINEET-esineen käteen (ota = false poistaa hahmon luodut esineet)
+local luodutEsineet = {}
+local function ota(m, ev)
+	for o, p in pairs(pitelyt) do
+		if p.m == m and luodutEsineet[o] and (ev.ota == false or p.kasi == (ev.kasi or "oikea")) then
+			pitelyt[o] = nil
+			luodutEsineet[o] = nil
+			o:Destroy()
+		end
+	end
+	if ev.ota == false then return end
+	local spec = C.K.ESINEET[ev.ota]
+	if not spec then error("tuntematon esine: " .. tostring(ev.ota)) end
+	local vasen = ev.kasi == "vasen"
+	local kasi = m:FindFirstChild(vasen and "LeftHand" or "RightHand") or m:FindFirstChild(vasen and "Left Arm" or "Right Arm")
+	local grip = kasi and kasi:FindFirstChild(vasen and "LeftGripAttachment" or "RightGripAttachment")
+	if not grip then error("ota: kädestä puuttuu GripAttachment") end
+	local malli = Instance.new("Model")
+	malli.Name = "Esine_" .. m.Name .. "_" .. tostring(ev.ota)
+	local sk = (ev.koko or 1) * ((m:FindFirstChild("UpperTorso") and m.UpperTorso.Size.Y / 1.698) or 1)
+	for _, x in ipairs(spec) do
+		local p = Instance.new("Part")
+		p.Name = x[1]
+		if x[6] == "sylinteri" then p.Shape = Enum.PartType.Cylinder elseif x[6] == "pallo" then p.Shape = Enum.PartType.Ball end
+		p.Size = Vector3.new(x[2][1], x[2][2], x[2][3]) * sk
+		local k = x.kierto or { 0, 0, 0 }
+		p.CFrame = CFrame.new(Vector3.new(x[3][1], x[3][2], x[3][3]) * sk) * CFrame.Angles(math.rad(k[1]), math.rad(k[2]), math.rad(k[3]))
+		local v = ev.vari and x[1] == spec[1][1] and C.vari(ev.vari) or Color3.fromRGB(x[4][1], x[4][2], x[4][3])
+		p.Color = v
+		pcall(function() p.Material = Enum.Material[x[5] or "SmoothPlastic"] end)
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
+		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+		if x.valo then
+			local l = Instance.new("SpotLight")
+			l.Face = Enum.NormalId.Front
+			l.Brightness, l.Range, l.Angle, l.Shadows = x.valo[1], x.valo[2], 45, true
+			l.Color = Color3.fromRGB(x.valo[3][1], x.valo[3][2], x.valo[3][3])
+			l.Parent = p
+		end
+		p.Parent = malli
+	end
+	malli.WorldPivot = CFrame.new()
+	malli.Parent = tilapaiskansio()
+	luodutEsineet[malli] = true
+	pitelyt[malli] = { grip = grip, offset = typeof(ev.siirto) == "CFrame" and ev.siirto or CFrame.new(), m = m, pysty = spec.pysty, kasi = ev.kasi or "oikea",
+		kasiOsa = kasi }
+end
+
 local function irrota(m, ev)
 	for o, p in pairs(pitelyt) do
 		if p.m == m and (ev.irrota == true or o.Name == ev.irrota) then pitelyt[o] = nil end
@@ -786,7 +834,16 @@ function M.init(c)
 	task.defer(function() C.kun("kamera", valvo) end)
 	C.kun("jalkisim", function()
 		for o, p in pairs(pitelyt) do
-			if o.Parent and p.grip.Parent then o:PivotTo(p.grip.WorldCFrame * p.offset) end
+			if o.Parent and p.grip.Parent then
+				if p.pysty then
+					local r = C.juuri(p.m)
+					o:PivotTo(CFrame.new(p.grip.WorldPosition) * (r and r.CFrame.Rotation or CFrame.identity) * p.offset)
+				elseif p.kasiOsa then
+					o:PivotTo(p.kasiOsa.CFrame * CFrame.new(0, -p.kasiOsa.Size.Y / 2, 0) * p.offset)
+				else
+					o:PivotTo(p.grip.WorldCFrame * p.offset)
+				end
+			end
 		end
 	end)
 	C.kun("skaala", jaadyta)
@@ -801,6 +858,7 @@ function M.init(c)
 		for _, k in ipairs(kloonit) do k:Destroy() end
 		table.clear(kloonit)
 		table.clear(pitelyt)
+		table.clear(luodutEsineet)
 		for _, h in pairs(hehkut) do h:Destroy() end
 		table.clear(hehkut)
 		for _, k in ipairs(joukot) do
@@ -869,6 +927,7 @@ function M.init(c)
 	C.rekisteroiHahmo("skaala", function(m, ev) skaalaa(m, ev) end)
 	C.rekisteroiHahmo("ragdoll", function(m, ev) ragdoll(m, ev) end)
 	C.rekisteroiHahmo("pitele", function(m, ev) pitele(m, ev) end)
+	C.rekisteroiHahmo("ota", function(m, ev) ota(m, ev) end)
 	C.rekisteroiHahmo("irrota", function(m, ev) irrota(m, ev) end)
 	C.rekisteroiHahmo("heita", function(m, ev) heita(m, ev) end)
 	C.rekisteroiHahmo("hohto", function(m, ev) hohto(m, ev) end)
@@ -892,6 +951,7 @@ function M.init(c)
 		if type(ev.kaanny) == "string" and ev.kaanny ~= "kamera" and not (C.etsi(ev.kaanny) or C.etsiOsa(ev.kaanny)) then
 			v("kaanny: '" .. ev.kaanny .. "' ei löydy")
 		end
+		if type(ev.ota) == "string" and not C.K.ESINEET[ev.ota] then v("tuntematon esine '" .. ev.ota .. "'") end
 		if ev.pitele and not C.etsiOsa(ev.pitele) then v("pitele: '" .. tostring(ev.pitele) .. "' ei löydy") end
 		if ev.muunnu and not C.hahmo(ev.muunnu) then v("muunnu: hahmoa '" .. tostring(ev.muunnu) .. "' ei löydy") end
 		if type(ev.anim) == "string" and not C.ANIM[ev.anim] and not ev.anim:find("rbxasset") then

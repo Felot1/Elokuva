@@ -108,7 +108,14 @@ L({
 	{ t = 31.4, hahmo = "Max", kavele = "Juliste_Eteen" },
 	{ t = 31.4, kamera = { kohde = "Max", rajaus = "amerikkalainen", kulma = "sivulta", seuraa = true } },
 	{ t = 33.5, hahmo = "Max", ele = "hengastyy" },
-	{ t = 35.5, haivytys = "mustaan", kesto = 0.8 },
+	{ t = 34.8, hahmo = "Max", esittely = "MAX", teksti = "survived homework", kesto = 1.4 },
+	{ t = 36.4, hahmo = "Max", ota = "muki" },
+	{ t = 36.5, hahmo = "Max", ele = "juo" },
+	{ t = 38.2, hahmo = "Max", ota = "miekka", kasi = "vasen" },
+	{ t = 38.6, hahmo = "Max", ele = "lyo" },
+	{ t = 38.8, efekti = "iskuruutu" },
+	{ t = 39.6, hahmo = "Max", ota = false },
+	{ t = 39.8, haivytys = "mustaan", kesto = 0.8 },
 })
 
 return {

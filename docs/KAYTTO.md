@@ -70,6 +70,8 @@ return {
 - Siansaksa (TTS:n tilalle): `asetukset.siansaksa = true` (tai puheäänen nimi) → jokainen tavu soittaa lyhyen äänen, jokainen hahmo kuulostaa omalta. Äänet: piippi matala lapsi mumina hirvio robotti haamu. Hahmokohtaisesti `asetukset.puheaanet = { Kettu = "lapsi", Max = { aani = 1234567, savel = 1.2, alku = {0, 0.3}, pituus = 0.09 } }`, voimakkuus `asetukset.puhevoimakkuus = 1`. Rivillä `siansaksa = false` vaientaa.
 - Elävöitys (oletuksena päällä, `asetukset.elavoitys = false` pois): hahmot hengittävät ja ylävartalo huojuu hieman. `asetukset.kuuntelijat = true`: lähellä olevat hahmot kääntävät katseen puhujaan puheen ajaksi (jos niiden katse on vapaa).
 - Fysiikka/rekvisiitta: `ragdoll = true, isku = "Kettu"|Vector3, voima = 20` | `ragdoll = false` (nousee) | `pitele = "Esine", kasi = "vasen", siirto = CFrame` (esineeseen voi lisätä Attachmentin "Kahva") | `irrota = true` | `heita = "Kohde"|true|Vector3, voima = 30, esine`.
+- Esine käteen ilman rakentamista: `ota = "muki", kasi = "vasen", koko = 1, vari, siirto = CFrame` | `ota = false` poistaa. Esineet: puhelin muki limsa kirja paperi (punainen arvosana) laukku pizza pallo jaatelo lahja kyltti miekka maila taskulamppu (valaisee). Pystyesineet pysyvät pystyssä käden kohdalla; miekka/maila/taskulamppu seuraavat kämmentä. `heita = true` heittää luodunkin esineen, `irrota = true` pudottaa seuraamisen.
+- Hahmoesittely: `hahmo = "Max", esittely = "MAX"|true, teksti = "the class clown", kesto = 1.6, vari, paikka = 0.66, pysayta = false` → pysäytyskuva + nimikortti liukuu sisään + nuoli hahmoon (Shortsien "this is Max" -intro).
 - Muut: `hohto = "punainen"|Color3|false, lapinakyvyys, kesto` | `muunnu = "Hahmo2", efekti = "savu"` | `kasvot = decalId|false` | `efekti = "nimi"` (hahmon kohdalla).
 - Joukko: `{ joukko = "Zombi", maara = 10, paikka = "Piste", sade = 8, muoto = "satunnainen"|"ympyra"|"rivi"|"ruudukko", vali = 3, kohti = "Kettu", hajontakulma = 20, piilotapohja = true, siemen }` → kloonit Zombi_1… (`hahmo = "Zombi_*"`). Pohjan on oltava Hahmot-kansiossa.
 - Kävely 8 nastaa/s, juoksu 16; kävely hahmoon pysähtyy 3 nastan päähän.
@@ -81,7 +83,7 @@ Tekstityylit: tiktok (oletus) meemi tekstitys iso kauhu kasin sarjakuva konekirj
 
 ## Efektit, filtterit, sää
 - `efekti = "nimi", paikka = "X"|Vector3, koko = 1, kesto, vari, maara = 1`.
-  Partikkelit: savu savupilvi poly tuli kipinat kaasu roiske konfetti aura kimallus pyorre. Erikois: rajahdys (tulipallo+savu+kipinät+rengas+tärähdys), shokkiaalto, salama, kyyneleet (hahmolle), valahdys, rewind, vinjetti, vinjetti_pois. Kelluvat emojit: hiki sydamet zzz tahdet nuotit raha kysymys vihainen.
+  Partikkelit: savu savupilvi poly tuli kipinat kaasu roiske konfetti aura kimallus pyorre. Erikois: iskuruutu (impact frame: 0.14 s mustavalko-/punaväläys + tärähdys + vauhtiviivat iskuun; `kesto`, `vari`, `voima`), rajahdys (tulipallo+savu+kipinät+rengas+tärähdys), shokkiaalto, salama, kyyneleet (hahmolle), valahdys, rewind, vinjetti, vinjetti_pois. Kelluvat emojit: hiki sydamet zzz tahdet nuotit raha kysymys vihainen.
 - `rajahdys = "Piste", koko` (vanha Explosion; `rikas = true` = uusi näyttävä).
 - `filtteri = "nimi"|false, kesto, pois = 1.5`: mustavalko sepia vanha punainen kylma lammin kauhu unelma muisto kirkas kontrasti yonako raivo aavemainen myrkky.
 - `saa = "sade"|"lumi"|false, voima` | `sumu = 0.4|false, kesto, vari`.

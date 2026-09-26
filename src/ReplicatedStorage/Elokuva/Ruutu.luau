@@ -722,6 +722,78 @@ function M.emoji(ev)
 	poppaa(l, ev.kesto or 2, ev.heilu ~= false)
 end
 
+---------------------------------------------------------------- hahmoesittely (pysäytyskuva + nimikortti, "this is Max")
+-- hahmo = "Max", esittely = "MAX", teksti = "the class clown", kesto = 1.6, vari, pysayta = false (ei pysäytystä)
+function M.esittely(m, ev)
+	local kesto = ev.kesto or 1.6
+	if ev.pysayta ~= false and not C.esikelaus then C.jaadyta(kesto) end
+	local h = ruutuKoko().Y
+	local vari = C.vari(ev.vari, Color3.fromRGB(255, 205, 40))
+	local kortti = Instance.new("Frame")
+	kortti.Name = "Esittely"
+	kortti.AnchorPoint = Vector2.new(0, 0.5)
+	kortti.Position = UDim2.fromScale(-0.9, ev.paikka or 0.66)
+	kortti.Size = UDim2.new(0.78, 0, 0, h * (ev.teksti and 0.105 or 0.07))
+	kortti.BackgroundColor3 = vari
+	kortti.BorderSizePixel = 0
+	kortti.Rotation = -4
+	kortti.ZIndex = 26
+	kortti.Parent = C.ui.ruutu
+	local st = Instance.new("UIStroke") st.Thickness = math.max(3, h * 0.004) st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border st.Parent = kortti
+	local nimi = Instance.new("TextLabel")
+	nimi.BackgroundTransparency = 1
+	nimi.Position = UDim2.fromScale(0.06, 0.05)
+	nimi.Size = UDim2.fromScale(0.9, ev.teksti and 0.55 or 0.9)
+	nimi.TextXAlignment = Enum.TextXAlignment.Left
+	nimi.Font = Enum.Font.LuckiestGuy
+	nimi.TextScaled = true
+	nimi.Text = isoiksi(tostring(ev.esittely == true and m.Name or ev.esittely))
+	nimi.TextColor3 = Color3.new(1, 1, 1)
+	nimi.ZIndex = 27
+	nimi.Parent = kortti
+	local ns = Instance.new("UIStroke") ns.Thickness = math.max(2, h * 0.003) ns.Parent = nimi
+	if ev.teksti then
+		local ala = Instance.new("TextLabel")
+		ala.BackgroundTransparency = 1
+		ala.Position = UDim2.fromScale(0.06, 0.58)
+		ala.Size = UDim2.fromScale(0.9, 0.36)
+		ala.TextXAlignment = Enum.TextXAlignment.Left
+		ala.Font = Enum.Font.GothamBold
+		ala.TextScaled = true
+		ala.RichText = true
+		ala.Text = tostring(ev.teksti)
+		ala.TextColor3 = Color3.fromRGB(25, 25, 25)
+		ala.ZIndex = 27
+		ala.Parent = kortti
+	end
+	TweenService:Create(kortti, TweenInfo.new(0.28, Enum.EasingStyle.Back), { Position = UDim2.fromScale(0.04, ev.paikka or 0.66) }):Play()
+	-- nuoli kortista hahmoon
+	local head = m:FindFirstChild("Head")
+	if head and C.ui.ruutu then
+		local p = C.cam:WorldToViewportPoint(head.Position)
+		local ap = C.ui.ruutu.AbsolutePosition
+		local nuoli = Instance.new("TextLabel")
+		nuoli.BackgroundTransparency = 1
+		nuoli.AnchorPoint = Vector2.new(0.5, 0.5)
+		nuoli.Size = UDim2.fromOffset(h * 0.07, h * 0.07)
+		nuoli.Position = UDim2.fromOffset(math.clamp(p.X - ap.X, h * 0.05, C.ui.ruutu.AbsoluteSize.X - h * 0.05), math.clamp(p.Y - ap.Y + h * 0.09, h * 0.1, h * 0.55))
+		nuoli.Text = "⬆"
+		nuoli.TextScaled = true
+		nuoli.Font = Enum.Font.GothamBlack
+		nuoli.TextColor3 = vari
+		nuoli.ZIndex = 26
+		nuoli.Parent = C.ui.ruutu
+		local ns2 = Instance.new("UIStroke") ns2.Thickness = 3 ns2.Parent = nuoli
+		poppaa(nuoli, kesto, false)
+	end
+	task.delay(kesto - 0.2, function()
+		if not kortti.Parent then return end
+		TweenService:Create(kortti, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.fromScale(1.1, ev.paikka or 0.66) }):Play()
+		task.wait(0.22)
+		kortti:Destroy()
+	end)
+end
+
 ---------------------------------------------------------------- vauhtiviivat (anime)
 function M.vauhtiviivat(ev)
 	if viivat and viivat.f.Parent then viivat.f:Destroy() end
@@ -839,6 +911,7 @@ function M.init(c)
 		"huuto", "ajatus", "tekstitys", "nimi", "voima", "heilu", "maara", "teksti", "siansaksa", "puoli", "sanoittain", "tahti", "korostus" })
 
 	C.rekisteroiHahmo("puhu", function(m, ev) M.puhu(m, ev) end)
+	C.rekisteroiHahmo("esittely", function(m, ev) M.esittely(m, ev) end)
 	C.rekisteroiHahmo("reaktio", function(m, ev, id, i, n, onLisa) M.reaktio(m, ev, onLisa) end, { lisa = true })
 
 	C.rekisteroi("korosta", function(ev) M.korosta(ev.korosta, ev.teksti, ev.kesto) end, { prio = 5 })

@@ -365,6 +365,24 @@ ERIKOIS.valahdys = function(_, ev) C.Ruutu.haivytys("valahdys", ev.kesto or 0.3,
 ERIKOIS.rewind = function(_, ev) C.Ruutu.rewind(ev.kesto) end
 ERIKOIS.vinjetti = function(_, ev) C.Ruutu.vinjetti(ev.kesto, ev.voima) end
 ERIKOIS.vinjetti_pois = function() C.Ruutu.vinjettiPois() end
+-- iskuruutu (impact frame): 2–3 ruudun mustavalko-/kontrastivälähdys + tärähdys, anime-/taistelushortsien tyyliin
+ERIKOIS.iskuruutu = function(_, ev)
+	if C.esikelaus then return end
+	local cc = Instance.new("ColorCorrectionEffect")
+	cc.Name = "ElokuvaIskuruutu"
+	cc.Saturation, cc.Contrast, cc.Brightness = -1, 2.5, 0.15
+	cc.Parent = Lighting
+	local kesto = ev.kesto or 0.14
+	local vari = ev.vari and C.vari(ev.vari) or nil
+	task.delay(kesto * 0.4, function()
+		if not cc.Parent then return end
+		cc.Brightness, cc.Contrast = -0.35, 3
+		cc.TintColor = vari or Color3.fromRGB(255, 70, 70)
+	end)
+	task.delay(kesto, function() cc:Destroy() end)
+	if C.Kamera and C.Kamera.heilunta then C.Kamera.heilunta(ev.voima or 1.8, 0.3) end
+	if C.Ruutu and C.Ruutu.vauhtiviivat then C.Ruutu.vauhtiviivat({ vauhtiviivat = true, kesto = kesto + 0.12, vari = "musta", voima = 1.2, maara = 36 }) end
+end
 M.ERIKOIS = ERIKOIS
 
 function M.aja(nimi, kohde, ev)
@@ -630,6 +648,7 @@ function M.init(c)
 			sumu = nil
 		end
 		palautaValaistus()
+		for _, d in ipairs(Lighting:GetChildren()) do if d.Name == "ElokuvaIskuruutu" then d:Destroy() end end
 		local f = workspace:FindFirstChild("ElokuvaTilapaiset")
 		if f then f:ClearAllChildren() end
 		local pgui = pg()
