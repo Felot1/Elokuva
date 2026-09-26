@@ -178,7 +178,8 @@ local function liiku(m, kohteet, perusnopeus, ev, animNimi, i, n)
 	local jako = animNimi == "juoksu" and 16 or 10
 	local t = C.soita(m, ev.animaatio or animNimi, true, math.clamp(nop / jako, 0.1, 3), Enum.AnimationPriority.Movement)
 	d.kavelyAnim = t
-	d.liike = { pisteet = lista, i = 1, nop = nop, y = y, anim = t, maasto = ev.maasto }
+	d.liike = { pisteet = lista, i = 1, nop = nop, y = y, anim = t, maasto = ev.maasto, alku = C.aika(),
+		animNop = math.clamp(nop / jako, 0.1, 3), pehmea = C.asetukset.pehmeakavely ~= false and ev.pehmea ~= false }
 end
 
 local function paivitaLiikkeet(dts)
@@ -190,7 +191,22 @@ local function paivitaLiikkeet(dts)
 			local L = d.liike
 			local y = L and L.y or pos.Y
 			if L then
-				local jaljella = L.nop * dts
+				-- pehmeä lähtö ja pysähdys (ease in/out): nopeus kiihtyy 0.25 s ja hidastuu viimeisellä 1.2 nastalla
+				local kerroin = 1
+				if L.pehmea then
+					kerroin = math.min(1, 0.3 + (C.aika() - L.alku) / 0.25)
+					if L.i == #L.pisteet then
+						local k = L.pisteet[L.i]
+						local jaljelle = Vector2.new(k.X - pos.X, k.Z - pos.Z).Magnitude
+						kerroin = math.min(kerroin, 0.35 + jaljelle / 1.2)
+					end
+					kerroin = math.min(1, kerroin)
+					if L.anim and math.abs((L.animK or 1) - kerroin) > 0.05 then
+						L.animK = kerroin
+						C.animNopeus(m, L.anim, L.animNop * math.max(0.4, kerroin))
+					end
+				end
+				local jaljella = L.nop * dts * kerroin
 				while jaljella > 0 and L.i <= #L.pisteet do
 					local kohde = L.pisteet[L.i]
 					local v = Vector3.new(kohde.X - pos.X, 0, kohde.Z - pos.Z)
@@ -817,7 +833,7 @@ function M.init(c)
 		end
 	end)
 
-	C.parametrit({ "nopeus", "kesto", "looppi", "animnopeus", "animaatio", "lahelle", "hajonta", "maasto", "reitinhaku", "taso", "kohde", "asento",
+	C.parametrit({ "nopeus", "kesto", "looppi", "animnopeus", "animaatio", "lahelle", "hajonta", "maasto", "reitinhaku", "pehmea", "taso", "kohde", "asento",
 		"poly", "isku", "voima", "paikalleen", "kasi", "siirto", "esine", "lapinakyvyys", "valahdys", "maara", "sade", "muoto", "vali",
 		"kohti", "siemen", "piilotapohja", "hajontakulma", "tyyli", "vari", "paikka" })
 

@@ -226,13 +226,20 @@ local function tila(m)
 	return s
 end
 
+-- jatkoliike (overlapping action): raajan päät seuraavat vartaloa pienellä viiveellä (osuus siirtymästä)
+local VIIVE = { lantio = 0, vartalo = 0, oOlka = 0.06, vOlka = 0.06, paa = 0.1, oKyynar = 0.15, vKyynar = 0.15, oRanne = 0.24, vRanne = 0.24,
+	oLonkka = 0.03, vLonkka = 0.03, oPolvi = 0.08, vPolvi = 0.08, oNilkka = 0.12, vNilkka = 0.12 }
+
 local function arvo(s, key)
 	local b = s.B[key]
 	local a = s.A[key] or b
 	b = b or a
 	if not a then return nil, 0 end
 	local wa, wb = s.wA[key] or 0, s.wB[key] or 0
-	return C.lerpCF(a, b, s.e), wa + (wb - wa) * math.clamp(s.e, 0, 1)
+	local e = s.e
+	local d = s.jatko and VIIVE[key] or 0
+	if d > 0 and e < 1 then e = math.max(0, (e - d) / (1 - d)) end
+	return C.lerpCF(a, b, e), wa + (wb - wa) * math.clamp(e, 0, 1)
 end
 
 local function nykyinen(s)
@@ -269,6 +276,7 @@ function M.poosi(m, nimi, kesto, tyyli, voima, suunta)
 		end
 	end
 	s.A, s.wA, s.B, s.wB, s.e = A, wA, B, wB, 0
+	s.jatko = C.asetukset.jatkoliike ~= false and (kesto or 0.2) >= 0.08
 	C.peru(s.tw)
 	s.tw = C.tween(function(x) s.e = x end, 0, 1, kesto or 0.2, tyyli or "Quad", suunta or Enum.EasingDirection.Out)
 	s.nimi = nimi
@@ -293,6 +301,7 @@ function M.vapauta(m, kesto)
 		end
 	end
 	s.A, s.wA, s.B, s.wB, s.e = A, wA, B, wB, 0
+	s.jatko = C.asetukset.jatkoliike ~= false
 	C.peru(s.tw)
 	s.tw = C.tween(function(x) s.e = x end, 0, 1, kesto or 0.25, "Quad", Enum.EasingDirection.Out)
 	s.nimi = s.pohja and s.pohjaNimi or nil
@@ -738,9 +747,9 @@ function M.init(c)
 		esilaske(kohtaus)
 	end)
 
-	C.parametrit({ "kerrat", "pida", "napakka", "dy", "voima", "tempo", "looppi", "kesto", "tyyli", "pohja" })
+	C.parametrit({ "kerrat", "pida", "napakka", "dy", "voima", "tempo", "looppi", "kesto", "tyyli", "pohja", "ennakko" })
 
-	C.rekisteroiHahmo("poosi", function(m, ev)
+	C.rekisteroiHahmo("poosi", function(m, ev, id)
 		local s = tila(m)
 		s.eleId = (s.eleId or 0) + 1
 		if ev.pohja == false then s.pohja, s.pohjaNimi = nil, nil end
@@ -758,6 +767,14 @@ function M.init(c)
 		end
 		local kesto = ev.kesto or 0.2
 		if ev.pohja then s.pohja, s.pohjaNimi = nil, nil end
+		if ev.ennakko then
+			-- anticipation: lyhyt vastaliike (painuu ja kerää voimaa) ennen varsinaista poosia
+			local ek = type(ev.ennakko) == "number" and ev.ennakko or 0.12
+			local oma = s.eleId
+			M.poosi(m, "ennakko", ek * 0.8, "Sine", 1)
+			C.odota(ek)
+			if s.eleId ~= oma or id ~= C.ajoId then return end
+		end
 		M.poosi(m, nimi, kesto, ev.tyyli or (ev.napakka and "Back") or "Quad", ev.voima)
 		if ev.pohja then s.pohja, s.pohjaNimi = laske(m, nimi), nimi end
 		if type(ev.pida) == "number" then

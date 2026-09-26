@@ -131,8 +131,50 @@ P.itku = { oKasi = { kohde = "paa", siirto = V3(0.3, 0.05, -0.75) }, vKasi = { k
 P.nauru_taakse = { vartalo = { 15, 0, 0 }, paa = { 20, 0, 0 }, oKasi = { kohde = "lantio", siirto = V3(0.5, 0.45, -0.65) }, vKasi = { kohde = "lantio", siirto = V3(-0.5, 0.45, -0.65) }, ilme = "naurava" }
 P.nauru_eteen = { vartalo = { -15, 0, 0 }, oKasi = { kohde = "lantio", siirto = V3(0.5, 0.45, -0.65) }, vKasi = { kohde = "lantio", siirto = V3(-0.5, 0.45, -0.65) }, ilme = "naurava" }
 
+-- v4.2: arkiset liikkeet ja eleiden osat (käsissä IK: kohde + siirto, x oikealle, y ylös, -z eteen)
+P.ennakko = { vartalo = { -7, 0, 0 }, paa = { -6, 0, 0 }, oOlka = { -8, 0, 8 }, vOlka = { -8, 0, -8 }, oKyynar = { 20, 0, 0 }, vKyynar = { 20, 0, 0 },
+	lantio = { 0, 0, 0, dy = -0.15 }, oLonkka = { 12, 0, 0 }, vLonkka = { 12, 0, 0 }, oPolvi = { -22, 0, 0 }, vPolvi = { -22, 0, 0 } }
+P.kadet_taskuissa = { oKasi = { kohde = "lantio", siirto = V3(0.72, -0.35, -0.3) }, vKasi = { kohde = "lantio", siirto = V3(-0.72, -0.35, -0.3) }, vartalo = { 4, 0, 0 } }
+P.kadet_paan_takana = { oKasi = { kohde = "paa", siirto = V3(0.4, 0.1, 0.45) }, vKasi = { kohde = "paa", siirto = V3(-0.4, 0.1, 0.45) }, vartalo = { 8, 0, 0 }, paa = { 10, 0, 0 } }
+P.venyttely = { oOlka = { 0, 0, 165 }, oKyynar = { 0, 0, 5 }, vOlka = { 0, 0, -165 }, vKyynar = { 0, 0, -5 }, vartalo = { 12, 0, 0 }, paa = { 20, 0, 0 }, ilme = "silmat_kiinni" }
+P.haukottelu = { oKasi = { kohde = "paa", siirto = V3(0.05, -0.3, -0.72) }, paa = { 18, 0, 0 }, vartalo = { 6, 0, 0 }, ilme = "haukotus" }
+P.henkaisee = { oKasi = { kohde = "paa", siirto = V3(0.13, -0.3, -0.75) }, vKasi = { kohde = "paa", siirto = V3(-0.13, -0.32, -0.75) }, vartalo = { 6, 0, 0 }, paa = { 6, 0, 0 }, ilme = "shokki" }
+P.kutsuu_a = { oKasi = { kohde = "rinta", siirto = V3(0.45, -0.15, -1.5) }, paa = { 0, 0, 5 } }
+P.kutsuu_b = { oKasi = { kohde = "rinta", siirto = V3(0.45, 0.1, -0.85) }, paa = { 0, 0, 5 } }
+P.torjuu_a = { oKasi = { kohde = "rinta", siirto = V3(0.45, 0.2, -1.25) }, vKasi = { kohde = "rinta", siirto = V3(-0.15, 0.2, -1.25) }, vartalo = { 6, 0, 0 } }
+P.torjuu_b = { oKasi = { kohde = "rinta", siirto = V3(0.15, 0.2, -1.25) }, vKasi = { kohde = "rinta", siirto = V3(-0.45, 0.2, -1.25) }, vartalo = { 6, 0, 0 } }
+P.koputtaa_a = { oKasi = { kohde = "rinta", siirto = V3(0.3, 0.5, -1.45) } }
+P.koputtaa_b = { oKasi = { kohde = "rinta", siirto = V3(0.3, 0.5, -1.15) } }
+P.kirjoittaa_a = { oKasi = { kohde = "rinta", siirto = V3(0.35, -0.55, -1.1) }, vKasi = { kohde = "rinta", siirto = V3(-0.3, -0.62, -1.05) }, paa = { -12, 0, 0 } }
+P.kirjoittaa_b = { oKasi = { kohde = "rinta", siirto = V3(0.3, -0.62, -1.05) }, vKasi = { kohde = "rinta", siirto = V3(-0.35, -0.55, -1.1) }, paa = { -12, 0, 0 } }
+P.syo_suu = { oKasi = { kohde = "paa", siirto = V3(0.08, -0.35, -0.62) }, paa = { -4, 0, 0 } }
+P.syo_alas = { oKasi = { kohde = "rinta", siirto = V3(0.4, -0.6, -0.85) }, paa = { -8, 0, 0 } }
+P.juo = { oKasi = { kohde = "paa", siirto = V3(0.08, -0.3, -0.6) }, paa = { 28, 0, 0 }, vartalo = { 6, 0, 0 } }
+P.raapii_paata_a = { oKasi = { kohde = "paa", siirto = V3(0.5, 0.55, -0.1) }, paa = { 0, 0, -10 } }
+P.raapii_paata_b = { oKasi = { kohde = "paa", siirto = V3(0.42, 0.62, 0.08) }, paa = { 0, 0, -12 } }
+P.hengastyy_a = { vartalo = { -38, 0, 0 }, paa = { 25, 0, 0 }, oKasi = { kohde = "lantio", siirto = V3(0.55, -1.35, -0.75) }, vKasi = { kohde = "lantio", siirto = V3(-0.55, -1.35, -0.75) } }
+P.hengastyy_b = { vartalo = { -32, 0, 0 }, paa = { 28, 0, 0 }, oKasi = { kohde = "lantio", siirto = V3(0.55, -1.3, -0.72) }, vKasi = { kohde = "lantio", siirto = V3(-0.55, -1.3, -0.72) } }
+P.tervehtii = { oKasi = { kohde = "paa", siirto = V3(0.45, 0.3, -0.45) }, paa = { 5, 0, 0 } }
+P.katsoo_kauas = { oKasi = { kohde = "paa", siirto = V3(0.1, 0.35, -0.55) }, paa = { 8, 0, 0 }, vartalo = { -4, 0, 0 } }
+P.peukku = { oOlka = { 55, 0, 12 }, oKyynar = { 70, 0, 0 }, oRanne = { 0, 0, -20 } }
+P.sapsahdys = { lantio = { 0, 0, 0, dy = 0.45 }, oOlka = { 0, 0, 65 }, oKyynar = { 0, 0, 45 }, vOlka = { 0, 0, -65 }, vKyynar = { 0, 0, -45 },
+	vartalo = { 10, 0, 0 }, paa = { 12, 0, 0 }, ilme = "shokki" }
+P.kurottaa_alas = { vartalo = { -55, 0, 0 }, paa = { 20, 0, 0 }, oOlka = { 60, 0, 5 }, oKyynar = { 10, 0, 0 }, vOlka = { 20, 0, -8 } }
+P.tanssi_a = { vartalo = { 0, 15, 6 }, lantio = { 0, -8, 0, dx = 0.12 }, oOlka = { 0, 0, 125 }, oKyynar = { 0, 0, 55 }, vOlka = { 20, 0, -25 }, vKyynar = { 60, 0, 0 }, paa = { 0, -10, 8 } }
+P.disco_a = { oOlka = { 165, 0, 25 }, oKyynar = { 5, 0, 0 }, vOlka = { 20, 0, -30 }, vKyynar = { 0, 0, 0 }, lantio = { 0, 10, 0, dx = 0.1 }, paa = { 10, -15, 0 } }
+P.makaa_kylki = { koko = true, maahan = true, lantio = { 0, 0, 90 }, paa = { 0, 0, -25 }, oOlka = { 20, 0, 25 }, oKyynar = { 50, 0, 0 }, vOlka = { 70, 0, -10 },
+	oLonkka = { 25, 0, 0 }, oPolvi = { -40, 0, 0 }, vLonkka = { 10, 0, 0 }, vPolvi = { -20, 0, 0 } }
+P.istuu_nojaa = { koko = true, lantio = { 0, 0, 0, dy = -0.75 }, vartalo = { 14, 0, 0 }, paa = { 6, 0, 0 }, oLonkka = { 80, 0, 6 }, oPolvi = { -75, 0, 0 },
+	vLonkka = { 80, 0, -6 }, vPolvi = { -75, 0, 0 }, oKasi = { kohde = "paa", siirto = V3(0.4, 0.1, 0.45) }, vKasi = { kohde = "paa", siirto = V3(-0.4, 0.1, 0.45) } }
+P.istuu_surullinen = { koko = true, lantio = { 0, 0, 0, dy = -0.75 }, vartalo = { -25, 0, 0 }, paa = { -30, 0, 0 }, oLonkka = { 90, 0, 4 }, oPolvi = { -90, 0, 0 },
+	vLonkka = { 90, 0, -4 }, vPolvi = { -90, 0, 0 }, oKasi = { kohde = "lantio", siirto = V3(0.45, -0.1, -1.1) }, vKasi = { kohde = "lantio", siirto = V3(-0.45, -0.1, -1.1) }, ilme = "suru" }
+P.puhuu_kasilla = { oKasi = { kohde = "rinta", siirto = V3(0.7, -0.4, -1.15) }, vKasi = { kohde = "rinta", siirto = V3(-0.7, -0.4, -1.15) }, vartalo = { -4, 0, 0 } }
+P.laskee_sormilla = { oKasi = { kohde = "rinta", siirto = V3(0.25, -0.1, -1.1) }, vKasi = { kohde = "rinta", siirto = V3(-0.15, -0.2, -1.05) }, paa = { -12, 0, 0 } }
+P.hiipii_kadet = { oKasi = { kohde = "rinta", siirto = V3(0.5, 0.1, -1.0) }, vKasi = { kohde = "rinta", siirto = V3(-0.5, 0.1, -1.0) } }
+
 -- näistä tehdään peilikuva nimellä <nimi>_v (vasen käsi/jalka)
-K.PEILAA = { "osoita", "osoita_ylos", "osoita_alas", "osoita_itseaan", "kasi_ylos", "vilkutus", "vilkutus_b", "tuuletus", "tuuletus_alas",
+K.PEILAA = { "kutsuu_a", "kutsuu_b", "koputtaa_a", "koputtaa_b", "tervehtii", "peukku", "raapii_paata_a", "raapii_paata_b", "katsoo_kauas",
+	"tanssi_a", "disco_a", "syo_suu", "syo_alas", "juo", "makaa_kylki", "osoita", "osoita_ylos", "osoita_alas", "osoita_itseaan", "kasi_ylos", "vilkutus", "vilkutus_b", "tuuletus", "tuuletus_alas",
 	"puhelin", "selfie", "facepalm", "miettii", "suu_kiinni", "lyonti", "kurkistaa", "potku_valmistelu", "potku", "dab", "polvi_maassa", "kasi_sydamella" }
 
 ---------------------------------------------------------------- ELEET (poosisarjat)
@@ -162,6 +204,26 @@ E.dab = { kerrat = 1, loppu = 1.0, { 0, "dab", 0.12, "Back" } }
 E.osoittaa = { kerrat = 1, loppu = 1.2, { 0, "osoita", 0.15, "Back" } }
 E.ihmettelee = { kerrat = 1, loppu = 0.2, { 0, "paa_vasemmalle", 0.3 }, { 0.6, "paa_oikealle", 0.45 }, { 1.3, "neutraali_paa", 0.3 } }
 E.selfie = { kerrat = 1, loppu = 1.5, { 0, "selfie", 0.3 } }
+E.kutsuu = { pituus = 0.5, kerrat = 2, loppu = 0.2, { 0, "kutsuu_a", 0.18, "Sine" }, { 0.25, "kutsuu_b", 0.2, "Sine" } }
+E.torjuu = { pituus = 0.36, kerrat = 3, loppu = 0.2, { 0, "torjuu_a", 0.16, "Sine", ilme = "irvistys" }, { 0.18, "torjuu_b", 0.16, "Sine" } }
+E.koputtaa = { pituus = 0.3, kerrat = 3, loppu = 0.3, { 0, "koputtaa_a", 0.1 }, { 0.15, "koputtaa_b", 0.12 } }
+E.kirjoittaa = { pituus = 0.24, kerrat = 8, loppu = 0.2, { 0, "kirjoittaa_a", 0.1, "Sine" }, { 0.12, "kirjoittaa_b", 0.1, "Sine" } }
+E.syo = { pituus = 0.9, kerrat = 2, loppu = 0.2, { 0, "syo_suu", 0.25, "Sine", ilme = "tyytyvainen" }, { 0.45, "syo_alas", 0.3, "Sine" } }
+E.juo = { kerrat = 1, loppu = 0.3, { 0, "syo_alas", 0.2 }, { 0.25, "juo", 0.35, "Sine", ilme = "silmat_kiinni" }, { 1.2, "syo_alas", 0.3 } }
+E.raapii_paata = { pituus = 0.3, kerrat = 4, loppu = 0.2, { 0, "raapii_paata_a", 0.14, "Sine", ilme = "hammentynyt" }, { 0.15, "raapii_paata_b", 0.14, "Sine" } }
+E.hengastyy = { pituus = 0.7, kerrat = 3, loppu = 0.4, { 0, "hengastyy_a", 0.3, "Sine", ilme = "vasynyt" }, { 0.35, "hengastyy_b", 0.3, "Sine" } }
+E.haukottelee = { kerrat = 1, loppu = 0.4, { 0, "haukottelu", 0.5, "Sine" }, { 1.3, "venyttely", 0.5, "Sine" } }
+E.venyttelee = { kerrat = 1, loppu = 0.5, { 0, "venyttely", 0.6, "Sine" } }
+E.tervehtii = { kerrat = 1, loppu = 0.8, { 0, "tervehtii", 0.15, "Back" } }
+E.peukku = { kerrat = 1, loppu = 0.8, { 0, "peukku", 0.15, "Back", ilme = "virne" } }
+E.sapsahtaa = { kerrat = 1, loppu = 0.35, { 0, "sapsahdys", 0.07, "Back" }, { 0.3, "pelkaa", 0.2 } }
+E.henkaisee = { kerrat = 1, loppu = 1.0, { 0, "henkaisee", 0.12, "Back" } }
+E.etsii = { kerrat = 1, loppu = 0.3, { 0, "katsoo_kauas", 0.25 }, { 0.3, "paa_vasemmalle", 0.35 }, { 0.9, "paa_oikealle", 0.45 }, { 1.6, "katsoo_kauas", 0.3 } }
+E.tanssii = { pituus = 0.8, kerrat = 4, loppu = 0.2, { 0, "tanssi_a", 0.3, "Sine", ilme = "virne" }, { 0.4, "tanssi_a_v", 0.3, "Sine" } }
+E.disco = { pituus = 0.9, kerrat = 3, loppu = 0.2, { 0, "disco_a", 0.2, "Back", ilme = "omahyvainen" }, { 0.45, "neutraali_kadet", 0.2 } }
+E.kaatuu_eteen = { kerrat = 1, pida = true, { 0, "nojaa_eteen", 0.12, "Quad", ilme = "shokki" }, { 0.16, "makaa_vatsallaan", 0.3, "Bounce" } }
+E.puhuu_kasilla = { pituus = 1.0, kerrat = 2, loppu = 0.25, { 0, "puhuu_kasilla", 0.3, "Sine" }, { 0.5, "selittaa_a", 0.3, "Sine" } }
+E.laskee = { pituus = 0.45, kerrat = 3, loppu = 0.2, { 0, "laskee_sormilla", 0.15, "Sine", ilme = "miettii" }, { 0.22, "neutraali_paa", 0.12 } }
 E.selittaa = { pituus = 1.1, kerrat = 2, loppu = 0.2, { 0, "selittaa_a", 0.3, "Sine" }, { 0.55, "selittaa_b", 0.3, "Sine" } }
 E.hieroo_kasia = { pituus = 0.3, kerrat = 5, loppu = 0.3, { 0, "kadet_hieroo_a", 0.14, "Sine", ilme = "ilkea" }, { 0.15, "kadet_hieroo_b", 0.14, "Sine" } }
 E.hermostuu = { kerrat = 1, loppu = 0.2, { 0, "paa_vasemmalle", 0.12, ilme = "hermostunut" }, { 0.3, "paa_oikealle", 0.15 }, { 0.6, "paa_vasemmalle", 0.15 }, { 0.9, "neutraali_paa", 0.2 } }
@@ -235,6 +297,7 @@ I.hammasta_purren = { LeftLipStretcher = 1, RightLipStretcher = 1, LeftUpperLipR
 	LeftBrowLowerer = 1, RightBrowLowerer = 1, Corrugator = 0.6, LeftNoseWrinkler = 0.5, RightNoseWrinkler = 0.5 }
 I.kuolaa = { JawDrop = 0.3, TongueOut = 0.5, LeftEyeUpperLidRaiser = 0.6, RightEyeUpperLidRaiser = 0.6, LeftLipCornerPuller = 0.4, RightLipCornerPuller = 0.4,
 	LeftInnerBrowRaiser = 0.5, RightInnerBrowRaiser = 0.5 }
+I.haukotus = { JawDrop = 1, LeftEyeClosed = 0.9, RightEyeClosed = 0.9, Funneler = 0.3, LeftInnerBrowRaiser = 0.5, RightInnerBrowRaiser = 0.5 }
 I.jahmettynyt = { JawDrop = 0.45, LeftEyeUpperLidRaiser = 0.55, RightEyeUpperLidRaiser = 0.55 }
 
 ---------------------------------------------------------------- ÄÄNET (nimi -> id; myös rbxassetid-numerot käyvät suoraan)
