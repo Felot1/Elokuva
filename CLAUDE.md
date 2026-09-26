@@ -2,7 +2,7 @@
 
 Luau-koodi, joka ajaa Roblox Studiossa kohtauksia aikajanalta YouTube Shorts -videoita varten (pystykuva 9:16, videot englanniksi). Omistaja puhuu suomea: vastaa ja kirjoita commit-viestit ja PR-kuvaukset suomeksi. Koodin tunnisteet ovat suomea ilman ääkkösiä (`kaanny`, `aani`).
 
-**Lue ensin `docs/KAYTTO.md`**: se kuvaa kohtaustiedostojen kaikki avaimet, poosit, ilmeet, kombot ja Tyokalut-apurit.
+**Lue ensin `docs/KAYTTO.md`**: se kuvaa kohtaustiedostojen kaikki avaimet, poosit, ilmeet, kombot ja Tyokalut-apurit. Käsikirjoituksen ja tyylin taustatutkimus: `docs/TYYLIOPAS.md` (lue vain tarvittaessa).
 
 ## Rakenne (repo → Studio)
 
@@ -36,7 +36,7 @@ Luau-koodi, joka ajaa Roblox Studiossa kohtauksia aikajanalta YouTube Shorts -vi
 
 ## Säännöt
 
-- **Robloxia ei voi ajaa pilvessä.** Omistaja testaa Studiossa. Aja ennen committia `bash tools/tarkista_syntaksi.sh` (luau-compile; tarkistaa vain syntaksin).
+- **Robloxia ei voi ajaa pilvessä.** Omistaja testaa Studiossa. Aja ennen committia `bash tools/tarkista_syntaksi.sh` (luau-compile; tarkistaa vain syntaksin) ja `bash tools/tarkista_kirjasto.sh` (Kirjaston ristiviittaukset: eleiden poosit, kombot, ilmeiden FACS-nimet). Robloxista riippumatonta logiikkaa (esim. tavutus) voi testata `~/.cache/luau/luau`-tulkilla.
 - Vanhojen kohtausten (`Kohtaukset/`) on toimittava edelleen: älä poista tai nimeä uudelleen olemassa olevia avaimia, poosien nimiä tai oletusarvoja. Tarkista käyttö `grep`illä.
 - Älä muokkaa valmiita kohtaustiedostoja ominaisuustyössä. Poikkeus: lisää uudesta ominaisuudesta esimerkkirivi `Demo_Elokuva4.luau`:hun.
 - Vain Robloxin omia API:ja, ei ulkoisia kirjastoja eikä HttpServiceä. Äänet ja assetit: vain lisenssiturvallisia (Robloxin omia).
@@ -47,5 +47,5 @@ Luau-koodi, joka ajaa Roblox Studiossa kohtauksia aikajanalta YouTube Shorts -vi
 ## Synkronointi Studion kanssa
 
 - Studio → repo: Studiossa ServerStorage.Elokuva_vienti tallennetaan `.rbxmx`-tiedostoksi, sitten `python3 tools/rbxmx_tiedostoiksi.py <tiedosto>` ja commit.
-- Repo → Studio: Claude kirjoittaa muuttuneet tiedostot Studio-yhteyden kautta skriptien `Source`-kenttään.
+- Repo → Studio: `python3 tools/tiedostot_rbxmx.py --ulos Elokuva_tuonti.rbxmx` → Studiossa ServerStorage > Import Roblox Model → Claude kopioi Source-kentät oikeisiin skripteihin ja poistaa tuontikansion. Pienet muutokset voi kirjoittaa suoraan Studio-yhteyden kautta.
 - Eroavat skriptit löytyvät vertaamalla tulosteita: `python3 tools/tarkistussummat.py` (repo) ja `tools/tarkistussummat.luau` (ajetaan Studiossa).

@@ -233,6 +233,8 @@ local function autoDof(m, sumeus, ev)
 end
 
 local function leikkaus(ev)
+	S.viimeLeikkaus = C.aika()
+	S.elavaTapa = ((S.elavaTapa or 0) % 5) + 1
 	local liuku, tyyli = ev.liuku, ev.tyyli
 	local k = ev.kamera
 	local oliLeikkaus = true
@@ -346,6 +348,7 @@ end
 ---------------------------------------------------------------- tapahtuma
 local function kameraTapahtuma(ev, id)
 	local leikkaa = ev.kamera ~= nil or ev.seuraa ~= nil or ev.kiertaa ~= nil or ev.katso ~= nil
+	if leikkaa then S.viimeLeikkaus = C.aika() end
 	if leikkaa and ev.siirtyma then
 		siirtyma(ev.siirtyma, id, function() leikkaus(ev) end)
 		if id ~= C.ajoId then return end
@@ -398,6 +401,39 @@ local function kameraTapahtuma(ev, id)
 	end
 end
 
+-- automaattikamera (asetukset.automaattikamera = true): puheen alkaessa leikataan puhujaan, jos samalle hetkelle
+-- ei ole kirjoitettu kameraa. Sama puhuja uudelleen -> rajaus vaihtuu (puoli <-> lahi), uusi puhuja -> olan yli kuulijasta.
+local auto = { n = 0 }
+function M.automaattiPuhe(m)
+	local t0 = C.aika()
+	local oma = C.ajoId
+	C.viive(0.03, function()
+		if oma ~= C.ajoId or (S.viimeLeikkaus or -1) >= t0 - 0.05 then return end
+		local pp = C.paikka(m)
+		local kuulija, paras
+		local fo = C.kansio("Hahmot")
+		for _, o in ipairs(fo and fo:GetChildren() or {}) do
+			local head = o ~= m and o:IsA("Model") and o:FindFirstChild("Head")
+			local po = head and C.paikka(o)
+			if po and pp and head.LocalTransparencyModifier < 0.9 then
+				local d = (po - pp).Magnitude
+				if d < 25 and (not paras or d < paras) then kuulija, paras = o, d end
+			end
+		end
+		auto.n += 1
+		local spec
+		if auto.edellinen == m then
+			spec = { kohde = m.Name, rajaus = (auto.n % 2 == 0) and "lahi" or "puoli", kulma = (auto.n % 3 == 0) and "vino_vasen" or "vino" }
+		elseif kuulija and auto.n % 3 ~= 0 then
+			spec = { yli = kuulija.Name, kohde = m.Name, rajaus = "puoli" }
+		else
+			spec = { kohde = m.Name, rajaus = "puoli", kulma = "vino" }
+		end
+		auto.edellinen = m
+		leikkaus({ kamera = spec })
+	end)
+end
+
 function M.heilunta(voima, kesto)
 	S.heilunta = { voima = voima, loppu = os.clock() + kesto, kesto = kesto }
 end
@@ -424,6 +460,23 @@ local function render(dts, dt)
 		end
 	end
 	local cf = S.base * S.ajo
+	-- elävä kamera: jokaisessa kuvassa hidas liike (työntö / sivuttaisliuku / nosto / veto) leikkauksesta alkaen
+	local ek = C.asetukset.elavakamera
+	if ek and next(S.piilotetut) == nil then
+		local nopeus = type(ek) == "number" and ek or 0.35
+		local x = math.max(0, C.aika() - (S.viimeLeikkaus or 0))
+		local m = nopeus * x * x / (x + 0.6) -- pehmeä alku
+		local tapa = S.elavaTapa or 1
+		if tapa == 1 or tapa == 3 then
+			cf = cf * CFrame.new(0, 0, -m)
+		elseif tapa == 2 then
+			cf = cf * CFrame.new(m * 0.7, 0, 0) * CFrame.Angles(0, math.atan2(m * 0.7, 9), 0)
+		elseif tapa == 4 then
+			cf = cf * CFrame.new(0, m * 0.5, 0) * CFrame.Angles(-math.atan2(m * 0.5, 9), 0, 0)
+		else
+			cf = cf * CFrame.new(0, 0, m * 0.8)
+		end
+	end
 	if S.kasivara > 0 then
 		local t = os.clock()
 		local a = S.kasivara
@@ -469,6 +522,10 @@ end
 ---------------------------------------------------------------- init
 function M.init(c)
 	C = c
+	C.kun("palauta", function()
+		auto = { n = 0 }
+		S.viimeLeikkaus = nil
+	end)
 
 	C.kun("valmistele", function(kohtaus, as)
 		if not (blur and blur.Parent) then
