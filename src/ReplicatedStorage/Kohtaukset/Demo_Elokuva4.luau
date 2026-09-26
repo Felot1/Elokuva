@@ -94,6 +94,21 @@ L({
 	{ t = 23.8, kombo = "juoni", hahmo = "Max" },
 	{ t = 24.4, hahmo = "Max", puhu = "Hehehe!", siansaksa = "hirvio", huuto = true },
 	{ t = 26.2, haivytys = "mustaan", kesto = 0.8 },
+
+	-- v4.2: pehmeä liike (ennakko, jatkoliike, pehmeä kävely), arkieleet, sanoittainen tekstitys
+	{ t = 27.2, valaistus = "elokuva", kesto = 0 },
+	{ t = 27.2, hahmo = "Max", siirra = "Alku" },
+	{ t = 27.2, kamera = { kohde = "Max", rajaus = "koko", kulma = "vino" } },
+	{ t = 27.3, haivytys = "auki", kesto = 0.4 },
+	{ t = 27.4, teksti = "When you finally understand the homework", sanoittain = 3, tahti = 0.28 },
+	{ t = 27.6, hahmo = "Max", ele = "raapii_paata" },
+	{ t = 29.0, hahmo = "Max", poosi = "voitto", ennakko = true, napakka = true, pida = 0.8 },
+	{ t = 29.0, hahmo = "Max", ilme = "innoissaan" },
+	{ t = 30.4, hahmo = "Max", hyppaa = 3, kesto = 0.6, ennakko = true },
+	{ t = 31.4, hahmo = "Max", kavele = "Juliste_Eteen" },
+	{ t = 31.4, kamera = { kohde = "Max", rajaus = "amerikkalainen", kulma = "sivulta", seuraa = true } },
+	{ t = 33.5, hahmo = "Max", ele = "hengastyy" },
+	{ t = 35.5, haivytys = "mustaan", kesto = 0.8 },
 })
 
 return {

@@ -277,7 +277,15 @@ local function hyppaa(m, ev)
 	local omaPoosi = ev.asento ~= false and C.Ilmaisu
 	if omaPoosi then C.Ilmaisu.poosi(m, "hyppy_ilmassa", math.min(0.15, H.kesto * 0.3)) end
 	H.valmis = function()
-		if omaPoosi then C.Ilmaisu.vapauta(m, 0.2) end
+		if omaPoosi and C.asetukset.jatkoliike ~= false then
+			-- laskeutumisjousto (follow through): kevyt kyykistys ja palautus
+			C.Ilmaisu.poosi(m, "kyykky_kevyt", 0.07, "Quad")
+			C.viive(0.16, function()
+				if C.Ilmaisu.poosiNimi(m) == "kyykky_kevyt" then C.Ilmaisu.vapauta(m, 0.25) end
+			end)
+		elseif omaPoosi then
+			C.Ilmaisu.vapauta(m, 0.2)
+		end
 		if ev.poly and C.Efektit then C.Efektit.aja("poly", C.juuri(m).Position, {}) end
 	end
 	d.hyppy = H
@@ -848,7 +856,16 @@ function M.init(c)
 	C.rekisteroiHahmo("lopeta", function(m, ev) C.lopetaAnim(m, ev.lopeta) end)
 	C.rekisteroiHahmo("piilota", function(m, ev) nakyvyys(m, 1, ev.kesto) end)
 	C.rekisteroiHahmo("nayta", function(m, ev) nakyvyys(m, 0, ev.kesto) end)
-	C.rekisteroiHahmo("hyppaa", function(m, ev) hyppaa(m, ev) end)
+	C.rekisteroiHahmo("hyppaa", function(m, ev, id)
+		if ev.ennakko and C.Ilmaisu then
+			-- ennakko: kyykistys ennen ponnistusta (hyppy alkaa ennakon verran myöhemmin)
+			local ek = type(ev.ennakko) == "number" and ev.ennakko or 0.15
+			C.Ilmaisu.poosi(m, "kyykky_kevyt", ek * 0.8, "Sine")
+			C.odota(ek)
+			if id ~= C.ajoId then return end
+		end
+		hyppaa(m, ev)
+	end)
 	C.rekisteroiHahmo("skaala", function(m, ev) skaalaa(m, ev) end)
 	C.rekisteroiHahmo("ragdoll", function(m, ev) ragdoll(m, ev) end)
 	C.rekisteroiHahmo("pitele", function(m, ev) pitele(m, ev) end)

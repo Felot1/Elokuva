@@ -63,7 +63,7 @@ Rytmi: nopeakaan tempo ei tarkoita, että jokainen kuva on 0,5 s. Katsojan pitä
 - **Tauko ennen punchlinea**: "beat" eli hiljainen pito ennen punchlinea voi lisätä naurua jopa 30 %. Pidä reaktiokuva tavallista pidempään. Leikata voi aina, mutta reaktiota ei voi keksiä jälkikäteen.
 - **Äänen viive**: iskuääni 3–5 ruutua (noin 0,12–0,2 s) visuaalisen iskun jälkeen tuntuu hauskemmalta. Katsoja näkee ensin, ja ääni vahvistaa. Laita editissä ääni hieman `T.aanilista`n ajan jälkeen.
 - **Tilaa naurulle**: älä peitä punchlinea heti musiikkinousulla tai whip-panilla. Jätä noin 0,5 s ilmaa.
-- **Pieni tauko ennen punchlinea**: 4–6 punchlinea minuutissa, jokainen oma selkeä hetki.
+- **Rytmi**: 4–6 punchlinea minuutissa, jokainen oma selkeä hetki.
 
 ## Valmiit käsikirjoituspohjat (Shortsit 20–40 s)
 
