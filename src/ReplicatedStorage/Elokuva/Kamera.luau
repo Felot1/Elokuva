@@ -234,6 +234,7 @@ end
 
 local function leikkaus(ev)
 	S.viimeLeikkaus = C.aika()
+	S.elavaTapa = ((S.elavaTapa or 0) % 5) + 1
 	local liuku, tyyli = ev.liuku, ev.tyyli
 	local k = ev.kamera
 	local oliLeikkaus = true
@@ -459,6 +460,23 @@ local function render(dts, dt)
 		end
 	end
 	local cf = S.base * S.ajo
+	-- elävä kamera: jokaisessa kuvassa hidas liike (työntö / sivuttaisliuku / nosto / veto) leikkauksesta alkaen
+	local ek = C.asetukset.elavakamera
+	if ek and next(S.piilotetut) == nil then
+		local nopeus = type(ek) == "number" and ek or 0.35
+		local x = math.max(0, C.aika() - (S.viimeLeikkaus or 0))
+		local m = nopeus * x * x / (x + 0.6) -- pehmeä alku
+		local tapa = S.elavaTapa or 1
+		if tapa == 1 or tapa == 3 then
+			cf = cf * CFrame.new(0, 0, -m)
+		elseif tapa == 2 then
+			cf = cf * CFrame.new(m * 0.7, 0, 0) * CFrame.Angles(0, math.atan2(m * 0.7, 9), 0)
+		elseif tapa == 4 then
+			cf = cf * CFrame.new(0, m * 0.5, 0) * CFrame.Angles(-math.atan2(m * 0.5, 9), 0, 0)
+		else
+			cf = cf * CFrame.new(0, 0, m * 0.8)
+		end
+	end
 	if S.kasivara > 0 then
 		local t = os.clock()
 		local a = S.kasivara

@@ -115,12 +115,18 @@ L({
 	{ t = 38.6, hahmo = "Max", ele = "lyo" },
 	{ t = 38.8, efekti = "iskuruutu" },
 	{ t = 39.6, hahmo = "Max", ota = false },
-	{ t = 39.8, haivytys = "mustaan", kesto = 0.8 },
+	-- elävä kamera (asetuksissa) ja kahden hahmon kosketus
+	{ t = 39.8, hahmo = "Max2_1", kavele = "Max", lahelle = 3 },
+	{ t = 39.8, hahmo = "Max2_1", poosi = false },
+	{ t = 40.2, kamera = { kohde = "Max", rajaus = "koko", kulma = "sivulta" } },
+	{ t = 41.6, hahmo = "Max", kaanny = "Max2_1", kesto = 0.3 },
+	{ t = 42.0, kombo = "ylavitonen", hahmo = "Max", toinen = "Max2_1" },
+	{ t = 43.2, haivytys = "mustaan", kesto = 0.8 },
 })
 
 return {
 	asetukset = { pystyruutu = true, kellonaika = 12, aloitaMustasta = true, automaattinen = 1, kasivara = 0.25,
-		siansaksa = true, kuuntelijat = true,
+		siansaksa = true, kuuntelijat = true, elavakamera = true,
 		otsikko = "Elokuva v4 <font color='#FF3B3B'>test demo</font>" },
 	tapahtumat = t,
 }

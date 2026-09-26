@@ -523,6 +523,17 @@ K.KOMBOT = {
 	helpotus = { { hahmo = "$hahmo", ilme = "helpottunut", reaktio = "hiki" }, { hahmo = "$hahmo", poosi = "paa_ylos", kesto = 0.4, tyyli = "Sine", pida = 0.8 } },
 	juoni = { { hahmo = "$hahmo", ele = "hieroo_kasia" }, { hahmo = "$hahmo", katse = "kamera" }, { zoomi = 1.25, kesto = 1.2, tyyli = "Sine", palaa = 2 },
 		{ filtteri = "kontrasti", kesto = 0.3, pois = 2 }, { efekti = "vinjetti", kesto = 2 } },
+	-- kahden hahmon kosketukset (hahmot n. 2.5–3.5 nastan päässä toisistaan, kasvot vastakkain)
+	ylavitonen = { { hahmo = "$hahmo", kosketa = "$toinen", kohta = "yla", kesto = 0.14, tyyli = "Back", pida = 0.35 },
+		{ hahmo = "$toinen", kosketa = "$hahmo", kohta = "yla", kesto = 0.14, tyyli = "Back", pida = 0.35 },
+		{ hahmo = "$hahmo", ilme = "innoissaan" }, { hahmo = "$toinen", ilme = "innoissaan" },
+		{ dt = 0.14, efekti = "kipinat", paikka = "$hahmo" }, { dt = 0.14, zoomi = 1.12, kesto = 0.05, palaa = 0.4 } },
+	kattely = { { hahmo = "$hahmo", kosketa = "$toinen", kohta = "keski", kesto = 0.3, pida = "$kesto|1" },
+		{ hahmo = "$toinen", kosketa = "$hahmo", kohta = "keski", kesto = 0.3, pida = "$kesto|1" } },
+	olalle = { { hahmo = "$hahmo", kosketa = "$toinen", kohta = "olka", kesto = 0.35, pida = "$kesto|1.2" }, { hahmo = "$toinen", katse = "$hahmo" } },
+	halaa = { { hahmo = "$hahmo", kosketa = "$toinen", kohta = "selka", kasi = "molemmat", kesto = 0.4, pida = "$kesto|1.5" },
+		{ hahmo = "$toinen", kosketa = "$hahmo", kohta = "selka", kasi = "molemmat", kesto = 0.4, pida = "$kesto|1.5" },
+		{ hahmo = "$hahmo", ilme = "tyytyvainen" }, { hahmo = "$toinen", ilme = "tyytyvainen" }, { dt = 0.3, efekti = "sydamet", paikka = "$hahmo" } },
 	kaatuminen = { { hahmo = "$hahmo", ragdoll = true, isku = "$isku", voima = "$voima|14" }, { aani = "oof", dt = 0.1 }, { heilunta = 1, kesto = 0.2, dt = 0.1 } },
 }
 

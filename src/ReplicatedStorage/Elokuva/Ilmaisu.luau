@@ -411,6 +411,54 @@ local function sovella(dts)
 	end
 end
 
+-- kosketus: käsi (IK) maailman pisteeseen, esim. toisen hahmon olalle. kohde = hahmo/osa/Vector3,
+-- kohta = "olka"|"paa"|"kasi"|"keski"|"yla"|"selka" (hahmokohteelle), kasi = "oikea"|"vasen"|"molemmat"
+local function kosketusPiste(m, kohde, kohta, puoli)
+	if typeof(kohde) == "Vector3" then return kohde end
+	local o = type(kohde) == "string" and C.etsiMika(kohde) or kohde
+	if typeof(o) ~= "Instance" then return nil end
+	if o:IsA("Model") and o:FindFirstChild("UpperTorso") then
+		local ut, oma = o.UpperTorso, m:FindFirstChild("UpperTorso")
+		local keski = oma and (oma.Position + ut.Position) / 2 or ut.Position
+		if kohta == "paa" and o:FindFirstChild("Head") then return o.Head.Position end
+		if kohta == "kasi" then
+			local k = o:FindFirstChild(puoli == "v" and "LeftHand" or "RightHand") or o:FindFirstChild("RightHand")
+			return k and k.Position or keski
+		end
+		if kohta == "keski" then return keski - Vector3.new(0, 0.2, 0) end
+		if kohta == "yla" then return keski + Vector3.new(0, 1.9 * ut.Size.Y / 1.698, 0) end
+		if kohta == "selka" then return (ut.CFrame * CFrame.new(puoli == "v" and 0.5 or -0.5, 0.2, 0.55)).Position end
+		-- olka: lähempi olka
+		local vo, oo = (ut.CFrame * CFrame.new(-0.8, 0.55, 0)).Position, (ut.CFrame * CFrame.new(0.8, 0.55, 0)).Position
+		local p = C.paikka(m) or keski
+		return ((vo - p).Magnitude < (oo - p).Magnitude) and vo or oo
+	end
+	return C.paikka(o)
+end
+
+function M.kosketa(m, ev)
+	local r = rigi(m)
+	local ut = m:FindFirstChild("UpperTorso")
+	if not (r.kelpaa and ut) then return end
+	local kasi = ev.kasi or "oikea"
+	local P = { paa = { -6, 0, 0 } }
+	for _, puoli in ipairs(kasi == "molemmat" and { "o", "v" } or { kasi == "vasen" and "v" or "o" }) do
+		local piste = kosketusPiste(m, ev.kosketa, ev.kohta, puoli)
+		if not piste then error("kosketa: kohdetta '" .. tostring(ev.kosketa) .. "' ei löydy") end
+		-- IK:n tavoite UpperTorson (lepo-)koordinaatistossa; kaksi kättä hieman erilleen
+		local l = ut.CFrame:PointToObjectSpace(piste)
+		if kasi == "molemmat" then l += Vector3.new(puoli == "o" and 0.28 or -0.28, 0, 0) end
+		P[puoli .. "Kasi"] = { siirto = l / r.skaala }
+	end
+	local s = tila(m)
+	s.eleId = (s.eleId or 0) + 1
+	local oma = s.eleId
+	M.poosi(m, P, ev.kesto or 0.3, ev.tyyli or "Sine")
+	if ev.pida then
+		C.viive((ev.kesto or 0.3) + ev.pida, function() if s.eleId == oma then M.vapauta(m, 0.3) end end)
+	end
+end
+
 -- kuuntelijat: lähellä olevat hahmot, joiden katse on vapaa, katsovat puhujaa puheen ajan
 function M.kuuntele(puhuja, kesto)
 	local fo = C.kansio("Hahmot")
@@ -747,7 +795,7 @@ function M.init(c)
 		esilaske(kohtaus)
 	end)
 
-	C.parametrit({ "kerrat", "pida", "napakka", "dy", "voima", "tempo", "looppi", "kesto", "tyyli", "pohja", "ennakko" })
+	C.parametrit({ "kerrat", "pida", "napakka", "dy", "voima", "tempo", "looppi", "kesto", "tyyli", "pohja", "ennakko", "kohta", "toinen" })
 
 	C.rekisteroiHahmo("poosi", function(m, ev, id)
 		local s = tila(m)
@@ -802,6 +850,7 @@ function M.init(c)
 			end)
 		end
 	end)
+	C.rekisteroiHahmo("kosketa", function(m, ev) M.kosketa(m, ev) end)
 	C.rekisteroiHahmo("suu", function(m, ev) M.puhe(m, tonumber(ev.suu) or ev.kesto or 1.5) end)
 	C.rekisteroiHahmo("katse", function(m, ev, id, i, n, onLisa)
 		tila(m).kuuntelee = nil
