@@ -7,6 +7,7 @@
 --     L:valo(osa, "piste"|"pinta"|"spotti", vari, kirkkaus, kantama) ; L:teksti(osa, teksti, pinta, vari, tausta)
 --     L:kaluste(tyyppi, nimi, paikka, {kierto=, skaala=, vari=, vari2=}) ; T.valaistus("elokuva") ; T.aanilista(nimi)
 --   T.pohja("pov_koulu"|"odotus_todellisuus"|"dialogi"|"sad_story", nimi, {hahmot={"A","B","C"}})
+--   T.uusiVideo(nimi, {lavaste="luokka", pohja="pov_koulu", hahmot={{"Max","Kettu"},{"Opettaja","Kettu"}}}) – kaikki kerralla
 --     L:valmisHuone(teema, nimi, keski, {koko=}) ; L:valmisAlue("puisto"|"koulunpiha"|"katu", nimi, keski) ; L:talo(nimi, paikka, {...}) ; L:katu(nimi, a, b) ; L:portaat(nimi, paikka, {...})
 --   T.siivoa(malli) poistaa skriptit, T.yhteenveto() listaa hahmot/pisteet/kamerat
 --   T.kohtaus(nimi, lahde) ; T.valitse(nimi) ; T.tarkista(nimi)
@@ -1223,11 +1224,60 @@ function T.pohja(tyyppi, nimi, opt)
 	if not P then error("tuntematon pohja: " .. tostring(tyyppi) .. " (pov_koulu, odotus_todellisuus, dialogi, sad_story)") end
 	local h = opt.hahmot or {}
 	local rivit = P.rivit:gsub("{A}", h[1] or "A"):gsub("{B}", h[2] or h[1] or "B"):gsub("{C}", h[3] or h[2] or "C")
+	if opt.alkurivit then rivit = opt.alkurivit .. "\n" .. rivit end
 	local lahde = "-- Pohja: " .. tyyppi .. ". Vaihda repliikit, pisteet (PISTE0/PISTE1) ja ajat. Rakenne: koukku, tilanne, käänne, eskalaatio, punchline.\n"
 		.. "return {\n\tasetukset = { " .. ASETUKSET:format(opt.valaistus or P.valaistus, opt.otsikko or P.otsikko) .. " },\n"
 		.. "\ttapahtumat = {\n" .. rivit .. "\n\t},\n}\n"
 	T.kohtaus(nimi, lahde)
 	return lahde
+end
+
+---------------------------------------------------------------- uusi video yhdellä kutsulla
+-- T.uusiVideo(nimi, { lavaste = "luokka"|"makuuhuone"|"olohuone"|"keittio"|"vessa"|"toimisto"|"puisto"|"koulunpiha"|"katu",
+--   pohja = "pov_koulu"|"odotus_todellisuus"|"dialogi"|"sad_story", hahmot = { {"Max", "Kettu"}, {"Opettaja", 123456} },
+--   paikat = {"Paikka5", "Taulu"} (valinnainen), valaistus = "sisatila", arkistoi = "VanhaVideo", otsikko })
+-- -> arkistoi vanhan, rakentaa lavasteen, valaisee, sijoittaa hahmot pisteisiin (istuvat tuoleille), kirjoittaa kohtauksen rungon.
+local OLETUSPAIKAT = {
+	luokka = { "Paikka5", "Taulu", "Paikka4", "Paikka6", "Paikka2" }, makuuhuone = { "Keski", "Ovi", "Sanky" }, olohuone = { "Sohva", "TV", "Keski" },
+	keittio = { "Tuoli1", "Tuoli3", "Tuoli2", "Tuoli4" }, vessa = { "Peili", "Ovi" }, toimisto = { "Tuoli1", "Tuoli2", "Tuoli3", "Tuoli4" },
+	puisto = { "Penkki1", "Keski", "Penkki2" }, koulunpiha = { "Keski", "Ovi", "Kori" }, katu = { "Pysakki", "Keski", "Alku" },
+}
+local ISTUMAPAIKKA = { Paikka = true, Tuoli = true, Sohva = true, Penkki = true, Opettaja = true }
+function T.uusiVideo(nimi, opt)
+	opt = opt or {}
+	local lav = opt.lavaste or "luokka"
+	if opt.arkistoi then T.arkistoi(opt.arkistoi) end
+	local L = T.rakentaja("Lavaste")
+	local alue = lav:sub(1, 1):upper() .. lav:sub(2)
+	if TEEMAT[lav] then L:valmisHuone(lav, alue, Vector3.new(0, 0, 0), opt.huone)
+	else L:valmisAlue(lav, alue, Vector3.new(0, 0, 0), opt.alue) end
+	T.valaistus(opt.valaistus or (TEEMAT[lav] and "sisatila" or "aurinkoinen"))
+	local pisteet = workspace:FindFirstChild("Pisteet")
+	local paikat = opt.paikat or OLETUSPAIKAT[lav] or {}
+	local nimet, alku = {}, {}
+	for i, h in ipairs(opt.hahmot or {}) do
+		local hn, lahde = h[1], h[2] or "Kettu"
+		table.insert(nimet, hn)
+		local pn = paikat[i] and (alue .. "_" .. paikat[i])
+		local pst = pn and pisteet and pisteet:FindFirstChild(pn)
+		local paikka = pst and pst.Position or Vector3.new((i - 1) * 4, 0, 0)
+		local katso = pst and (pst.Position + pst.CFrame.LookVector * 10) or nil
+		local m = T.hahmo(hn, lahde, paikka, katso)
+		if pst then
+			-- jalat pisteen lattialle (ei tuolin istuimelle)
+			local r, hum = m:FindFirstChild("HumanoidRootPart"), m:FindFirstChildOfClass("Humanoid")
+			local y = pst.Position.Y - 0.1 + hum.HipHeight + r.Size.Y / 2
+			m:PivotTo(m:GetPivot() - Vector3.new(0, r.Position.Y - y, 0))
+			local perus = paikat[i]:gsub("%d+$", "")
+			if ISTUMAPAIKKA[perus] and perus ~= "Opettaja" then
+				table.insert(alku, ('\t\t{ t = 0, hahmo = "%s", poosi = "istuu_rento", pohja = true, kesto = 0 },'):format(hn))
+			end
+		end
+	end
+	T.pohja(opt.pohja or "dialogi", nimi, { hahmot = nimet, otsikko = opt.otsikko, alkurivit = #alku > 0 and table.concat(alku, "\n") or nil })
+	T.valitse(nimi)
+	local n, viestit = T.tarkista(nimi)
+	return T.yhteenveto() .. ("\nKohtaus %s: %d virhettä\n"):format(nimi, n) .. table.concat(viestit, "\n")
 end
 
 function T.valitse(nimi)
