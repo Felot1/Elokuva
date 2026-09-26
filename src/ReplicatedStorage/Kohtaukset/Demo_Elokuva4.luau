@@ -74,10 +74,31 @@ L({
 	-- meemiloppu
 	{ t = 15.2, kombo = "meemiloppu", emoji = "😎", kesto = 2 },
 	{ t = 15.3, haivytys = "mustaan", kesto = 2.2 },
+
+	-- v4.1: tavutettu puhe + siansaksa, kuuntelija, reaktiokombot, valaistuksen vaihto, kasvovalo
+	{ t = 17.8, valaistus = "ilta", kesto = 0 },
+	{ t = 17.8, hahmo = "Max", siirra = "Alku" },
+	{ t = 17.8, hahmo = "Max", poosi = false, kesto = 0 },
+	{ t = 17.8, hahmo = "Max", ilme = "normaali" },
+	{ t = 17.8, hahmo = "Max", kasvovalo = true },
+	{ t = 17.8, kamera = { kohde = "Max", rajaus = "puoli", kulma = "vino" } },
+	{ t = 17.9, haivytys = "auki", kesto = 0.5 },
+	{ t = 18.2, hahmo = "Max", puhu = "Wait... is this REALLY new?", kirjoitus = true },
+	{ t = 18.2, hahmo = "Max", ele = "selittaa" },
+	{ t = 20.3, kombo = "tajuaa", hahmo = "Max" },
+	{ t = 21.2, kamera = { kohde = "Max", rajaus = "lahi", kulma = "edesta" }, siirtyma = "pyyhkaisy_vasen" },
+	{ t = 21.3, kombo = "sus", hahmo = "Max", kesto = 0.8 },
+	{ t = 22.4, hahmo = "Max", puhu = "Hmm.", ajatus = true, kesto = 1.2 },
+	{ t = 22.4, hahmo = "Max", reaktio = "?", puoli = "vasen" },
+	{ t = 23.8, valaistus = "yo", kesto = 1.5 },
+	{ t = 23.8, kombo = "juoni", hahmo = "Max" },
+	{ t = 24.4, hahmo = "Max", puhu = "Hehehe!", siansaksa = "hirvio", huuto = true },
+	{ t = 26.2, haivytys = "mustaan", kesto = 0.8 },
 })
 
 return {
 	asetukset = { pystyruutu = true, kellonaika = 12, aloitaMustasta = true, automaattinen = 1, kasivara = 0.25,
+		siansaksa = true, kuuntelijat = true,
 		otsikko = "Elokuva v4 <font color='#FF3B3B'>test demo</font>" },
 	tapahtumat = t,
 }

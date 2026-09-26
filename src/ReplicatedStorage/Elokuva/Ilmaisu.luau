@@ -532,8 +532,8 @@ function M.tavuta(teksti, tempo)
 			if ch:match("%w") then kirjaimia += 1 end
 		end
 		if #ryhmat == 0 and kirjaimia > 0 then ryhmat = { "e" } end
-		local painotus = sana:find("!") ~= nil or (kirjaimia > 1 and sana:upper() == sana and sana:lower() ~= sana)
-		local kys = sana:find("?") ~= nil
+		local painotus = sana:find("!", 1, true) ~= nil or (kirjaimia > 1 and sana:upper() == sana and sana:lower() ~= sana)
+		local kys = sana:find("?", 1, true) ~= nil
 		for i, v in ipairs(ryhmat) do
 			local d = 0.12 * (0.85 + math.random() * 0.3) * (painotus and 1.15 or 1) / tempo
 			table.insert(tavut, { t = t, d = d, v = v, auki = (painotus and 1 or 0.72) * (0.85 + math.random() * 0.3),

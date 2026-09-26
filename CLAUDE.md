@@ -2,7 +2,7 @@
 
 Luau-koodi, joka ajaa Roblox Studiossa kohtauksia aikajanalta YouTube Shorts -videoita varten (pystykuva 9:16, videot englanniksi). Omistaja puhuu suomea: vastaa ja kirjoita commit-viestit ja PR-kuvaukset suomeksi. Koodin tunnisteet ovat suomea ilman ääkkösiä (`kaanny`, `aani`).
 
-**Lue ensin `docs/KAYTTO.md`**: se kuvaa kohtaustiedostojen kaikki avaimet, poosit, ilmeet, kombot ja Tyokalut-apurit.
+**Lue ensin `docs/KAYTTO.md`**: se kuvaa kohtaustiedostojen kaikki avaimet, poosit, ilmeet, kombot ja Tyokalut-apurit. Käsikirjoituksen ja tyylin taustatutkimus: `docs/TYYLIOPAS.md` (lue vain tarvittaessa).
 
 ## Rakenne (repo → Studio)
 

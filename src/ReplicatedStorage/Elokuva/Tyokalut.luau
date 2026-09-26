@@ -694,7 +694,7 @@ local function asettelu(E, kohtaus)
 	local kamerat = workspace:FindFirstChild("Kamerat")
 	for _, x in ipairs(lista) do
 		local ev, t = x.ev, x.ev.t or 0
-		if type(ev.teksti) == "string" and ev.hahmo == nil and not (ev.korosta) then
+		if type(ev.teksti) == "string" and ev.hahmo == nil and not (ev.korosta or ev.kyltti or ev.osa) then
 			tarkistaTeksti(t, ev.teksti, ev.tyyli, ev.koko, ev.paikka, "teksti \"" .. ev.teksti:sub(1, 30) .. "\"")
 		end
 		if type(ev.otsikko) == "string" then tarkistaTeksti(t, ev.otsikko, ev.tyyli, ev.koko, ev.paikka or "yla", "otsikko") end
