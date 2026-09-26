@@ -1,0 +1,15 @@
+{
+  "name": "Elokuva",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Elokuva": { "$path": "src/ReplicatedStorage/Elokuva" },
+      "Kohtaukset": { "$path": "src/ReplicatedStorage/Kohtaukset" }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Ohjaaja": { "$path": "src/StarterPlayerScripts/Ohjaaja.client.luau" }
+      }
+    }
+  }
+}

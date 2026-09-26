@@ -1,0 +1,5 @@
+*.rbxmx
+*.rbxm
+*.rbxl
+*.rbxlx
+__pycache__/
