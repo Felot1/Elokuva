@@ -172,13 +172,16 @@ local function liiku(m, kohteet, perusnopeus, ev, animNimi, i, n)
 			end
 		end
 	end
-	local nop = ev.kesto and (matka / ev.kesto) or (ev.nopeus or perusnopeus)
+	local kt = ev.kavelytyyli and C.K.KAVELYTYYLIT[ev.kavelytyyli]
+	if ev.kavelytyyli and not kt then error("tuntematon kävelytyyli: " .. tostring(ev.kavelytyyli)) end
+	local nop = ev.kesto and (matka / ev.kesto) or (ev.nopeus or perusnopeus * (kt and kt[2] or 1))
 	local d = C.data(m)
 	pysayta(m)
 	local jako = animNimi == "juoksu" and 16 or 10
 	local t = C.soita(m, ev.animaatio or animNimi, true, math.clamp(nop / jako, 0.1, 3), Enum.AnimationPriority.Movement)
 	d.kavelyAnim = t
-	d.liike = { pisteet = lista, i = 1, nop = nop, y = y, anim = t, maasto = ev.maasto, alku = C.aika(),
+	if kt and C.Ilmaisu then C.Ilmaisu.poosi(m, kt[1], 0.3, "Sine") end
+	d.liike = { pisteet = lista, i = 1, nop = nop, y = y, anim = t, maasto = ev.maasto, alku = C.aika(), tyyliPoosi = kt and kt[1],
 		animNop = math.clamp(nop / jako, 0.1, 3), pehmea = C.asetukset.pehmeakavely ~= false and ev.pehmea ~= false }
 end
 
@@ -234,6 +237,7 @@ local function paivitaLiikkeet(dts)
 				end
 				if L.i > #L.pisteet then
 					d.liike = nil
+					if L.tyyliPoosi and C.Ilmaisu and C.Ilmaisu.poosiNimi(m) == L.tyyliPoosi then C.Ilmaisu.vapauta(m, 0.35) end
 					if L.anim then L.anim:Stop(0.25) end
 					if d.kavelyAnim == L.anim then d.kavelyAnim = nil end
 				end
@@ -899,7 +903,7 @@ function M.init(c)
 		end
 	end)
 
-	C.parametrit({ "nopeus", "kesto", "looppi", "animnopeus", "animaatio", "lahelle", "hajonta", "maasto", "reitinhaku", "pehmea", "taso", "kohde", "asento",
+	C.parametrit({ "nopeus", "kesto", "looppi", "animnopeus", "animaatio", "lahelle", "hajonta", "maasto", "reitinhaku", "pehmea", "kavelytyyli", "taso", "kohde", "asento",
 		"poly", "isku", "voima", "paikalleen", "kasi", "siirto", "esine", "lapinakyvyys", "valahdys", "maara", "sade", "muoto", "vali",
 		"kohti", "siemen", "piilotapohja", "hajontakulma", "tyyli", "vari", "paikka" })
 
@@ -951,6 +955,7 @@ function M.init(c)
 		if type(ev.kaanny) == "string" and ev.kaanny ~= "kamera" and not (C.etsi(ev.kaanny) or C.etsiOsa(ev.kaanny)) then
 			v("kaanny: '" .. ev.kaanny .. "' ei löydy")
 		end
+		if type(ev.kavelytyyli) == "string" and not C.K.KAVELYTYYLIT[ev.kavelytyyli] then v("tuntematon kävelytyyli '" .. ev.kavelytyyli .. "'") end
 		if type(ev.ota) == "string" and not C.K.ESINEET[ev.ota] then v("tuntematon esine '" .. ev.ota .. "'") end
 		if ev.pitele and not C.etsiOsa(ev.pitele) then v("pitele: '" .. tostring(ev.pitele) .. "' ei löydy") end
 		if ev.muunnu and not C.hahmo(ev.muunnu) then v("muunnu: hahmoa '" .. tostring(ev.muunnu) .. "' ei löydy") end

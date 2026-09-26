@@ -172,6 +172,16 @@ P.puhuu_kasilla = { oKasi = { kohde = "rinta", siirto = V3(0.7, -0.4, -1.15) }, 
 P.laskee_sormilla = { oKasi = { kohde = "rinta", siirto = V3(0.25, -0.1, -1.1) }, vKasi = { kohde = "rinta", siirto = V3(-0.15, -0.2, -1.05) }, paa = { -12, 0, 0 } }
 P.hiipii_kadet = { oKasi = { kohde = "rinta", siirto = V3(0.5, 0.1, -1.0) }, vKasi = { kohde = "rinta", siirto = V3(-0.5, 0.1, -1.0) } }
 
+-- kävelytyylit (vain ylävartalo; kerrostuu kävelyanimaation päälle, kavelytyyli = "…")
+P.kavely_hiipii = { vartalo = { -18, 0, 0 }, paa = { 14, 0, 0 }, oKasi = { kohde = "rinta", siirto = V3(0.5, 0.1, -1.0) }, vKasi = { kohde = "rinta", siirto = V3(-0.5, 0.1, -1.0) } }
+P.kavely_ylpea = { vartalo = { 9, 0, 0 }, paa = { 12, 0, 0 } }
+P.kavely_surullinen = { vartalo = { -12, 0, 0 }, paa = { -28, 0, 0 } }
+P.kavely_kiire = { vartalo = { -14, 0, 0 }, paa = { 8, 0, 0 } }
+P.kavely_reipas = { vartalo = { 3, 0, 0 }, paa = { 6, 0, 0 } }
+P.kavely_zombi = { oOlka = { 90, 0, 4 }, oKyynar = { 8, 0, 0 }, vOlka = { 90, 0, -4 }, vKyynar = { 8, 0, 0 }, paa = { -5, 0, 10 }, vartalo = { -6, 0, 0 } }
+K.KAVELYTYYLIT = { hiipii = { "kavely_hiipii", 0.6 }, ylpea = { "kavely_ylpea", 0.9 }, surullinen = { "kavely_surullinen", 0.7 }, kiire = { "kavely_kiire", 1.25 },
+	reipas = { "kavely_reipas", 1.1 }, zombi = { "kavely_zombi", 0.6 } } -- { poosi, nopeuskerroin }
+
 -- näistä tehdään peilikuva nimellä <nimi>_v (vasen käsi/jalka)
 K.PEILAA = { "kutsuu_a", "kutsuu_b", "koputtaa_a", "koputtaa_b", "tervehtii", "peukku", "raapii_paata_a", "raapii_paata_b", "katsoo_kauas",
 	"tanssi_a", "disco_a", "syo_suu", "syo_alas", "juo", "makaa_kylki", "osoita", "osoita_ylos", "osoita_alas", "osoita_itseaan", "kasi_ylos", "vilkutus", "vilkutus_b", "tuuletus", "tuuletus_alas",

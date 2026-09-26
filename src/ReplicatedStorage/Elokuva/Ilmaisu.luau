@@ -462,6 +462,17 @@ function M.kosketa(m, ev)
 	end
 end
 
+-- puhe-eleet (asetukset.puhe_eleet = true): pitkän repliikin aikana kädet elehtivät, jos hahmolla ei ole omaa poosia/elettä
+function M.puheEle(m, kesto)
+	if kesto < 1.3 then return end
+	local s = tila(m)
+	if s.nimi ~= nil and s.nimi ~= s.pohjaNimi then return end
+	local vuoro = (s.puheEleVuoro or 0) + 1
+	s.puheEleVuoro = vuoro
+	local E = ({ "selittaa", "puhuu_kasilla" })[vuoro % 2 + 1]
+	M.ele(m, E, { kesto = kesto - 0.3, voima = 0.75 })
+end
+
 -- kuuntelijat: lähellä olevat hahmot, joiden katse on vapaa, katsovat puhujaa puheen ajan
 function M.kuuntele(puhuja, kesto)
 	local fo = C.kansio("Hahmot")

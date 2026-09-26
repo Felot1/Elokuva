@@ -105,7 +105,7 @@ L({
 	{ t = 29.0, hahmo = "Max", poosi = "voitto", ennakko = true, napakka = true, pida = 0.8 },
 	{ t = 29.0, hahmo = "Max", ilme = "innoissaan" },
 	{ t = 30.4, hahmo = "Max", hyppaa = 3, kesto = 0.6, ennakko = true },
-	{ t = 31.4, hahmo = "Max", kavele = "Juliste_Eteen" },
+	{ t = 31.4, hahmo = "Max", kavele = "Juliste_Eteen", kavelytyyli = "ylpea" },
 	{ t = 31.4, kamera = { kohde = "Max", rajaus = "amerikkalainen", kulma = "sivulta", seuraa = true } },
 	{ t = 33.5, hahmo = "Max", ele = "hengastyy" },
 	{ t = 34.8, hahmo = "Max", esittely = "MAX", teksti = "survived homework", kesto = 1.4 },
@@ -126,7 +126,7 @@ L({
 
 return {
 	asetukset = { pystyruutu = true, kellonaika = 12, aloitaMustasta = true, automaattinen = 1, kasivara = 0.25,
-		siansaksa = true, kuuntelijat = true, elavakamera = true,
+		siansaksa = true, kuuntelijat = true, elavakamera = true, puhe_eleet = true,
 		otsikko = "Elokuva v4 <font color='#FF3B3B'>test demo</font>" },
 	tapahtumat = t,
 }
