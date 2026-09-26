@@ -1,6 +1,6 @@
 -- Elokuva.Kamera – kamerat: kamera-osat, hahmoon suhteutetut kuvakoot ja kulmat, olan yli, POV, seuranta,
 -- kiertävä kamera, siirtymät (pyyhkäisy, zoomi, pyöräys, välähdys, musta), zoomi-isku, ajo, käsivara,
--- kallistus, tärähdys ja syväterävyys (tarkennus).
+-- kallistus, tärähdys, syväterävyys (tarkennus) ja vertigo (dolly zoom).
 local M = {}
 local C
 local Lighting = game:GetService("Lighting")
@@ -303,6 +303,12 @@ local function leikkaus(ev)
 	if oliLeikkaus then
 		if ev.zoomi == nil then peruTw("zoomi") S.zoomi = 1 end
 		if ev.ajo == nil then peruTw("ajo") S.ajo = CFrame.new() end
+		-- vertigo päättyy leikkaukseen: FOV takaisin
+		peruTw("vertigo")
+		if S.vertigoFov then
+			if ev.ajo ~= nil then S.ajo = CFrame.new() end
+			S.fov, S.vertigoFov = S.vertigoFov, nil
+		end
 	end
 end
 
@@ -376,6 +382,28 @@ local function kameraTapahtuma(ev, id)
 		local v = ev.ajo
 		local kohde = typeof(v) == "Vector3" and CFrame.new(v.X, v.Y, -v.Z) or CFrame.new(0, 0, -tonumber(v))
 		S.tw.ajo = C.tween(function(x) S.ajo = x end, S.ajo, S.ajo * kohde, ev.kesto or 2, ev.tyyli or "Sine", Enum.EasingDirection.InOut)
+	end
+	-- vertigo (dolly zoom): kamera ajaa taakse (> 1) tai eteen (< 1) ja FOV kompensoi, joten kohde pysyy saman kokoisena ja tausta venyy
+	if ev.vertigo then
+		peruTw("ajo") peruTw("fov") peruTw("vertigo")
+		local cf0 = S.base * S.ajo
+		local kohde = ev.kohde or (S.tarkennus and S.tarkennus.kohde)
+		local p = kohde and C.kohdePiste(kohde)
+		local d0 = p and (p - cf0.Position):Dot(cf0.LookVector)
+		if not d0 or d0 < 1 then
+			local _, osuus = esteeton(cf0.Position, cf0.Position + cf0.LookVector * 40)
+			d0 = 40 * osuus
+		end
+		d0 = math.clamp(d0, 2, 60)
+		local k = math.clamp(tonumber(ev.vertigo) or 1.8, 0.25, 4)
+		S.vertigoFov = S.vertigoFov or S.fov
+		local tan0 = math.tan(math.rad(S.fov) / 2)
+		local ajo0 = S.ajo
+		S.tw.vertigo = C.tween(function(e)
+			local d = d0 * (1 + (k - 1) * e)
+			S.ajo = ajo0 * CFrame.new(0, 0, d - d0)
+			S.fov = math.clamp(math.deg(2 * math.atan(tan0 * d0 / d)), 4, 115)
+		end, 0, 1, ev.kesto or 1.2, ev.tyyli or "Sine", Enum.EasingDirection.InOut)
 	end
 	if ev.kasivara then
 		peruTw("kasivara")
@@ -577,6 +605,7 @@ function M.init(c)
 		S.heilunta = { voima = 0, loppu = 0, kesto = 1 }
 		S.whip = { yaw = 0, pitch = 0, roll = 0, zoom = 1 }
 		S.tarkennus = nil
+		S.vertigoFov = nil
 		if blur then blur.Size = 0 end
 		palautaPov()
 	end)
@@ -589,7 +618,7 @@ function M.init(c)
 	C.kun("kamera", render)
 
 	C.parametrit({ "liuku", "tyyli", "etaisyys", "sade", "korkeus", "kierrokset", "siirtyma", "sumeus", "palaa", "tasainen", "kesto" })
-	C.rekisteroi({ "kamera", "katso", "seuraa", "kiertaa", "fov", "zoomi", "ajo", "kasivara", "kallistus", "heilunta", "pyyhkaisy", "tarkennus" }, kameraTapahtuma)
+	C.rekisteroi({ "kamera", "katso", "seuraa", "kiertaa", "fov", "zoomi", "ajo", "kasivara", "kallistus", "heilunta", "pyyhkaisy", "tarkennus", "vertigo" }, kameraTapahtuma)
 
 	C.tarkistaja(function(ev, v)
 		local k = ev.kamera
@@ -614,6 +643,10 @@ function M.init(c)
 			if type(ev[a]) == "string" and not C.hahmo(ev[a]) then v(a .. ": hahmoa '" .. ev[a] .. "' ei löydy") end
 		end
 		if type(ev.katso) == "string" and ev.katso ~= "kamera" and not C.etsiMika(ev.katso) then v("katso: '" .. ev.katso .. "' ei löydy") end
+		if ev.vertigo ~= nil then
+			if not tonumber(ev.vertigo) then v("vertigo pitää olla luku (esim. 1.8 = taakse, 0.6 = eteen)") end
+			if type(ev.kohde) == "string" and not C.etsiMika(ev.kohde) then v("vertigo: kohdetta '" .. ev.kohde .. "' ei löydy") end
+		end
 		if ev.siirtyma then
 			local s = tostring(ev.siirtyma)
 			if not (s == "valahdys" or s == "musta" or s:sub(1, 9) == "pyyhkaisy" or s:sub(1, 5) == "zoomi" or s:sub(1, 7) == "pyorays") then

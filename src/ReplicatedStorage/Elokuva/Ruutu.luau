@@ -109,6 +109,9 @@ end
 
 ---------------------------------------------------------------- tekstit
 local PAIKAT = { ylin = 0.075, yla = 0.165, keski = 0.5, ala = 0.78, alin = 0.88 }
+-- asetukset.turvaalue: YouTube Shortsin painikkeet ja tekstit peittävät alareunan (~20 %), oikean reunan ja yläreunan
+local PAIKAT_TURVA = { ylin = 0.1, yla = 0.175, keski = 0.5, ala = 0.7, alin = 0.76 }
+local function turva() return C.asetukset.turvaalue end
 
 -- o: teksti, kesto, paikka, koko, ylin, pop, tyyli, kirjoitus, vari
 function M.teksti(o)
@@ -117,7 +120,7 @@ function M.teksti(o)
 	if ty.isot then teksti = isoiksi(teksti) end
 	local h = ruutuKoko().Y
 	local paikka = o.paikka or ty.paikka or "ala"
-	local y = type(paikka) == "number" and paikka or PAIKAT[paikka] or 0.78
+	local y = type(paikka) == "number" and paikka or (turva() and PAIKAT_TURVA[paikka]) or PAIKAT[paikka] or 0.78
 	local l = Instance.new("TextLabel")
 	l.Name = "Teksti"
 	l.BackgroundTransparency = 1
@@ -125,7 +128,7 @@ function M.teksti(o)
 	l.Position = UDim2.fromScale(0.5, y)
 	local ts = h * 0.036 * (o.koko or 1) * (ty.koko or 1)
 	local sk = math.max(1, ts / 100)
-	l.Size = UDim2.fromScale(0.88 / sk, 0.3 / sk)
+	l.Size = UDim2.fromScale((turva() and 0.74 or 0.88) / sk, 0.3 / sk)
 	l.RichText = true
 	l.TextWrapped = true
 	l.Font = fontti(ty.fontti)
@@ -187,13 +190,24 @@ local function haivytaPois(l)
 end
 
 -- sanoittaiset tekstitykset: 1–4 sanaa kerrallaan, nykyinen sana korostettuna (retention-tyyli)
--- o: teksti, sanoittain = sanaa ryhmässä (true = 3), tahti = s/sana tai kesto = koko teksti, paikka, koko, tyyli, vari, korostus
+-- o: teksti, sanoittain = sanaa ryhmässä (true = 3), tahti = s/sana tai kesto = koko teksti, paikka, koko, tyyli, vari, korostus,
+--    painotettu = true: kesto jaetaan sanoille pituuden mukaan (puheen tahti; kesto = puheen pituus)
 function M.sanoittain(o)
 	local sanat = {}
 	for w in tostring(o.teksti):gmatch("%S+") do table.insert(sanat, w) end
 	if #sanat == 0 then return end
 	local ryhma = type(o.sanoittain) == "number" and o.sanoittain or 3
 	local tahti = o.tahti or (o.kesto and o.kesto / (#sanat + 1)) or 0.32
+	local kestot = {}
+	if o.painotettu and o.kesto then
+		local summa = 0
+		for i, w in ipairs(sanat) do
+			kestot[i] = #(w:gsub("<[^>]*>", ""):gsub("[^%w]", "")) + 2
+			summa += kestot[i]
+		end
+		for i in ipairs(kestot) do kestot[i] = kestot[i] / summa * o.kesto end
+		tahti = math.clamp(o.kesto / #sanat, 0.2, 0.5)
+	end
 	local korostus = o.korostus or "#FFE14D"
 	local tyyliNimi = o.tyyli or "meemi"
 	local ty = C.K.TEKSTITYYLIT[tyyliNimi] or C.K.TEKSTITYYLIT.meemi
@@ -216,7 +230,7 @@ function M.sanoittain(o)
 				TweenService:Create(us, TweenInfo.new(0.14, Enum.EasingStyle.Back), { Scale = sk }):Play()
 			end
 			edRyhma = alku
-			task.wait(tahti)
+			task.wait(kestot[i] or tahti)
 		end
 		task.wait(tahti)
 		haivytaPois(l)
@@ -255,7 +269,7 @@ end
 
 -- alue, jonka alle kuplat eivät nouse (otsikko, laskuri)
 local function ylaRaja(H)
-	local raja = H * 0.045
+	local raja = H * (turva() and 0.08 or 0.045)
 	local r0 = C.ui.ruutu.AbsolutePosition.Y
 	if otsikkoLabel and otsikkoLabel.Parent and otsikkoLabel.TextTransparency < 0.9 then
 		local sc = otsikkoLabel:FindFirstChildOfClass("UIScale")
@@ -276,7 +290,8 @@ local function paivitaKuplat()
 	if (#kuplat == 0 and #reaktiot == 0) or not C.ui.ruutu then return end
 	local W, H = C.ui.ruutu.AbsoluteSize.X, C.ui.ruutu.AbsoluteSize.Y
 	local marg = W * 0.035
-	local yla, ala = ylaRaja(H), H * 0.76
+	local margO = turva() and W * 0.14 or marg -- oikea reuna (Shortsin painikkeet)
+	local yla, ala = ylaRaja(H), H * (turva() and 0.7 or 0.76)
 	local varatut = {}
 	for i = #kuplat, 1, -1 do
 		if not kuplat[i].f.Parent then table.remove(kuplat, i) end
@@ -287,7 +302,7 @@ local function paivitaKuplat()
 		if naky then k.viim = p elseif k.viim then p = k.viim else p = Vector2.new(W / 2, H * 0.45) end
 		local w, h = k.w, k.h
 		local rako = k.hanta + sade * 0.2
-		local x = math.clamp(p.X - w / 2, marg, math.max(marg, W - marg - w))
+		local x = math.clamp(p.X - w / 2, marg, math.max(marg, W - margO - w))
 		local y = math.clamp(p.Y - rako - h, yla, math.max(yla, ala - h))
 		-- ei päällekkäin aiempien kuplien kanssa
 		local rect = { x = x, y = y, w = w, h = h }
@@ -345,30 +360,46 @@ local function paivitaKuplat()
 			for _, o in ipairs(varatut) do
 				if paallekkain(rect, o) then rect.y = o.y + o.h + 2 end
 			end
-			x = math.clamp(rect.x + koko / 2, marg + koko / 2, W - marg - koko / 2)
-			y = math.clamp(rect.y + koko / 2, yla + koko / 2, H * 0.8)
+			x = math.clamp(rect.x + koko / 2, marg + koko / 2, W - margO - koko / 2)
+			y = math.clamp(rect.y + koko / 2, yla + koko / 2, H * (turva() and 0.72 or 0.8))
 			k.l.Position = UDim2.fromOffset(x, y)
 		end
 	end
 end
 
 ---------------------------------------------------------------- puhekupla
-function M.puhu(m, ev)
+function M.puhu(m, ev, i, n)
 	local teksti = tostring(ev.puhu)
 	local kesto = ev.kesto
+	-- oikea ääni (TTS): pituus ja suun liike äänestä; yli 3 hahmon kuorossa ääni vain ensimmäiseltä
+	local aani = ((i or 1) == 1 or (n or 1) <= 3) and C.Aani and C.Aani.puhuTTS and C.Aani.puhuTTS(m.Name, ev, teksti) or nil
 	-- tavutus: suu, ääni ja kirjoitus samaan tahtiin
 	local tavut, puheKesto
 	if not ev.ajatus and C.Ilmaisu and C.Ilmaisu.tavuta then
 		tavut, puheKesto = C.Ilmaisu.tavuta(teksti, ev.tempo)
-		if kesto and puheKesto > kesto * 0.9 and puheKesto > 0 then
+		if aani and puheKesto > 0 then
+			-- tavut venytetään äänen mittaisiksi
+			local k = (aani.loppu or aani.pituus) / puheKesto
+			for _, tv in ipairs(tavut) do tv.t *= k tv.d *= k end
+			puheKesto = aani.loppu or aani.pituus
+		elseif kesto and puheKesto > kesto * 0.9 and puheKesto > 0 then
 			local k = kesto * 0.9 / puheKesto
 			for _, tv in ipairs(tavut) do tv.t *= k tv.d *= k end
 			puheKesto = kesto * 0.9
 		end
 	end
+	if aani then kesto = math.max(kesto or 0, aani.pituus + 0.6, 1.6) end
 	kesto = kesto or math.max(2, (puheKesto or 0) + 0.8)
 	local head = m:FindFirstChild("Head") or C.juuri(m)
-	if ev.tekstitys then
+	local tekstitys = ev.tekstitys
+	if tekstitys == nil then tekstitys = C.asetukset.tekstitys end
+	if tekstitys == "sanoittain" then
+		-- sanoittainen tekstitys puheen tahdissa kuplan sijaan (vain kerran kuorossa)
+		if (i or 1) == 1 then
+			M.sanoittain({ teksti = teksti, kesto = puheKesto or math.max(0.6, kesto - 0.8), painotettu = true, paikka = ev.paikka or "ala",
+				koko = ev.koko, vari = ev.vari, korostus = ev.korostus })
+		end
+	elseif tekstitys then
 		M.teksti({ teksti = "<b>" .. (ev.nimi or m.Name) .. ":</b> " .. teksti, kesto = kesto, tyyli = "tekstitys", kirjoitus = ev.kirjoitus })
 	elseif head then
 		for _, k in ipairs(kuplat) do
@@ -474,13 +505,57 @@ function M.puhu(m, ev)
 	end
 	if C.asetukset.automaattikamera and ev.kamera == nil and C.Kamera and C.Kamera.automaattiPuhe then C.Kamera.automaattiPuhe(m) end
 	if tavut and C.asetukset.huulet ~= false and C.Ilmaisu and C.Ilmaisu.puheTeksti then
-		C.Ilmaisu.puheTeksti(m, teksti, { tavut = tavut, huuto = ev.huuto })
+		C.Ilmaisu.puheTeksti(m, teksti, { tavut = tavut, huuto = ev.huuto, verho = aani and aani.verho })
 		if C.asetukset.kuuntelijat and C.Ilmaisu.kuuntele then C.Ilmaisu.kuuntele(m, puheKesto, ev.huuto) end
 		if C.asetukset.puhe_eleet and ev.ele == nil and C.Ilmaisu.puheEle then C.Ilmaisu.puheEle(m, puheKesto) end
 	end
-	if tavut and ev.siansaksa ~= false and (ev.siansaksa or C.asetukset.siansaksa) and C.Aani and C.Aani.siansaksa then
+	-- siansaksa, jos oikeaa ääntä ei ole (TTS pois tai lataus epäonnistui)
+	if tavut and not aani and ev.siansaksa ~= false and (ev.siansaksa or C.asetukset.siansaksa) and C.Aani and C.Aani.siansaksa then
 		C.Aani.siansaksa(m, tavut, ev.siansaksa, ev.huuto)
 	end
+end
+
+---------------------------------------------------------------- kertoja (voiceover + sanoittainen tekstitys äänen tahdissa)
+-- kertoja = "teksti", tts = "aani" (oletus asetukset.tts.kertoja / juontaja), tekstitys = false (vain ääni), sanoittain = 3, paikka, koko, tyyli, vari, korostus
+function M.kertoja(ev)
+	local teksti = tostring(ev.kertoja)
+	local aani = C.Aani and C.Aani.puhuTTS and C.Aani.puhuTTS("kertoja", ev, teksti)
+	local kesto = aani and (aani.loppu or aani.pituus) or C.puheKesto(ev)
+	if ev.tekstitys ~= false then
+		M.sanoittain({ teksti = teksti, sanoittain = ev.sanoittain or 3, kesto = kesto, painotettu = true, paikka = ev.paikka or "ala",
+			koko = ev.koko, tyyli = ev.tyyli, vari = ev.vari, korostus = ev.korostus })
+	end
+end
+
+---------------------------------------------------------------- tilarivi (esim. puheiden lataus)
+-- vasempaan yläkulmaan; pystyruudussa mustan reunan päälle, joten se ei näy rajatussa videossa
+local tilaLabel
+function M.tila(teksti)
+	if not teksti then
+		if tilaLabel then tilaLabel:Destroy() tilaLabel = nil end
+		return
+	end
+	if not (tilaLabel and tilaLabel.Parent) then
+		if not C.ui.gui then return end
+		local l = Instance.new("TextLabel")
+		l.Name = "ElokuvaTila"
+		l.AutomaticSize = Enum.AutomaticSize.XY
+		l.Size = UDim2.fromOffset(0, 0)
+		l.Position = UDim2.fromOffset(10, 10)
+		l.BackgroundColor3 = Color3.new(0, 0, 0)
+		l.BackgroundTransparency = 0.25
+		l.TextColor3 = Color3.new(1, 1, 1)
+		l.Font = Enum.Font.GothamMedium
+		l.TextSize = 16
+		l.ZIndex = 60
+		local pad = Instance.new("UIPadding")
+		pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 8), UDim.new(0, 8)
+		pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 5), UDim.new(0, 5)
+		pad.Parent = l
+		l.Parent = C.ui.gui
+		tilaLabel = l
+	end
+	tilaLabel.Text = teksti
 end
 
 ---------------------------------------------------------------- häivytykset
@@ -805,8 +880,8 @@ local function chatPaneeli(ev)
 	local f = Instance.new("Frame")
 	f.Name = "Viestit"
 	f.AnchorPoint = Vector2.new(0.5, 0)
-	f.Position = UDim2.fromScale(0.5, ev.paikka == "keski" and 0.3 or 0.2)
-	f.Size = UDim2.new(0.86, 0, 0, h * 0.34)
+	f.Position = UDim2.fromScale(turva() and 0.46 or 0.5, ev.paikka == "keski" and 0.3 or 0.2)
+	f.Size = UDim2.new(turva() and 0.76 or 0.86, 0, 0, h * 0.34)
 	f.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
 	f.BackgroundTransparency = 0.08
 	f.ZIndex = 22
@@ -988,6 +1063,37 @@ function M.reaktio(m, ev, onLisa)
 	poppaa(l, (not onLisa and ev.kesto) or 1.2, true)
 end
 
+---------------------------------------------------------------- turva-alueen näyttö (asetukset.turvaalue = "nayta"; testiajoihin, poista ennen nauhoitusta)
+function M.turvaalue()
+	local f = Instance.new("Frame")
+	f.Name = "Turvaalue"
+	f.Size = UDim2.fromScale(1, 1)
+	f.BackgroundTransparency = 1
+	f.ZIndex = 39
+	f.Parent = C.ui.ruutu
+	for _, a in ipairs({
+		{ 0, 0.8, 1, 0.2, "YouTube: otsikko, kanava, musiikki" },
+		{ 0.86, 0.42, 0.14, 0.38, "tykkää\nkommentit\njaa" },
+		{ 0, 0, 1, 0.07, "haku ja valikko" },
+	}) do
+		local z = Instance.new("TextLabel")
+		z.Position = UDim2.fromScale(a[1], a[2])
+		z.Size = UDim2.fromScale(a[3], a[4])
+		z.BackgroundColor3 = Color3.fromRGB(255, 40, 40)
+		z.BackgroundTransparency = 0.72
+		z.BorderSizePixel = 0
+		z.Text = a[5]
+		z.TextColor3 = Color3.new(1, 1, 1)
+		z.TextScaled = true
+		z.TextTransparency = 0.3
+		z.Font = Enum.Font.GothamBold
+		z.ZIndex = 39
+		z.Parent = f
+		local r = Instance.new("UITextSizeConstraint") r.MaxTextSize = 22 r.Parent = z
+	end
+	return f
+end
+
 ---------------------------------------------------------------- init
 function M.init(c)
 	C = c
@@ -1014,6 +1120,7 @@ function M.init(c)
 
 	C.kun("aloita", function(kohtaus, as)
 		if as.otsikko then M.otsikko({ otsikko = as.otsikko, tyyli = as.otsikkotyyli }) end
+		if as.turvaalue == "nayta" then M.turvaalue() end
 	end)
 
 	C.kun("paivitys", function(dts, dt) paivitaViivat(dt) end)
@@ -1023,7 +1130,8 @@ function M.init(c)
 	C.parametrit({ "kesto", "paikka", "koko", "ylin", "pop", "tyyli", "kirjoitus", "vari", "tekstivari", "fontti",
 		"huuto", "ajatus", "tekstitys", "nimi", "voima", "heilu", "maara", "teksti", "siansaksa", "puoli", "sanoittain", "tahti", "korostus", "lahettaja", "oma" })
 
-	C.rekisteroiHahmo("puhu", function(m, ev) M.puhu(m, ev) end)
+	C.rekisteroiHahmo("puhu", function(m, ev, id, i, n) M.puhu(m, ev, i, n) end)
+	C.rekisteroi("kertoja", function(ev) M.kertoja(ev) end)
 	C.rekisteroiHahmo("esittely", function(m, ev) M.esittely(m, ev) end)
 	C.rekisteroiHahmo("reaktio", function(m, ev, id, i, n, onLisa) M.reaktio(m, ev, onLisa) end, { lisa = true })
 

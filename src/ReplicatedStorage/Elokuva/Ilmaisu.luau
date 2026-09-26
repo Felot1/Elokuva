@@ -652,8 +652,38 @@ function M.tavuta(teksti, tempo)
 	return tavut, t
 end
 
+-- puheen kesto ilman satunnaisuutta (aikajanan jalkeen-ajoitus ja tarkistus): tavu = s/tavu (oletus 0.12), tauot kuten tavutuksessa
+function M.arvioiKesto(teksti, tempo, tavu)
+	tempo = tempo or 1
+	local k = (tavu or 0.12) / 0.12
+	local puhdas = (tostring(teksti):gsub("<[^>]*>", ""))
+	local t = 0
+	for sana in puhdas:gmatch("%S+") do
+		local pieni = sana:lower()
+		if not utf8.len(pieni) then pieni = pieni:gsub("[\128-\255]", "") end
+		local tavuja, edel, kirjaimia = 0, false, 0
+		for _, c in utf8.codes(pieni) do
+			local ch = utf8.char(c)
+			local v = VOK[ch]
+			if v and not edel then tavuja += 1 end
+			edel = v ~= nil
+			if ch:match("%w") then kirjaimia += 1 end
+		end
+		if tavuja == 0 and kirjaimia > 0 then tavuja = 1 end
+		local painotus = sana:find("!", 1, true) ~= nil or (kirjaimia > 1 and sana:upper() == sana and sana:lower() ~= sana)
+		t += tavuja * 0.12 * (painotus and 1.15 or 1) * k / tempo
+		local tauko = 0.035
+		if sana:find("%.%.%.$") or sana:find("…$") then tauko = 0.38
+		elseif sana:find("[%.!%?]$") then tauko = 0.26
+		elseif sana:find("[,;:%-]$") then tauko = 0.13 end
+		if kirjaimia > 0 or tauko > 0.035 then t += tauko / tempo end
+	end
+	return t
+end
+
 -- tavutettu puhe: suu liikkuu tavujen tahdissa, pää nyökkii painotuksille. Palauttaa puheen keston.
--- o: tempo, maxKesto (puhe tiivistetään mahtumaan), huuto, tavut (valmiiksi lasketut)
+-- o: tempo, maxKesto (puhe tiivistetään mahtumaan), huuto, tavut (valmiiksi lasketut),
+--    verho = { 0..1, ... } (TTS-äänen voimakkuus verhoHz:n välein: suu aukeaa äänen mukaan)
 function M.puheTeksti(m, teksti, o)
 	o = o or {}
 	local tavut, kesto = o.tavut, nil
@@ -664,7 +694,8 @@ function M.puheTeksti(m, teksti, o)
 		for _, tv in ipairs(tavut) do tv.t *= k tv.d *= k end
 		kesto = o.maxKesto
 	end
-	puheet[m] = { tavut = tavut, alku = C.aika(), kesto = kesto, huuto = o.huuto, i = 1, siemen = math.random() * 100 }
+	puheet[m] = { tavut = tavut, alku = C.aika(), kesto = kesto, huuto = o.huuto, i = 1, siemen = math.random() * 100,
+		verho = o.verho, verhoHz = o.verhoHz or 30 }
 	local f = kasvo(m)
 	if f then f.puheLoppu = 0 end
 	return kesto, tavut
@@ -720,10 +751,13 @@ local function paivitaKasvot(dts)
 				if sy > 0 then arvot.EyesLookUp = math.clamp((arvot.EyesLookUp or 0) + sy, 0, 1) else arvot.EyesLookDown = math.clamp((arvot.EyesLookDown or 0) - sy, 0, 1) end
 			end
 			local p, tv, env = puheTila(m, nyt)
-			if tv then
-				f.leukaKohde = env * tv.auki * (p.huuto and 1.25 or 1)
-				f.suuVokaali = tv.v
-				if tv.p or tv.kys then
+			local verho = p and p.verho
+			-- TTS-puhe: suu aukeaa äänen voimakkuuden mukaan, suun muoto tulee tavujen vokaaleista
+			if verho then env = verho[math.floor((nyt - p.alku) * p.verhoHz) + 1] or 0 end
+			if tv or (verho and env > 0) then
+				f.leukaKohde = env * (tv and tv.auki or 0.8) * (p.huuto and 1.25 or 1)
+				f.suuVokaali = tv and tv.v or f.suuVokaali or "a"
+				if tv and (tv.p or tv.kys) then
 					local b = env * 0.55
 					for _, n in ipairs({ "LeftInnerBrowRaiser", "RightInnerBrowRaiser", "LeftOuterBrowRaiser", "RightOuterBrowRaiser" }) do
 						arvot[n] = math.clamp((arvot[n] or 0) + b, 0, 1)

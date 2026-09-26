@@ -279,7 +279,7 @@ function C.odota(s, reaali)
 end
 
 ---------------------------------------------------------------- koukut
-local HOOK = { paivitys = {}, kamera = {}, esisim = {}, jalkisim = {}, palauta = {}, valmistele = {}, aloita = {}, skaala = {} }
+local HOOK = { paivitys = {}, kamera = {}, esisim = {}, jalkisim = {}, palauta = {}, valmistele = {}, aloita = {}, skaala = {}, esilataa = {} }
 function C.kun(tyyppi, fn)
 	assert(HOOK[tyyppi], "tuntematon koukku " .. tostring(tyyppi))
 	table.insert(HOOK[tyyppi], fn)
@@ -375,7 +375,7 @@ end)
 
 ---------------------------------------------------------------- rekisteri ja jakelija
 local YLA, HAHMO = {}, {}
-local TUNNETUT = { t = true, hahmo = true, kombo = true, porrastus = true, hajonta = true }
+local TUNNETUT = { t = true, hahmo = true, kombo = true, porrastus = true, hajonta = true, jalkeen = true }
 local TARKISTAJAT = {}
 
 -- avaimet: merkkijono tai lista; ensimmäinen rivillä oleva avain käynnistää fn(ev, id)
@@ -456,6 +456,42 @@ local function kasittele(ev, id)
 	end
 end
 
+---------------------------------------------------------------- suhteellinen ajoitus
+-- t = "+0.5" / "-0.2": edellisen rivin (tiedostojärjestyksessä) ajasta. jalkeen = 0.3 (true = 0.25): kun kaikki
+-- edelliset repliikit (puhu/kertoja) ovat loppuneet, kuitenkin aikaisintaan edellisen rivin jälkeen; ohittaa t:n.
+
+-- repliikin kesto aikajanalle; Aani tarkentaa (TTS:n oikea pituus tai tavuarvio)
+function C.puheKesto(ev) return ev.kesto or 2 end
+
+-- palauttaa rivit t ratkaistuna numeroksi; muutetut rivit kopioidaan (kohtaustiedoston taulukoita ei muuteta)
+function C.ratkaiseAjat(tapahtumat)
+	local out = {}
+	local ed, puheLoppu = 0, nil
+	for i, ev in ipairs(tapahtumat) do
+		local t = ev.t
+		if ev.jalkeen ~= nil and ev.jalkeen ~= false then
+			t = math.max(puheLoppu or ed, ed) + (type(ev.jalkeen) == "number" and ev.jalkeen or 0.25)
+		elseif type(t) == "string" then
+			local d = tonumber((t:gsub("^%s*%+", "")))
+			if d then t = ed + d end
+		end
+		if t ~= ev.t then
+			ev = table.clone(ev)
+			ev.t = t
+		end
+		out[i] = ev
+		if type(t) == "number" then
+			ed = t
+			if ev.puhu ~= nil or ev.kertoja ~= nil then
+				local ok, d = pcall(C.puheKesto, ev)
+				local loppu = t + ((ok and type(d) == "number") and d or 2)
+				puheLoppu = math.max(puheLoppu or loppu, loppu)
+			end
+		end
+	end
+	return out
+end
+
 ---------------------------------------------------------------- kombot (Kirjasto.KOMBOT) avataan ennen ajoa
 local function laajenna(tapahtumat)
 	local out = {}
@@ -478,14 +514,15 @@ local function laajenna(tapahtumat)
 					end
 					if a ~= "dt" and v ~= nil then uusi[a] = v end
 				end
-				uusi.t = (ev.t or 0) + (osa.dt or 0)
+				-- virheellinen t (esim. t = "abc") siirtyy osille, jotta tarkistus huomaa sen
+				if ev.t == nil or type(ev.t) == "number" then uusi.t = (ev.t or 0) + (osa.dt or 0) else uusi.t = ev.t end
 				lisaa(uusi, n, syvyys + 1)
 			end
 		else
 			table.insert(out, { n = n, ev = ev })
 		end
 	end
-	for i, ev in ipairs(tapahtumat) do lisaa(ev, i, 0) end
+	for i, ev in ipairs(C.ratkaiseAjat(tapahtumat)) do lisaa(ev, i, 0) end
 	return out
 end
 C.laajenna = laajenna
@@ -539,6 +576,8 @@ end)
 
 ---------------------------------------------------------------- tarkistus (toimii myös Edit-tilassa)
 function E.tarkista(kohtaus, hiljaa)
+	-- asetukset vaikuttavat ajoitukseen (esim. TTS-puheen pituus), myös Edit-tilan tarkistuksessa
+	if kohtaus and kohtaus.asetukset then C.asetukset = kohtaus.asetukset end
 	local virheet = 0
 	local viestit = {}
 	local lista = laajenna((kohtaus and kohtaus.tapahtumat) or {})
@@ -550,7 +589,11 @@ function E.tarkista(kohtaus, hiljaa)
 			table.insert(viestit, s)
 			if not hiljaa then warn(s) end
 		end
-		if type(ev.t) ~= "number" then v("t puuttuu") end
+		if ev.t == nil then
+			v("t puuttuu (t = 1.5, t = \"+0.4\" tai jalkeen = 0.3)")
+		elseif type(ev.t) ~= "number" then
+			v("t = '" .. tostring(ev.t) .. "' ei kelpaa (käytä numeroa, \"+0.4\"/\"-0.2\" tai jalkeen = 0.3)")
+		end
 		for a in pairs(ev) do
 			if not TUNNETUT[a] then v("tuntematon avain '" .. tostring(a) .. "' (kirjoitusvirhe?)") end
 		end
@@ -661,6 +704,9 @@ end
 
 function E.aja(kohtaus)
 	C.ajoId += 1
+	local oma = C.ajoId
+	-- ei pysäytyksiä (asetukset.pysahdy, ElokuvaPysahdy) ennen kuin uusi ajo alkaa (esilataus voi kestää)
+	C.kaynnissa = false
 	local as = kohtaus.asetukset or {}
 	E.valmistele(kohtaus)
 	for _, tw in ipairs(tweenit) do tw.ohi = true end
@@ -674,13 +720,23 @@ function E.aja(kohtaus)
 		local ok, err = pcall(f)
 		if not ok then warn("Elokuva (palauta): " .. tostring(err)) end
 	end
+	-- esilataus (TTS-puheet): koukku saa odottaa, uusi käynnistys (R) keskeyttää odotuksen
+	for _, f in ipairs(HOOK.esilataa) do
+		local ok, err = pcall(f, kohtaus, as, oma)
+		if not ok then warn("Elokuva (esilataa): " .. tostring(err)) end
+		if oma ~= C.ajoId then return end
+	end
 	local virheet = E.tarkista(kohtaus)
 	if virheet > 0 then warn(("Elokuva: %d virhettä, virheelliset rivit ohitetaan"):format(virheet)) end
 	for _, f in ipairs(HOOK.aloita) do
 		local ok, err = pcall(f, kohtaus, as)
 		if not ok then warn("Elokuva (aloita): " .. tostring(err)) end
 	end
-	local lista = laajenna(kohtaus.tapahtumat or {})
+	local lista = {}
+	for _, x in ipairs(laajenna(kohtaus.tapahtumat or {})) do
+		-- virheellinen t (merkkijono, jota ei voi tulkita) ohitetaan; tarkistus varoitti jo
+		if x.ev.t == nil or type(x.ev.t) == "number" then table.insert(lista, x) end
+	end
 	table.sort(lista, function(a, b)
 		local ta, tb = a.ev.t or 0, b.ev.t or 0
 		if ta == tb then return a.n < b.n end

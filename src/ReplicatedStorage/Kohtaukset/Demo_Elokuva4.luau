@@ -127,6 +127,21 @@ L({
 	{ t = 46.2, viesti = "your school called.", lahettaja = "Mom" },
 	{ t = 47.4, viestit = false },
 	{ t = 47.6, haivytys = "mustaan", kesto = 0.8 },
+
+	-- v4.4: oikea puhe (TTS, rivikohtaiset äänet), jalkeen-ajoitus, kertoja, puhelinsuodin, vertigo, tekstitys sanoittain
+	{ t = 48.6, hahmo = "Max", siirra = "Alku" },
+	{ t = 48.6, hahmo = "Max", ilme = "normaali" },
+	{ t = 48.6, kamera = { kohde = "Max", rajaus = "puoli", kulma = "vino" } },
+	{ t = 48.7, haivytys = "auki", kesto = 0.4 },
+	{ t = 48.8, kertoja = "This is Max. Today he got a real voice.", tts = "juontaja" },
+	{ jalkeen = 0.3, hahmo = "Max", puhu = "Wait... I can TALK now?!", tts = "us_mies", ilme = "yllattynyt" },
+	{ t = "+0", hahmo = "Max", ele = "selittaa" },
+	{ jalkeen = 0.2, kamera = { kohde = "Max", rajaus = "lahi", kulma = "edesta" }, vertigo = 1.8, kesto = 1.4 },
+	{ t = "+0", hahmo = "Max", ilme = "shokki" },
+	{ t = "+1.6", hahmo = "Max2_1", puhu = "Bro, you always could.", tts = "sigma", suodin = "puhelin" },
+	{ jalkeen = 0.3, hahmo = "Max", puhu = "Hehe... oops 💀", lausu = "Hehe... oops", tts = "orava", tekstitys = "sanoittain" },
+	{ jalkeen = 0.2, hahmo = "Max", ilme = "nolo", reaktio = "hiki" },
+	{ t = "+1", haivytys = "mustaan", kesto = 0.8 },
 })
 
 return {

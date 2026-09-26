@@ -110,6 +110,16 @@ Loppu: joko punchline + `meemiloppu` tai looppi alkukuvaan (sama kulma ja ilme).
 - CapCut: vie 1080p 60 fps.
 - Kuvaa ilman hidastusta: kohtauskello hoitaa hidastukset (`hidastus`), jolloin liike pysyy sulavana.
 
+## Puhe ääneen (Robloxin TTS)
+
+Roblox julkaisi tekstistä puheeksi -rajapinnan (`AudioTextToSpeech`) vuonna 2025: 11 englanninkielistä ääntä (brittiläinen, amerikkalainen ja australialainen mies ja nainen, kaksi retroääntä ja juontaja). Elokuva käyttää sitä `tts`-avaimella. Hyvä tietää:
+- Ääni on hieman konemainen. Se sopii meemeihin (vrt. TikTokin TTS-ääni), mutta tunteikkaaseen sad storyyn oma voiceover editissä voi olla parempi.
+- Hahmoäänet tehdään sävelellä ja tempolla: `sigma` (matala, hidas: itsevarma repliikki), `orava` (kimeä, nopea: nolous, paniikki), `hirvio`, `lapsi`, `vanhus`. Äänen vaihto kesken videon (`tts = "sigma"` yhdelle repliikille) on meemikeino sinänsä.
+- Hidastus (`hidastus = 0.3`) madaltaa ja venyttää puhetta ("nooooo"-efekti).
+- Puhelu: `suodin = "puhelin"` ja `viesti`-näkymä. Sisäinen ääni: `ajatus = true` (kaiku).
+- Pidä repliikit lyhyinä (yksi ajatus). Kirjoita slangi kuplaan ja selkeä muoto `lausu`-avaimeen, jos TTS lukisi sen oudosti.
+- Latausraja: Roblox sallii noin 1 + 6 × pelaajamäärä latausta minuutissa, joten pitkä dialogi latautuu Studiossa ensimmäisellä kerralla hitaasti.
+
 ## Äänet editissä (CapCut)
 
 Hae äänet mieluiten näistä (lisenssi kunnossa Shortsissa):
@@ -137,7 +147,7 @@ Hae äänet mieluiten näistä (lisenssi kunnossa Shortsissa):
 | Rakastuminen | romantic harp, heartbeat |
 | Pysäytyskuva / loppu | record scratch freeze frame |
 | Aikahyppy | time skip transition sound |
-| Puhe (jos ei siansaksaa) | gibberish talking sound, animal crossing voice |
+| Puhe (jos ei siansaksaa eikä TTS:ää) | gibberish talking sound, animal crossing voice |
 | Taustat | classroom ambience, city ambience, office ambience, night crickets, rain ambience |
 | Musiikki | funny background music no copyright, sneaky music, tension music |
 

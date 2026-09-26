@@ -367,6 +367,38 @@ K.PUHEAANET = {
 -- oletusäänet, joista hahmolle valitaan nimen perusteella oma (sävel vaihtelee hahmoittain)
 K.PUHEAANI_OLETUS = { "piippi", "matala" }
 
+---------------------------------------------------------------- TTS-ÄÄNET (oikea puhe: asetukset.tts / rivillä tts = "nimi"; Robloxin AudioTextToSpeech)
+-- id = Robloxin VoiceId, savel = sävelsiirto puolisävelaskelina (-12..12), nopeus = puhenopeus (0.5..2), voimakkuus (0..3)
+K.TTS_AANET = {
+	brit_mies = { id = "1" }, brit_nainen = { id = "2" },
+	us_mies = { id = "3" }, us_nainen = { id = "4" }, us_mies2 = { id = "5" }, us_nainen2 = { id = "6" },
+	aus_mies = { id = "7" }, aus_nainen = { id = "8" },
+	retro = { id = "9" }, retro2 = { id = "10" }, juontaja = { id = "11" },
+	-- hahmoäänet (sävel ja tempo muutettu)
+	lapsi = { id = "4", savel = 4, nopeus = 1.08 },
+	poika = { id = "5", savel = 3, nopeus = 1.05 },
+	tytto = { id = "6", savel = 3, nopeus = 1.05 },
+	vanhus = { id = "1", savel = -3, nopeus = 0.85 },
+	sigma = { id = "3", savel = -5, nopeus = 0.9 },
+	orava = { id = "6", savel = 9, nopeus = 1.25 },
+	hirvio = { id = "5", savel = -10, nopeus = 0.8 },
+	robotti = { id = "9", nopeus = 0.95 },
+}
+-- asetukset.tts = true: hahmot saavat eri äänet tässä järjestyksessä (ensimmäisestä puhujasta alkaen)
+K.TTS_OLETUS = { "us_mies", "us_nainen", "brit_mies", "brit_nainen", "us_mies2", "us_nainen2", "aus_mies", "aus_nainen" }
+K.TTS_KERTOJA = "juontaja"
+
+---------------------------------------------------------------- ÄÄNISUOTIMET (suodin = "nimi"): puheen efektiketju Robloxin Audio*-efekteillä
+K.AANISUOTIMET = {
+	puhelin = { { "AudioEqualizer", { LowGain = -40, MidGain = 3, HighGain = -30, MidRange = NumberRange.new(400, 3200) } }, { "AudioDistortion", { Level = 0.2 } } },
+	radio = { { "AudioEqualizer", { LowGain = -40, MidGain = 6, HighGain = -24, MidRange = NumberRange.new(600, 2600) } }, { "AudioDistortion", { Level = 0.5 } } },
+	megafoni = { { "AudioEqualizer", { LowGain = -30, MidGain = 8, HighGain = -12, MidRange = NumberRange.new(800, 3500) } }, { "AudioDistortion", { Level = 0.75 } } },
+	kaiku = { { "AudioEcho", { DelayTime = 0.24, Feedback = 0.45, DryLevel = 0, WetLevel = -3 } } },
+	halli = { { "AudioReverb", { DecayTime = 2.8, DryLevel = 0, WetLevel = -2 } } },
+	ajatus = { { "AudioReverb", { DecayTime = 1.4, DryLevel = -1, WetLevel = -5 } } },
+	robotti = { { "AudioFlanger", { Depth = 0.8, Mix = 0.7, Rate = 2 } }, { "AudioDistortion", { Level = 0.15 } } },
+}
+
 ---------------------------------------------------------------- FILTTERIT (ColorCorrection + lisät)
 K.FILTTERIT = {
 	normaali = {},

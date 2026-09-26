@@ -1115,9 +1115,10 @@ function T.kohtaus(nimi, lahde)
 end
 
 ---------------------------------------------------------------- kohtauspohjat (käsikirjoitusrakenne valmiina, vaihda repliikit)
--- T.pohja(tyyppi, nimi, { hahmot = {"A","B","C"}, otsikko = "..." }) -> kirjoittaa Kohtaukset.<nimi> ja palauttaa lähteen
+-- T.pohja(tyyppi, nimi, { hahmot = {"A","B","C"}, otsikko = "...", tts = true|"aani" }) -> kirjoittaa Kohtaukset.<nimi> ja palauttaa lähteen
+-- tts = true: oikea puhe (Robloxin TTS, siansaksa jää varalle, jos lataus ei onnistu)
 -- tyypit: pov_koulu, odotus_todellisuus, dialogi, sad_story, reaktio (lopputulos ensin + takauma), haaste (3 yritystä). {A}/{B}/{C} korvataan hahmojen nimillä.
-local ASETUKSET = 'pystyruutu = true, aloitaMustasta = true, valaistus = "%s", kasvovalot = true, kasivara = 0.25,\n\t\tsiansaksa = true, kuuntelijat = true, automaattikamera = true, elavakamera = true, puhe_eleet = true, otsikko = "%s"'
+local ASETUKSET = 'pystyruutu = true, aloitaMustasta = true, valaistus = "%s", kasvovalot = true, kasivara = 0.25, turvaalue = true,\n\t\tsiansaksa = true, kuuntelijat = true, automaattikamera = true, elavakamera = true, puhe_eleet = true, otsikko = "%s"%s'
 local POHJAT = {
 	pov_koulu = { valaistus = "sisatila", otsikko = "POV: you didn't do the homework 💀", rivit = [==[
 		-- KOUKKU 0–2 s: lähikuva + tekstitys
@@ -1173,19 +1174,20 @@ local POHJAT = {
 		{ t = 13.4, haivytys = "mustaan", kesto = 0.6 },]==] },
 	dialogi = { valaistus = "elokuva", otsikko = "When your friend says...", rivit = [==[
 		-- automaattikamera leikkaa puhujaan; lisää reaktiot väleihin
+		-- jalkeen = alkaa, kun edellinen repliikki on loppunut; t = "+0.8" = edellisestä rivistä (ajat mukautuvat repliikkien pituuteen)
 		{ t = 0, kamera = { kohde = "{A}", rajaus = "puoli", kulma = "vino" } },
 		{ t = 0.1, haivytys = "auki", kesto = 0.3 },
 		{ t = 0.3, hahmo = "{A}", puhu = "Line 1 (hook question?)" },
-		{ t = 0.3, hahmo = "{A}", ele = "selittaa" },
-		{ t = 2.6, hahmo = "{B}", puhu = "Line 2" },
-		{ t = 4.6, hahmo = "{A}", puhu = "Line 3 (twist!)" },
-		{ t = 6.4, kombo = "tajuaa", hahmo = "{B}" },
-		{ t = 7.2, hahmo = "{B}", puhu = "Line 4..." },
-		{ t = 9.2, kombo = "hammennys", hahmo = "{A}" },
-		{ t = 10.2, hahmo = "{A}", puhu = "PUNCHLINE!", huuto = true },
-		{ t = 12.0, kamera = { kohde = "{B}", rajaus = "erlahi", kulma = "edesta" } },
-		{ t = 12.4, hahmo = "{B}", ilme = "bruh", katse = "kamera" },
-		{ t = 13.6, kombo = "meemiloppu", emoji = "😐", kesto = 2 },]==] },
+		{ t = "+0", hahmo = "{A}", ele = "selittaa" },
+		{ jalkeen = 0.4, hahmo = "{B}", puhu = "Line 2" },
+		{ jalkeen = 0.4, hahmo = "{A}", puhu = "Line 3 (twist!)" },
+		{ jalkeen = 0.2, kombo = "tajuaa", hahmo = "{B}" },
+		{ t = "+0.8", hahmo = "{B}", puhu = "Line 4..." },
+		{ jalkeen = 0.2, kombo = "hammennys", hahmo = "{A}" },
+		{ t = "+1", hahmo = "{A}", puhu = "PUNCHLINE!", huuto = true },
+		{ jalkeen = 0.4, kamera = { kohde = "{B}", rajaus = "erlahi", kulma = "edesta" } },
+		{ t = "+0.4", hahmo = "{B}", ilme = "bruh", katse = "kamera" },
+		{ t = "+1.2", kombo = "meemiloppu", emoji = "😐", kesto = 2 },]==] },
 	reaktio = { valaistus = "sisatila", otsikko = "When you see your test score 💀", rivit = [==[
 		-- KOUKKU: reaktio ensin (lopputulos heti), sitten syy
 		{ t = 0, kamera = { kohde = "{A}", rajaus = "erlahi", kulma = "edesta" } },
@@ -1281,7 +1283,8 @@ function T.pohja(tyyppi, nimi, opt)
 	local rivit = P.rivit:gsub("{A}", h[1] or "A"):gsub("{B}", h[2] or h[1] or "B"):gsub("{C}", h[3] or h[2] or "C")
 	if opt.alkurivit then rivit = opt.alkurivit .. "\n" .. rivit end
 	local lahde = "-- Pohja: " .. tyyppi .. ". Vaihda repliikit, pisteet (PISTE0/PISTE1) ja ajat. Rakenne: koukku, tilanne, käänne, eskalaatio, punchline.\n"
-		.. "return {\n\tasetukset = { " .. ASETUKSET:format(opt.valaistus or P.valaistus, opt.otsikko or P.otsikko) .. " },\n"
+		.. "return {\n\tasetukset = { " .. ASETUKSET:format(opt.valaistus or P.valaistus, opt.otsikko or P.otsikko,
+			opt.tts and (", tts = " .. (type(opt.tts) == "string" and ('"' .. opt.tts .. '"') or "true")) or "") .. " },\n"
 		.. "\ttapahtumat = {\n" .. rivit .. "\n\t},\n}\n"
 	T.kohtaus(nimi, lahde)
 	return lahde
@@ -1290,7 +1293,7 @@ end
 ---------------------------------------------------------------- uusi video yhdellä kutsulla
 -- T.uusiVideo(nimi, { lavaste = "luokka"|"makuuhuone"|"olohuone"|"keittio"|"vessa"|"toimisto"|"puisto"|"koulunpiha"|"katu",
 --   pohja = "pov_koulu"|"odotus_todellisuus"|"dialogi"|"sad_story", hahmot = { {"Max", "Kettu"}, {"Opettaja", 123456} },
---   paikat = {"Paikka5", "Taulu"} (valinnainen), valaistus = "sisatila", arkistoi = "VanhaVideo", otsikko })
+--   paikat = {"Paikka5", "Taulu"} (valinnainen), valaistus = "sisatila", arkistoi = "VanhaVideo", otsikko, tts = true })
 -- -> arkistoi vanhan, rakentaa lavasteen, valaisee, sijoittaa hahmot pisteisiin (istuvat tuoleille), kirjoittaa kohtauksen rungon.
 local OLETUSPAIKAT = {
 	luokka = { "Paikka5", "Taulu", "Paikka4", "Paikka6", "Paikka2" }, makuuhuone = { "Keski", "Ovi", "Sanky" }, olohuone = { "Sohva", "TV", "Keski" },
@@ -1329,7 +1332,7 @@ function T.uusiVideo(nimi, opt)
 			end
 		end
 	end
-	T.pohja(opt.pohja or "dialogi", nimi, { hahmot = nimet, otsikko = opt.otsikko, alkurivit = #alku > 0 and table.concat(alku, "\n") or nil })
+	T.pohja(opt.pohja or "dialogi", nimi, { hahmot = nimet, otsikko = opt.otsikko, tts = opt.tts, alkurivit = #alku > 0 and table.concat(alku, "\n") or nil })
 	T.valitse(nimi)
 	local n, viestit = T.tarkista(nimi)
 	return T.yhteenveto() .. ("\nKohtaus %s: %d virhettä\n"):format(nimi, n) .. table.concat(viestit, "\n")
@@ -1345,6 +1348,7 @@ end
 local TextService = game:GetService("TextService")
 local RUUTU = Vector2.new(1080, 1920)
 local TEKSTIPAIKAT = { ylin = 0.075, yla = 0.165, keski = 0.5, ala = 0.78, alin = 0.88 }
+local TEKSTIPAIKAT_TURVA = { ylin = 0.1, yla = 0.175, keski = 0.5, ala = 0.7, alin = 0.76 }
 
 local function tekstiKorkeus(teksti, koko, fontti, leveys)
 	local puhdas = tostring(teksti):gsub("<[^>]*>", "")
@@ -1358,21 +1362,29 @@ local function asettelu(E, kohtaus)
 	local out = {}
 	local function vv(t, s) table.insert(out, ("VAROITUS t=%.1f: %s"):format(t or 0, s)) end
 	local W, H = RUUTU.X, RUUTU.Y
-	local lista = C.laajenna(kohtaus.tapahtumat or {})
+	local lista = {}
+	for _, x in ipairs(C.laajenna(kohtaus.tapahtumat or {})) do
+		if x.ev.t == nil or type(x.ev.t) == "number" then table.insert(lista, x) end
+	end
 	table.sort(lista, function(a, b) return (a.ev.t or 0) < (b.ev.t or 0) end)
 	local as = kohtaus.asetukset or {}
+	C.asetukset = as
+	local turva = as.turvaalue
 	local function tarkistaTeksti(t, teksti, tyyliNimi, koko, paikka, mika)
 		local ty = K.TEKSTITYYLIT[tyyliNimi or "tiktok"] or K.TEKSTITYYLIT.tiktok
 		local ts = H * 0.036 * (koko or 1) * (ty.koko or 1)
 		local sk = math.max(1, ts / 100)
 		local tt = ty.isot and tostring(teksti):upper() or teksti
-		local h = tekstiKorkeus(tt, math.min(ts, 100), ty.fontti or "GothamBold", W * 0.88 / sk) * sk
+		local h = tekstiKorkeus(tt, math.min(ts, 100), ty.fontti or "GothamBold", W * (turva and 0.74 or 0.88) / sk) * sk
 		local rivit = math.floor(h / (ts * 1.15) + 0.5)
-		local y = (type(paikka) == "number" and paikka or TEKSTIPAIKAT[paikka or ty.paikka or "ala"] or 0.78) * H
+		local nimi = paikka or ty.paikka or "ala"
+		local y = (type(nimi) == "number" and nimi or (turva and TEKSTIPAIKAT_TURVA[nimi]) or TEKSTIPAIKAT[nimi] or 0.78) * H
 		if y - h / 2 < H * 0.02 or y + h / 2 > H * 0.98 then
 			vv(t, mika .. " menee ruudun yli (" .. rivit .. " riviä): lyhennä, pienennä kokoa tai siirrä")
 		elseif rivit > 3 then
 			vv(t, mika .. " on " .. rivit .. " riviä: shortseissa max 2–3 riviä kerrallaan")
+		elseif y + h / 2 > H * (turva and 0.8 or 0.84) then
+			vv(t, mika .. " jää YouTube Shortsin alareunan tekstien alle: siirrä ylemmäs" .. (turva and "" or " tai laita asetukset.turvaalue = true"))
 		end
 	end
 	if as.otsikko then tarkistaTeksti(0, as.otsikko, as.otsikkotyyli, 1, "yla", "otsikko") end
@@ -1408,11 +1420,15 @@ local function asettelu(E, kohtaus)
 			tarkistaTeksti(t, ev.teksti, ev.tyyli, ev.koko, ev.paikka, "teksti \"" .. ev.teksti:sub(1, 30) .. "\"")
 		end
 		if type(ev.otsikko) == "string" then tarkistaTeksti(t, ev.otsikko, ev.tyyli, ev.koko, ev.paikka or "yla", "otsikko") end
-		if ev.puhu and not ev.tekstitys then
+		local tekstitys = ev.tekstitys
+		if tekstitys == nil then tekstitys = as.tekstitys end
+		if ev.puhu and tekstitys == "sanoittain" then
+			-- sanoittainen tekstitys: näkyvissä max 3 sanaa, ei tarkistettavaa
+		elseif ev.puhu and not tekstitys then
 			local fs = H * 0.03 * (ev.huuto and 1.3 or 1) * (ev.koko or 1)
 			local h = tekstiKorkeus(ev.puhu, fs, ev.huuto and "GothamBlack" or "GothamBold", W * 0.7) + fs * 0.98
 			if h > H * 0.3 then vv(t, "puhekupla \"" .. tostring(ev.puhu):sub(1, 30) .. "\" on liian pitkä: jaa kahteen repliikkiin") end
-		elseif ev.puhu and ev.tekstitys then
+		elseif ev.puhu and tekstitys then
 			tarkistaTeksti(t, ev.puhu, "tekstitys", nil, nil, "tekstitys")
 		end
 		if type(ev.kamera) == "string" and kamerat and kamerat:FindFirstChild(ev.kamera) then
@@ -1448,6 +1464,57 @@ local function asettelu(E, kohtaus)
 				end
 				sij[ev.hahmo] = { prev, jalat }
 			end
+		end
+	end
+	-- oikea puhe (TTS): päällekkäiset repliikit, liian pitkät tekstit ja hahmojen äänet
+	local A = C.Aani
+	if A and A.ttsKaytossa then
+		local puheet = {}
+		for _, x in ipairs(lista) do
+			local ev = x.ev
+			local teksti = (ev.puhu ~= nil and ev.hahmo ~= nil) and ev.puhu or ev.kertoja
+			if teksti ~= nil and A.ttsKaytossa(ev) then
+				local lt = A.lausuttava(ev, teksti)
+				if lt then
+					local okk, d = pcall(C.puheKesto, ev)
+					local kuka = ev.puhu == nil and "kertoja" or (type(ev.hahmo) == "table" and table.concat(ev.hahmo, "+") or tostring(ev.hahmo))
+					table.insert(puheet, { t = ev.t or 0, loppu = (ev.t or 0) + (okk and d or 2), kuka = kuka })
+					local pituus = utf8.len(type(ev.lausu) == "string" and ev.lausu or tostring(teksti)) or 0
+					if pituus > 300 then vv(ev.t, "repliikki on yli 300 merkkiä: TTS lukee vain alun (jaa kahteen)") end
+				end
+			end
+		end
+		for i = 2, #puheet do
+			local a, b = puheet[i - 1], puheet[i]
+			if b.t < a.loppu - 0.15 then
+				vv(b.t, ("repliikit menevät päällekkäin: %s (t=%.1f, n. %.1f s) ja %s – käytä jalkeen = 0.3"):format(a.kuka, a.t, a.loppu - a.t, b.kuka))
+			end
+		end
+		if #puheet > 0 then
+			local nahty, aanet = {}, {}
+			for _, x in ipairs(lista) do
+				local ev = x.ev
+				if (ev.puhu ~= nil or ev.kertoja ~= nil) and A.ttsKaytossa(ev) then
+					local nimet = ev.puhu == nil and { "kertoja" } or (type(ev.hahmo) == "table" and ev.hahmo or { ev.hahmo })
+					for _, n in ipairs(nimet) do
+						n = tostring(n)
+						if not nahty[n] and n:sub(-1) ~= "*" then
+							nahty[n] = true
+							local ok, s = pcall(A.ttsAani, n, {})
+							if ok then
+								local nimi = s.id
+								for k, v in pairs(K.TTS_AANET) do
+									if v.id == s.id and (v.savel or 0) == s.savel and (v.nopeus or 1) == s.nopeus then nimi = k break end
+								end
+								table.insert(aanet, n .. " = " .. nimi)
+							else
+								table.insert(out, "VAROITUS: asetukset.tts: " .. tostring(s))
+							end
+						end
+					end
+				end
+			end
+			table.insert(out, "INFO: puheäänet (TTS): " .. table.concat(aanet, ", ") .. ". Vaihda: asetukset.tts = { Nimi = \"us_nainen\" }")
 		end
 	end
 	return out
@@ -1488,6 +1555,8 @@ function T.aanilista(nimi)
 	if not ms then error("kohtausta '" .. tostring(nimi) .. "' ei löydy") end
 	local kohtaus = require(ms:Clone())
 	local as = kohtaus.asetukset or {}
+	local E = T.elokuva()
+	E.C.asetukset = as
 	local rivit, nahty = {}, {}
 	local function lisaa(t, kohta, sanat)
 		local avain = ("%.1f|%s"):format(t, sanat)
@@ -1502,8 +1571,8 @@ function T.aanilista(nimi)
 	table.insert(tausta, "musiikki: funny background music no copyright / sneaky music / tension music tunnelman mukaan")
 	local hahmo = function(ev) return type(ev.hahmo) == "string" and ev.hahmo or "hahmot" end
 	local puhujat = {}
-	for _, ev in ipairs(kohtaus.tapahtumat or {}) do
-		local t = ev.t or 0
+	for _, ev in ipairs(E.C.ratkaiseAjat(kohtaus.tapahtumat or {})) do
+		local t = tonumber(ev.t) or 0
 		local V = AANIVIHJEET
 		if ev.kombo and V.kombo[ev.kombo] then lisaa(t, (ev.hahmo and (ev.hahmo .. ": ") or "") .. ev.kombo, V.kombo[ev.kombo]) end
 		if ev.reaktio ~= nil and V.reaktio[ev.reaktio] then lisaa(t, hahmo(ev) .. " reagoi " .. tostring(ev.reaktio), V.reaktio[ev.reaktio])
@@ -1523,7 +1592,7 @@ function T.aanilista(nimi)
 		if ev.efekti == "iskuruutu" then lisaa(t, "iskuruutu", "anime impact hit, heavy punch") end
 		if ev.ota then lisaa(t, hahmo(ev) .. " ottaa: " .. tostring(ev.ota), "item pickup sound") end
 		if ev.kavelytyyli == "hiipii" then lisaa(t, hahmo(ev) .. " hiipii", "sneaky music, tiptoe sound") end
-		if ev.puhu and not ev.ajatus and not as.siansaksa then
+		if ev.puhu and not ev.ajatus and not as.siansaksa and not E.C.Aani.ttsKaytossa(ev) then
 			local h = hahmo(ev)
 			if not puhujat[h] then
 				puhujat[h] = true
@@ -1549,7 +1618,17 @@ function T.tarkista(nimi)
 	local ok2, varoitukset = pcall(asettelu, E, kohtaus)
 	for _, v in ipairs(ok2 and varoitukset or { "VAROITUS: asettelun tarkistus epäonnistui: " .. tostring(varoitukset) }) do table.insert(viestit, v) end
 	local pituus = 0
-	for _, x in ipairs(E.C.laajenna(kohtaus.tapahtumat or {})) do pituus = math.max(pituus, (x.ev.t or 0) + (x.ev.kesto or 0)) end
+	for _, x in ipairs(E.C.laajenna(kohtaus.tapahtumat or {})) do
+		local ev = x.ev
+		if type(ev.t) == "number" then
+			local d = ev.kesto or 0
+			if ev.puhu ~= nil or ev.kertoja ~= nil then
+				local okk, pk = pcall(E.C.puheKesto, ev)
+				if okk then d = math.max(d, pk) end
+			end
+			pituus = math.max(pituus, ev.t + d)
+		end
+	end
 	return n, viestit, pituus
 end
 
