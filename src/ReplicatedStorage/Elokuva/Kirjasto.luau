@@ -300,6 +300,57 @@ K.TEKSTITYYLIT = {
 	uutinen = { fontti = "GothamBlack", vari = VALK, tausta = Color3.fromRGB(200, 20, 30), paikka = "ala", koko = 0.9, isot = true },
 }
 
+---------------------------------------------------------------- VALAISTUKSET (asetukset.valaistus / valaistus = "nimi", kesto)
+-- Lighting-ominaisuudet + atmosfaari, bloom, auringonsateet ja savy (ColorCorrection). Värit {r,g,b}.
+local function valaistus(v, atm, bloom, sateet, savy) v.atmosfaari, v.bloom, v.auringonsateet, v.savy = atm, bloom, sateet, savy return v end
+K.VALAISTUKSET = {
+	elokuva = valaistus({ ClockTime = 15.2, Brightness = 2.4, Ambient = { 72, 74, 86 }, OutdoorAmbient = { 125, 128, 142 }, ExposureCompensation = 0.1,
+		EnvironmentDiffuseScale = 0.7, EnvironmentSpecularScale = 0.7, ShadowSoftness = 0.2, GeographicLatitude = 38 },
+		{ Density = 0.28, Haze = 1.1, Glare = 0.25, Offset = 0.15, Color = { 205, 214, 228 }, Decay = { 110, 116, 132 } },
+		{ Intensity = 0.5, Size = 28, Threshold = 1.5 }, { Intensity = 0.06, Spread = 0.7 },
+		{ Brightness = 0.02, Contrast = 0.14, Saturation = 0.12, TintColor = { 255, 249, 242 } }),
+	aurinkoinen = valaistus({ ClockTime = 13, Brightness = 3, Ambient = { 90, 90, 95 }, OutdoorAmbient = { 140, 140, 150 }, ExposureCompensation = 0,
+		EnvironmentDiffuseScale = 0.8, EnvironmentSpecularScale = 0.8, ShadowSoftness = 0.15, GeographicLatitude = 30 },
+		{ Density = 0.22, Haze = 0.6, Glare = 0.1, Offset = 0.1, Color = { 200, 220, 245 }, Decay = { 120, 140, 170 } },
+		{ Intensity = 0.4, Size = 24, Threshold = 1.8 }, { Intensity = 0.04, Spread = 0.6 },
+		{ Brightness = 0.02, Contrast = 0.1, Saturation = 0.22, TintColor = { 255, 255, 250 } }),
+	ilta = valaistus({ ClockTime = 17.7, Brightness = 2.2, Ambient = { 90, 70, 70 }, OutdoorAmbient = { 150, 115, 100 }, ExposureCompensation = 0.15,
+		EnvironmentDiffuseScale = 0.6, EnvironmentSpecularScale = 0.8, ShadowSoftness = 0.3, GeographicLatitude = 45 },
+		{ Density = 0.35, Haze = 1.8, Glare = 0.6, Offset = 0.2, Color = { 255, 196, 150 }, Decay = { 180, 100, 90 } },
+		{ Intensity = 0.8, Size = 32, Threshold = 1.3 }, { Intensity = 0.14, Spread = 0.9 },
+		{ Brightness = 0.02, Contrast = 0.15, Saturation = 0.18, TintColor = { 255, 232, 210 } }),
+	yo = valaistus({ ClockTime = 0.5, Brightness = 1.2, Ambient = { 45, 52, 78 }, OutdoorAmbient = { 60, 70, 110 }, ExposureCompensation = 0.25,
+		EnvironmentDiffuseScale = 0.4, EnvironmentSpecularScale = 0.6, ShadowSoftness = 0.35, GeographicLatitude = 40 },
+		{ Density = 0.35, Haze = 1.2, Glare = 0, Offset = 0.1, Color = { 90, 105, 150 }, Decay = { 40, 50, 80 } },
+		{ Intensity = 1, Size = 30, Threshold = 1.1 }, nil,
+		{ Brightness = 0, Contrast = 0.15, Saturation = -0.1, TintColor = { 215, 225, 255 } }),
+	sisatila = valaistus({ Brightness = 1.6, Ambient = { 105, 98, 92 }, OutdoorAmbient = { 110, 108, 115 }, ExposureCompensation = 0.1,
+		EnvironmentDiffuseScale = 0.5, EnvironmentSpecularScale = 0.5, ShadowSoftness = 0.45 },
+		{ Density = 0.2, Haze = 0.3, Glare = 0, Offset = 0, Color = { 220, 215, 205 }, Decay = { 150, 140, 130 } },
+		{ Intensity = 0.45, Size = 26, Threshold = 1.4 }, nil,
+		{ Brightness = 0.02, Contrast = 0.12, Saturation = 0.1, TintColor = { 255, 246, 235 } }),
+	studio = valaistus({ ClockTime = 12, Brightness = 2.6, Ambient = { 125, 125, 130 }, OutdoorAmbient = { 150, 150, 155 }, ExposureCompensation = 0.05,
+		EnvironmentDiffuseScale = 1, EnvironmentSpecularScale = 0.6, ShadowSoftness = 0.6, GeographicLatitude = 20 },
+		{ Density = 0.15, Haze = 0, Glare = 0, Offset = 0, Color = { 230, 235, 240 }, Decay = { 190, 195, 205 } },
+		{ Intensity = 0.3, Size = 24, Threshold = 2 }, nil,
+		{ Brightness = 0.03, Contrast = 0.08, Saturation = 0.2, TintColor = { 255, 255, 255 } }),
+	pilvinen = valaistus({ ClockTime = 11, Brightness = 1.4, Ambient = { 100, 104, 110 }, OutdoorAmbient = { 135, 140, 148 }, ExposureCompensation = 0.1,
+		EnvironmentDiffuseScale = 0.9, EnvironmentSpecularScale = 0.3, ShadowSoftness = 0.9, GeographicLatitude = 50 },
+		{ Density = 0.4, Haze = 2.5, Glare = 0, Offset = 0.3, Color = { 190, 195, 200 }, Decay = { 150, 155, 160 } },
+		{ Intensity = 0.25, Size = 24, Threshold = 2 }, nil,
+		{ Brightness = 0, Contrast = 0.08, Saturation = -0.15, TintColor = { 240, 245, 255 } }),
+	kauhu = valaistus({ ClockTime = 0, Brightness = 0.6, Ambient = { 28, 32, 34 }, OutdoorAmbient = { 35, 42, 45 }, ExposureCompensation = 0,
+		EnvironmentDiffuseScale = 0.2, EnvironmentSpecularScale = 0.8, ShadowSoftness = 0.1, GeographicLatitude = 40 },
+		{ Density = 0.5, Haze = 2.2, Glare = 0, Offset = 0.05, Color = { 70, 85, 80 }, Decay = { 20, 30, 28 } },
+		{ Intensity = 0.9, Size = 36, Threshold = 1 }, nil,
+		{ Brightness = -0.02, Contrast = 0.25, Saturation = -0.45, TintColor = { 215, 240, 225 } }),
+	neon = valaistus({ ClockTime = 22, Brightness = 1, Ambient = { 60, 40, 90 }, OutdoorAmbient = { 70, 50, 110 }, ExposureCompensation = 0.3,
+		EnvironmentDiffuseScale = 0.5, EnvironmentSpecularScale = 1, ShadowSoftness = 0.3, GeographicLatitude = 40 },
+		{ Density = 0.35, Haze = 1.5, Glare = 0, Offset = 0.1, Color = { 150, 90, 220 }, Decay = { 60, 30, 110 } },
+		{ Intensity = 1.2, Size = 36, Threshold = 0.9 }, nil,
+		{ Brightness = 0.02, Contrast = 0.2, Saturation = 0.35, TintColor = { 240, 225, 255 } }),
+}
+
 ---------------------------------------------------------------- REAKTIOT (merkki hahmon pään yläpuolelle)
 K.REAKTIOT = {
 	["!"] = { "!", "keltainen" }, ["!!"] = { "!!", "punainen" }, ["?"] = { "?", "vaaleansininen" }, ["?!"] = { "?!", "oranssi" },

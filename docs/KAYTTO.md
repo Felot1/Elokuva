@@ -27,7 +27,7 @@ Käyttäjä tekee YouTube Shorts -videoita (9:16, englanniksi) Roblox-animaatioi
 ## Kohtaustiedosto
 ```lua
 return {
-	asetukset = { pystyruutu = true, kellonaika = 12, aloitaMustasta = true, fov = 70, automaattinen = 2,
+	asetukset = { pystyruutu = true, kellonaika = 12, aloitaMustasta = true, valaistus = "elokuva", kasvovalot = true, fov = 70, automaattinen = 2,
 		idle = true, kasivara = 0.25, otsikko = "Caption <font color='#FF2B2B'>red</font>", otsikkotyyli = "tiktok",
 		musiikki = nil, musiikkiVoimakkuus = 0.35, filtteri = nil, saa = nil, sumu = nil,
 		rapytys = true, huulet = true, automaattitarkennus = true, siansaksa = true, kuuntelijat = true, alku = nil, pysahdy = nil, kelausnopeus = nil },
@@ -81,6 +81,9 @@ Tekstityylit: tiktok (oletus) meemi tekstitys iso kauhu kasin sarjakuva konekirj
 - `rajahdys = "Piste", koko` (vanha Explosion; `rikas = true` = uusi näyttävä).
 - `filtteri = "nimi"|false, kesto, pois = 1.5`: mustavalko sepia vanha punainen kylma lammin kauhu unelma muisto kirkas kontrasti yonako raivo aavemainen myrkky.
 - `saa = "sade"|"lumi"|false, voima` | `sumu = 0.4|false, kesto, vari`.
+- Valaistus (tee aina): `asetukset.valaistus = "elokuva"` (tunnelma alusta; `kellonaika` ohittaa sen kellonajan) | rivillä `valaistus = "yo", kesto = 2` (liukuva vaihto). Tunnelmat: elokuva aurinkoinen ilta (kultainen tunti) yo sisatila studio pilvinen kauhu neon. Sisältää Lighting-arvot, atmosfäärin, bloomin, auringonsäteet ja värisävyn; palautuu R:llä.
+- Kasvovalot: `asetukset.kasvovalot = true` (kaikille) tai `hahmo = "X", kasvovalo = true|false|{ kirkkaus = 0.8, vari, reuna = false, reunakirkkaus = 1.2, reunavari }` → pehmeä täytevalo kasvoille + viileä reunavalo takaa (hahmo irtoaa taustasta, kasvot eivät jää varjoon sisätiloissa).
+- Edit-tilassa `T.valaistus("elokuva")` asettaa tunnelman pysyvästi + Future-valaistuksen (paremmat varjot) – tee tämä lavasteen rakentamisen yhteydessä.
 
 ## Ääni
 `aani = "nimi"|id, voimakkuus, savel, alku, pituus` | `musiikki = id|"nimi"|false, voimakkuus, kesto (häivytys), looppi` | `musiikkivoimakkuus = 0.1, kesto` (duck). Kohtauksen äänet esiladataan.
@@ -114,6 +117,7 @@ T.hahmo("Kettu", "Kettu", Vector3.new(0, 0, -5), "Ovi")   -- lähde: "Kettu" | u
 T.piste("Ovi", Vector3.new(0, 0, -12), "Kettu") ; T.kamera("K_Ovi", Vector3.new(3, 5, -2), "Kettu")
 return T.yhteenveto()
 ```
+- Kalusteet: `L:kaluste(tyyppi, nimi, paikka, { kierto = 90, skaala = 1, vari, vari2 })` (lattiakohta, katsoo −Z; ryhmä Kalusteet). Tyypit: poyta pulpetti tuoli sanky sohva hylly (kirjoineen) kaappi lipasto lamppu (valo) kattovalo (korkeus) ikkuna (leveys, korkeus, alareuna, taivas; seinän sisäpintaan, −Z huoneeseen, valaisee huonetta) ovi matto (leveys, syvyys) taulu liitutaulu tietokone tv jaakaappi liesi wc lavuaari kasvi puu (korkeus) pensas katulamppu penkki roskis aita (pituus) auto. Esim. `L:kaluste("pulpetti", "Pulpetti1", Vector3.new(-6, 0, 4), { kierto = 180 })`.
 - huone: keski = lattian yläpinnan keskipiste, koko = (leveys, korkeus, syvyys); valinnat seinavari lattiavari kattovari seinamateriaali lattiamateriaali kattomateriaali paksuus katto ilmanSeinaa={"etu"} kierto ovi={seina="etu|taka|vasen|oikea"}.
 - osa: cf = CFrame tai Vector3; valinnat ryhma, muoto ("pallo"|"sylinteri"|"kiila"|"kulmakiila"), lapinakyvyys, tormays=false, varjo=false, heijastus. Värit: nimi, "#hex", {r,g,b} tai Color3.
 - Kaikki apurit ovat idempotentteja (ajo uudelleen päivittää eikä monista). Baseplaten yläpinta on y = 0.
