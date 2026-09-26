@@ -6,6 +6,7 @@
 --     L:huone(nimi, keskiLattialla, Vector3(leveys, korkeus, syvyys), {ovi={seina="etu", leveys=4, korkeus=7}, katto=true, ...})
 --     L:valo(osa, "piste"|"pinta"|"spotti", vari, kirkkaus, kantama) ; L:teksti(osa, teksti, pinta, vari, tausta)
 --     L:kaluste(tyyppi, nimi, paikka, {kierto=, skaala=, vari=, vari2=}) ; T.valaistus("elokuva") ; T.aanilista(nimi)
+--   T.pohja("pov_koulu"|"odotus_todellisuus"|"dialogi"|"sad_story", nimi, {hahmot={"A","B","C"}})
 --     L:valmisHuone(teema, nimi, keski, {koko=}) ; L:talo(nimi, paikka, {...}) ; L:katu(nimi, a, b) ; L:portaat(nimi, paikka, {...})
 --   T.siivoa(malli) poistaa skriptit, T.yhteenveto() listaa hahmot/pisteet/kamerat
 --   T.kohtaus(nimi, lahde) ; T.valitse(nimi) ; T.tarkista(nimi)
@@ -1006,6 +1007,123 @@ function T.kohtaus(nimi, lahde)
 	end
 	ms.Source = lahde
 	return ms
+end
+
+---------------------------------------------------------------- kohtauspohjat (käsikirjoitusrakenne valmiina, vaihda repliikit)
+-- T.pohja(tyyppi, nimi, { hahmot = {"A","B","C"}, otsikko = "..." }) -> kirjoittaa Kohtaukset.<nimi> ja palauttaa lähteen
+-- tyypit: pov_koulu, odotus_todellisuus, dialogi, sad_story. {A}/{B}/{C} korvataan hahmojen nimillä.
+local ASETUKSET = 'pystyruutu = true, aloitaMustasta = true, valaistus = "%s", kasvovalot = true, kasivara = 0.25,\n\t\tsiansaksa = true, kuuntelijat = true, automaattikamera = true, otsikko = "%s"'
+local POHJAT = {
+	pov_koulu = { valaistus = "sisatila", otsikko = "POV: you didn't do the homework 💀", rivit = [==[
+		-- KOUKKU 0–2 s: lähikuva + tekstitys
+		{ t = 0, kamera = { kohde = "{A}", rajaus = "lahi", kulma = "vino" } },
+		{ t = 0, hahmo = "{A}", ilme = "tylsistynyt" },
+		{ t = 0.1, haivytys = "auki", kesto = 0.3 },
+		{ t = 0.3, teksti = "Me pretending to listen", sanoittain = 3 },
+		-- TILANNE 2–7 s
+		{ t = 2, kamera = { kohde = "{B}", rajaus = "amerikkalainen", kulma = "vino" }, siirtyma = "pyyhkaisy_oikea" },
+		{ t = 2.2, hahmo = "{B}", puhu = "Today we check the homework." },
+		{ t = 2.2, hahmo = "{B}", ele = "selittaa" },
+		{ t = 4.6, hahmo = "{A}", ele = "hermostuu" },
+		{ t = 4.6, kamera = { kohde = "{A}", rajaus = "puoli", kulma = "vino_vasen" } },
+		-- KÄÄNNE ~7 s
+		{ t = 6.4, hahmo = "{B}", puhu = "{A}... where is yours?", kesto = 1.8 },
+		{ t = 8.3, kombo = "kauhistuu", hahmo = "{A}" },
+		-- ESKALAATIO 9–15 s
+		{ t = 9.6, hahmo = "{C}", puhu = "Just say the dog ate it!", ajatus = false },
+		{ t = 11.3, hahmo = "{A}", puhu = "My DOG ate it!", huuto = true },
+		{ t = 12.8, kombo = "sus", hahmo = "{B}", kesto = 0.8 },
+		{ t = 13.2, hahmo = "{B}", puhu = "You don't have a dog.", kesto = 1.8 },
+		-- PUNCHLINE ~15 s: pito ennen reaktiota
+		{ t = 15.4, kamera = { kohde = "{A}", rajaus = "erlahi", kulma = "edesta" } },
+		{ t = 15.9, hahmo = "{A}", ilme = "irvistys", reaktio = "hiki" },
+		-- LOPPU
+		{ t = 16.6, kombo = "meemiloppu", emoji = "💀", kesto = 2 },]==] },
+	odotus_todellisuus = { valaistus = "aurinkoinen", otsikko = "Expectation vs reality", rivit = [==[
+		-- KOUKKU: itsevarma esittely
+		{ t = 0, kamera = { kohde = "{A}", rajaus = "koko", kulma = "ala" } },
+		{ t = 0.1, haivytys = "auki", kesto = 0.3 },
+		{ t = 0.2, hahmo = "{A}", poosi = "ylpea", ennakko = true, napakka = true },
+		{ t = 0.2, hahmo = "{A}", katse = "kamera", ilme = "omahyvainen" },
+		{ t = 0.6, hahmo = "{A}", esittely = true, teksti = "thinks he's a pro", kesto = 1.4 },
+		-- ODOTUS 2–6 s
+		{ t = 2.2, valikortti = "EXPECTATION", kesto = 0.8 },
+		{ t = 3.0, kamera = { kohde = "{A}", rajaus = "koko", kulma = "sivulta", seuraa = true } },
+		{ t = 3.0, hahmo = "{A}", juokse = "PISTE1" },
+		{ t = 4.2, hahmo = "{A}", hyppaa = 4, kesto = 0.7, ennakko = true },
+		{ t = 5.2, hahmo = "{A}", poosi = "voitto", napakka = true, pida = 0.8 },
+		{ t = 5.2, kombo = "voitto", hahmo = "{A}" },
+		-- TODELLISUUS 7–12 s
+		{ t = 7.0, valikortti = "REALITY", kesto = 0.8, vari = "punainen" },
+		{ t = 7.8, hahmo = "{A}", siirra = "PISTE0" },
+		{ t = 7.8, kamera = { kohde = "{A}", rajaus = "koko", kulma = "sivulta", seuraa = true } },
+		{ t = 7.9, hahmo = "{A}", juokse = "PISTE1" },
+		{ t = 8.8, kombo = "kaatuminen", hahmo = "{A}", isku = "{B}" },
+		{ t = 8.9, hidastus = 0.3, kesto = 1 },
+		{ t = 10.2, kombo = "pysaytyskuva", kesto = 1.4 },
+		{ t = 10.2, teksti = "Me:", tyyli = "meemi", paikka = "yla", kesto = 1.4 },
+		-- REAKTIO JA LOPPU
+		{ t = 11.8, kamera = { kohde = "{B}", rajaus = "lahi", kulma = "vino" } },
+		{ t = 11.8, hahmo = "{B}", ele = "nauraa" },
+		{ t = 13.4, haivytys = "mustaan", kesto = 0.6 },]==] },
+	dialogi = { valaistus = "elokuva", otsikko = "When your friend says...", rivit = [==[
+		-- automaattikamera leikkaa puhujaan; lisää reaktiot väleihin
+		{ t = 0, kamera = { kohde = "{A}", rajaus = "puoli", kulma = "vino" } },
+		{ t = 0.1, haivytys = "auki", kesto = 0.3 },
+		{ t = 0.3, hahmo = "{A}", puhu = "Line 1 (hook question?)" },
+		{ t = 0.3, hahmo = "{A}", ele = "selittaa" },
+		{ t = 2.6, hahmo = "{B}", puhu = "Line 2" },
+		{ t = 4.6, hahmo = "{A}", puhu = "Line 3 (twist!)" },
+		{ t = 6.4, kombo = "tajuaa", hahmo = "{B}" },
+		{ t = 7.2, hahmo = "{B}", puhu = "Line 4..." },
+		{ t = 9.2, kombo = "hammennys", hahmo = "{A}" },
+		{ t = 10.2, hahmo = "{A}", puhu = "PUNCHLINE!", huuto = true },
+		{ t = 12.0, kamera = { kohde = "{B}", rajaus = "erlahi", kulma = "edesta" } },
+		{ t = 12.4, hahmo = "{B}", ilme = "bruh", katse = "kamera" },
+		{ t = 13.6, kombo = "meemiloppu", emoji = "😐", kesto = 2 },]==] },
+	sad_story = { valaistus = "pilvinen", otsikko = "He waited every day...", rivit = [==[
+		-- SETUP: kuka ja mitä hän haluaa (hidas työntö, lämmin muisto)
+		{ t = 0, kamera = { kohde = "{A}", rajaus = "koko", kulma = "vino" } },
+		{ t = 0, haivytys = "auki", kesto = 1 },
+		{ t = 0.2, ajo = 2, kesto = 4 },
+		{ t = 0.5, teksti = "Every day he waited for his friend", sanoittain = 3, tahti = 0.4 },
+		{ t = 2.5, filtteri = "muisto", kesto = 0.5 },
+		{ t = 2.5, hahmo = "{B}", nayta = true },
+		{ t = 2.6, hahmo = "{A}", ele = "tanssii" },
+		{ t = 2.6, hahmo = "{B}", ele = "nauraa" },
+		-- MENETYS
+		{ t = 5.5, filtteri = false, kesto = 0.6 },
+		{ t = 5.5, hahmo = "{B}", piilota = true, kesto = 0.8 },
+		{ t = 6.2, valaistus = "yo", kesto = 2 },
+		{ t = 6.2, saa = "sade" },
+		{ t = 6.4, hahmo = "{A}", poosi = "istuu_surullinen", kesto = 0.6 },
+		{ t = 6.8, kamera = { kohde = "{A}", rajaus = "lahi", kulma = "ylhaalta" }, siirtyma = "musta" },
+		{ t = 7.2, teksti = "But one day he stopped coming", sanoittain = 3, tahti = 0.45 },
+		-- KÄÄNNE
+		{ t = 10.5, hahmo = "{B}", nayta = true, kesto = 0.5 },
+		{ t = 10.8, kamera = { kohde = "{B}", rajaus = "koko", kulma = "takaa" } },
+		{ t = 11.6, kombo = "tajuaa", hahmo = "{A}" },
+		{ t = 12.4, hahmo = "{A}", juokse = "{B}" },
+		{ t = 13.2, hahmo = "{A}", poosi = "halaus", kesto = 0.3 },
+		{ t = 13.2, hahmo = "{B}", poosi = "halaus", kesto = 0.3 },
+		{ t = 13.2, saa = false },
+		{ t = 13.2, valaistus = "ilta", kesto = 2 },
+		{ t = 13.6, efekti = "sydamet", paikka = "{A}" },
+		{ t = 14.0, teksti = "He came back.", tyyli = "iso", kesto = 2.5 },
+		{ t = 16.5, haivytys = "mustaan", kesto = 1.2 },]==] },
+}
+
+function T.pohja(tyyppi, nimi, opt)
+	opt = opt or {}
+	local P = POHJAT[tyyppi]
+	if not P then error("tuntematon pohja: " .. tostring(tyyppi) .. " (pov_koulu, odotus_todellisuus, dialogi, sad_story)") end
+	local h = opt.hahmot or {}
+	local rivit = P.rivit:gsub("{A}", h[1] or "A"):gsub("{B}", h[2] or h[1] or "B"):gsub("{C}", h[3] or h[2] or "C")
+	local lahde = "-- Pohja: " .. tyyppi .. ". Vaihda repliikit, pisteet (PISTE0/PISTE1) ja ajat. Rakenne: koukku, tilanne, käänne, eskalaatio, punchline.\n"
+		.. "return {\n\tasetukset = { " .. ASETUKSET:format(opt.valaistus or P.valaistus, opt.otsikko or P.otsikko) .. " },\n"
+		.. "\ttapahtumat = {\n" .. rivit .. "\n\t},\n}\n"
+	T.kohtaus(nimi, lahde)
+	return lahde
 end
 
 function T.valitse(nimi)

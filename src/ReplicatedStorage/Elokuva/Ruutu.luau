@@ -472,6 +472,7 @@ function M.puhu(m, ev)
 			kehys:Destroy()
 		end)
 	end
+	if C.asetukset.automaattikamera and ev.kamera == nil and C.Kamera and C.Kamera.automaattiPuhe then C.Kamera.automaattiPuhe(m) end
 	if tavut and C.asetukset.huulet ~= false and C.Ilmaisu and C.Ilmaisu.puheTeksti then
 		C.Ilmaisu.puheTeksti(m, teksti, { tavut = tavut, huuto = ev.huuto })
 		if C.asetukset.kuuntelijat and C.Ilmaisu.kuuntele then C.Ilmaisu.kuuntele(m, puheKesto) end
