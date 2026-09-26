@@ -47,5 +47,5 @@ Luau-koodi, joka ajaa Roblox Studiossa kohtauksia aikajanalta YouTube Shorts -vi
 ## Synkronointi Studion kanssa
 
 - Studio → repo: Studiossa ServerStorage.Elokuva_vienti tallennetaan `.rbxmx`-tiedostoksi, sitten `python3 tools/rbxmx_tiedostoiksi.py <tiedosto>` ja commit.
-- Repo → Studio: Claude kirjoittaa muuttuneet tiedostot Studio-yhteyden kautta skriptien `Source`-kenttään.
+- Repo → Studio: `python3 tools/tiedostot_rbxmx.py --ulos Elokuva_tuonti.rbxmx` → Studiossa ServerStorage > Import Roblox Model → Claude kopioi Source-kentät oikeisiin skripteihin ja poistaa tuontikansion. Pienet muutokset voi kirjoittaa suoraan Studio-yhteyden kautta.
 - Eroavat skriptit löytyvät vertaamalla tulosteita: `python3 tools/tarkistussummat.py` (repo) ja `tools/tarkistussummat.luau` (ajetaan Studiossa).

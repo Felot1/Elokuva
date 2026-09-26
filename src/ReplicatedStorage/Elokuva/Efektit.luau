@@ -515,7 +515,12 @@ function M.asetaValaistus(nimi, kesto, pysyva, ohitaKello)
 		if o then
 			local nimiO = (pysyva and "Elokuva_" or "ElokuvaValo_") .. luokka
 			local olio = Lighting:FindFirstChild(nimiO)
-			if not olio and (luokka == "Atmosphere" or luokka == "SunRaysEffect") then olio = Lighting:FindFirstChildOfClass(luokka) end
+			-- käytä paikan omaa efektiä (esim. käyttäjän Bloom), ettei kaksi bloomia kasaudu ja kuva ylivalotu
+			if not olio then
+				for _, e in ipairs(Lighting:GetChildren()) do
+					if e.ClassName == luokka and not e.Name:find("^ElokuvaFiltteri") then olio = e break end
+				end
+			end
 			if not olio then
 				olio = Instance.new(luokka)
 				olio.Name = nimiO
