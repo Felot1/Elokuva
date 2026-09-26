@@ -76,7 +76,7 @@ return {
 - Reitinhaku: jos `kavele`/`juokse`-välin suoralla on seinä/esine, hahmo kiertää sen automaattisesti (PathfindingService). Pois: `reitinhaku = false` rivillä tai `asetukset.reitinhaku = false`.
 
 ## Ruutu ja teksti
-`teksti = "..", kesto, paikka = "ylin|yla|keski|ala|alin"|0.3, koko, tyyli, kirjoitus, pop, vari` (RichText toimii) | `otsikko = ".."` pysyvä yläteksti (`false` poistaa) | `valikortti = "2 HOURS LATER...", kesto, vari` | `emoji = "😐", paikka, koko = 0.35, kesto` | `kuva = id, paikka, koko, kesto` | `vauhtiviivat = true, kesto` | `haivytys = "auki|mustaan|valkoiseen|valahdys", kesto, vari` | `laskuri = "EXIT 1 / 3"|false, vari` | `korosta = "X", teksti, kesto`.
+Sanoittain (retention-tekstitys, 1–4 sanaa kerrallaan, nykyinen sana korostettuna): `teksti = "When the teacher says...", sanoittain = 3, tahti = 0.3 (s/sana) tai kesto, korostus = "#FFE14D", tyyli = "meemi", paikka` | `teksti = "..", kesto, paikka = "ylin|yla|keski|ala|alin"|0.3, koko, tyyli, kirjoitus, pop, vari` (RichText toimii) | `otsikko = ".."` pysyvä yläteksti (`false` poistaa) | `valikortti = "2 HOURS LATER...", kesto, vari` | `emoji = "😐", paikka, koko = 0.35, kesto` | `kuva = id, paikka, koko, kesto` | `vauhtiviivat = true, kesto` | `haivytys = "auki|mustaan|valkoiseen|valahdys", kesto, vari` | `laskuri = "EXIT 1 / 3"|false, vari` | `korosta = "X", teksti, kesto`.
 Tekstityylit: tiktok (oletus) meemi tekstitys iso kauhu kasin sarjakuva konekirjoitus uutinen.
 
 ## Efektit, filtterit, sää
@@ -86,6 +86,7 @@ Tekstityylit: tiktok (oletus) meemi tekstitys iso kauhu kasin sarjakuva konekirj
 - `filtteri = "nimi"|false, kesto, pois = 1.5`: mustavalko sepia vanha punainen kylma lammin kauhu unelma muisto kirkas kontrasti yonako raivo aavemainen myrkky.
 - `saa = "sade"|"lumi"|false, voima` | `sumu = 0.4|false, kesto, vari`.
 - Valaistus (tee aina): `asetukset.valaistus = "elokuva"` (tunnelma alusta; `kellonaika` ohittaa sen kellonajan) | rivillä `valaistus = "yo", kesto = 2` (liukuva vaihto). Tunnelmat: elokuva aurinkoinen ilta (kultainen tunti) yo sisatila studio pilvinen kauhu neon. Sisältää Lighting-arvot, atmosfäärin, bloomin, auringonsäteet ja värisävyn; palautuu R:llä.
+- Tunnelmaan kuuluu elokuvamainen reunojen tummennus (vinjetti), joka vaihtuu tunnelman mukana.
 - Kasvovalot: `asetukset.kasvovalot = true` (kaikille) tai `hahmo = "X", kasvovalo = true|false|{ kirkkaus = 0.8, vari, reuna = false, reunakirkkaus = 1.2, reunavari }` → pehmeä täytevalo kasvoille + viileä reunavalo takaa (hahmo irtoaa taustasta, kasvot eivät jää varjoon sisätiloissa).
 - Edit-tilassa `T.valaistus("elokuva")` asettaa tunnelman pysyvästi + Future-valaistuksen (paremmat varjot) – tee tämä lavasteen rakentamisen yhteydessä.
 
@@ -122,6 +123,9 @@ T.piste("Ovi", Vector3.new(0, 0, -12), "Kettu") ; T.kamera("K_Ovi", Vector3.new(
 return T.yhteenveto()
 ```
 - Kalusteet: `L:kaluste(tyyppi, nimi, paikka, { kierto = 90, skaala = 1, vari, vari2 })` (lattiakohta, katsoo −Z; ryhmä Kalusteet). Tyypit: poyta pulpetti tuoli sanky sohva hylly (kirjoineen) kaappi lipasto lamppu (valo) kattovalo (korkeus) ikkuna (leveys, korkeus, alareuna, taivas; seinän sisäpintaan, −Z huoneeseen, valaisee huonetta) ovi matto (leveys, syvyys) taulu liitutaulu tietokone tv jaakaappi liesi wc lavuaari kasvi puu (korkeus) pensas katulamppu penkki roskis aita (pituus) auto. Esim. `L:kaluste("pulpetti", "Pulpetti1", Vector3.new(-6, 0, 4), { kierto = 180 })`.
+  Lisää (v4.2): sohvapoyta pyoreapoyta toimistotuoli keittiotaso (leveys, allas) mikro suihku kylpyamme pesukone kerrossanky lokerikko (maara) koripallokori tiski (kassa) kauppahylly seinakello (korkeus) liikennevalo (vaihe = punainen|keltainen|vihrea) bussipysakki postilaatikko paloposti kivi (koko) kukkapenkki aurinkovarjo grilli. `korotus = 3.3` nostaa kalusteen (esim. tietokone pöydälle).
+- Valmis teemahuone yhdellä rivillä: `L:valmisHuone("luokka"|"makuuhuone"|"olohuone"|"keittio"|"vessa"|"toimisto", "Nimi", Vector3.new(0, 0, 0), { koko, kierto, ovi, ilmanSeinaa = {"etu"} })` → huone + kalusteet + ikkunat + kattovalot (ryhmä Nimi_Kalusteet). Säädä sen jälkeen yksittäisiä kalusteita samalla nimellä.
+- Talo: `L:talo("Talo1", Vector3.new(0, 0, 60), { leveys = 24, syvyys = 20, kerrokset = 2, katto = "harja"|"tasa", vari, kattovari, valot = true (ikkunat hehkuvat yöllä), kierto })` (julkisivu −Z, ovi, lippa ja ovilamppu). Katu: `L:katu("Katu1", Vector3.new(-100,0,30), Vector3.new(100,0,30), { leveys = 18, jalkakaytava = 7 })`. Portaat: `L:portaat("Portaat1", paikka, { askelmat = 10, nousu = 1, syvyys = 1.6, leveys = 6, kaide = true, kierto })` (nousee −Z).
 - huone: keski = lattian yläpinnan keskipiste, koko = (leveys, korkeus, syvyys); valinnat seinavari lattiavari kattovari seinamateriaali lattiamateriaali kattomateriaali paksuus katto ilmanSeinaa={"etu"} kierto ovi={seina="etu|taka|vasen|oikea"}.
 - osa: cf = CFrame tai Vector3; valinnat ryhma, muoto ("pallo"|"sylinteri"|"kiila"|"kulmakiila"), lapinakyvyys, tormays=false, varjo=false, heijastus. Värit: nimi, "#hex", {r,g,b} tai Color3.
 - Kaikki apurit ovat idempotentteja (ajo uudelleen päivittää eikä monista). Baseplaten yläpinta on y = 0.

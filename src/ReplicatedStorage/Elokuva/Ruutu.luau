@@ -186,6 +186,43 @@ local function haivytaPois(l)
 	task.delay(0.25, function() l:Destroy() end)
 end
 
+-- sanoittaiset tekstitykset: 1–4 sanaa kerrallaan, nykyinen sana korostettuna (retention-tyyli)
+-- o: teksti, sanoittain = sanaa ryhmässä (true = 3), tahti = s/sana tai kesto = koko teksti, paikka, koko, tyyli, vari, korostus
+function M.sanoittain(o)
+	local sanat = {}
+	for w in tostring(o.teksti):gmatch("%S+") do table.insert(sanat, w) end
+	if #sanat == 0 then return end
+	local ryhma = type(o.sanoittain) == "number" and o.sanoittain or 3
+	local tahti = o.tahti or (o.kesto and o.kesto / (#sanat + 1)) or 0.32
+	local korostus = o.korostus or "#FFE14D"
+	local tyyliNimi = o.tyyli or "meemi"
+	local ty = C.K.TEKSTITYYLIT[tyyliNimi] or C.K.TEKSTITYYLIT.meemi
+	local l = M.teksti({ teksti = " ", kesto = math.huge, paikka = o.paikka or "ala", koko = o.koko or 1.1, tyyli = tyyliNimi, vari = o.vari, pop = true })
+	local us = l:FindFirstChildOfClass("UIScale")
+	local sk = us and us.Scale or 1
+	task.spawn(function()
+		local edRyhma
+		for i = 1, #sanat do
+			if not l.Parent then return end
+			local alku = math.floor((i - 1) / ryhma) * ryhma + 1
+			local osat = {}
+			for j = alku, math.min(alku + ryhma - 1, #sanat) do
+				local w = ty.isot and isoiksi(sanat[j]) or sanat[j]
+				table.insert(osat, j == i and ('<font color="' .. korostus .. '">' .. w .. "</font>") or w)
+			end
+			l.Text = table.concat(osat, " ")
+			if us and alku ~= edRyhma then
+				us.Scale = sk * 1.25
+				TweenService:Create(us, TweenInfo.new(0.14, Enum.EasingStyle.Back), { Scale = sk }):Play()
+			end
+			edRyhma = alku
+			task.wait(tahti)
+		end
+		task.wait(tahti)
+		haivytaPois(l)
+	end)
+end
+
 function M.otsikko(ev)
 	if ev.otsikko == false then
 		haivytaPois(otsikkoLabel)
@@ -799,7 +836,7 @@ function M.init(c)
 	task.defer(function() C.kun("kamera", paivitaKuplat) end)
 
 	C.parametrit({ "kesto", "paikka", "koko", "ylin", "pop", "tyyli", "kirjoitus", "vari", "tekstivari", "fontti",
-		"huuto", "ajatus", "tekstitys", "nimi", "voima", "heilu", "maara", "teksti", "siansaksa", "puoli" })
+		"huuto", "ajatus", "tekstitys", "nimi", "voima", "heilu", "maara", "teksti", "siansaksa", "puoli", "sanoittain", "tahti", "korostus" })
 
 	C.rekisteroiHahmo("puhu", function(m, ev) M.puhu(m, ev) end)
 	C.rekisteroiHahmo("reaktio", function(m, ev, id, i, n, onLisa) M.reaktio(m, ev, onLisa) end, { lisa = true })
@@ -813,6 +850,10 @@ function M.init(c)
 	C.rekisteroi("vauhtiviivat", function(ev) M.vauhtiviivat(ev) end)
 	C.rekisteroi("haivytys", function(ev) M.haivytys(ev.haivytys, ev.kesto, ev.vari) end)
 	C.rekisteroi("teksti", function(ev)
+		if ev.sanoittain then
+			M.sanoittain(ev)
+			return
+		end
 		M.teksti({ teksti = ev.teksti, kesto = ev.kesto, paikka = ev.paikka, koko = ev.koko, ylin = ev.ylin, pop = ev.pop,
 			tyyli = ev.tyyli, kirjoitus = ev.kirjoitus, vari = ev.vari })
 	end, { prio = -5 })

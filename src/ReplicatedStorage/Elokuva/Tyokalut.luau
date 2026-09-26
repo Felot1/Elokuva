@@ -6,6 +6,7 @@
 --     L:huone(nimi, keskiLattialla, Vector3(leveys, korkeus, syvyys), {ovi={seina="etu", leveys=4, korkeus=7}, katto=true, ...})
 --     L:valo(osa, "piste"|"pinta"|"spotti", vari, kirkkaus, kantama) ; L:teksti(osa, teksti, pinta, vari, tausta)
 --     L:kaluste(tyyppi, nimi, paikka, {kierto=, skaala=, vari=, vari2=}) ; T.valaistus("elokuva") ; T.aanilista(nimi)
+--     L:valmisHuone(teema, nimi, keski, {koko=}) ; L:talo(nimi, paikka, {...}) ; L:katu(nimi, a, b) ; L:portaat(nimi, paikka, {...})
 --   T.siivoa(malli) poistaa skriptit, T.yhteenveto() listaa hahmot/pisteet/kamerat
 --   T.kohtaus(nimi, lahde) ; T.valitse(nimi) ; T.tarkista(nimi)
 --   T.arkistoi(nimi) / T.palautaArkistosta(nimi)  (ServerStorage.Video_<nimi>)
@@ -512,6 +513,156 @@ KALUSTEET.auto = function(o)
 	return l
 end
 
+-- v4.2: lisää kalusteita ja ulkoesineitä
+KALUSTEET.sohvapoyta = function(o)
+	return jalat({ { "Kansi", { 4.5, 0.3, 2.5 }, { 0, 1.6, 0 }, o.vari or PUU, "Wood" }, { "Hylly", { 4.1, 0.15, 2.1 }, { 0, 0.5, 0 }, o.vari or PUU, "Wood" } },
+		2, 1, 1.45, 0.25, o.vari2 or o.vari or PUU)
+end
+KALUSTEET.pyoreapoyta = function(o)
+	return { { "Kansi", { 0.3, 5, 5 }, { 0, 3.1, 0 }, o.vari or PUU, "Wood", "sylinteri", { kierto = { 0, 0, 90 } } },
+		{ "Jalka", { 2.9, 0.5, 0.5 }, { 0, 1.5, 0 }, o.vari2 or TUMMA, "Metal", "sylinteri", { kierto = { 0, 0, 90 } } },
+		{ "Pohja", { 0.2, 2.2, 2.2 }, { 0, 0.1, 0 }, o.vari2 or TUMMA, "Metal", "sylinteri", { kierto = { 0, 0, 90 } } } }
+end
+KALUSTEET.toimistotuoli = function(o)
+	local v = o.vari or { 40, 40, 45 }
+	return { { "Istuin", { 2.2, 0.5, 2.2 }, { 0, 2, 0 }, v, "Fabric" }, { "Selka", { 2, 2.4, 0.4 }, { 0, 3.5, 0.95 }, v, "Fabric", nil, { kierto = { -8, 0, 0 } } },
+		{ "Varsi", { 1.6, 0.25, 0.25 }, { 0, 1, 0 }, METALLI, "Metal", "sylinteri", { kierto = { 0, 0, 90 } } },
+		{ "Jalusta", { 0.2, 2.4, 2.4 }, { 0, 0.2, 0 }, TUMMA, "Metal", "sylinteri", { kierto = { 0, 0, 90 } } } }
+end
+KALUSTEET.keittiotaso = function(o)
+	local lev = o.leveys or 8
+	local l = { { "Runko", { lev, 3, 2.4 }, { 0, 1.5, 0 }, o.vari or VALK, "Wood" }, { "Taso", { lev + 0.1, 0.25, 2.6 }, { 0, 3.12, -0.05 }, o.vari2 or { 70, 70, 75 }, "Granite" } }
+	local n = math.max(1, math.floor(lev / 2))
+	for i = 1, n do
+		local x = -lev / 2 + (i - 0.5) * lev / n
+		table.insert(l, { "Ovi" .. i, { lev / n - 0.15, 2.5, 0.05 }, { x, 1.45, -1.22 }, o.vari or VALK, "Wood" })
+		table.insert(l, { "Veto" .. i, { 0.6, 0.1, 0.1 }, { x, 2.5, -1.28 }, METALLI, "Metal" })
+	end
+	if o.allas ~= false then
+		table.insert(l, { "Allas", { 2.2, 0.05, 1.6 }, { lev / 4, 3.26, 0 }, METALLI, "Metal" })
+		table.insert(l, { "Hana", { 0.15, 0.9, 0.15 }, { lev / 4, 3.7, 0.8 }, METALLI, "Metal" })
+	end
+	return l
+end
+KALUSTEET.mikro = function(o)
+	return { { "Runko", { 2, 1.2, 1.4 }, { 0, 0.6, 0 }, o.vari or TUMMA, "SmoothPlastic" }, { "Luukku", { 1.3, 0.9, 0.05 }, { -0.25, 0.6, -0.72 }, { 20, 20, 25 }, "Glass" },
+		{ "Nappi", { 0.3, 0.8, 0.05 }, { 0.75, 0.6, -0.72 }, METALLI, "SmoothPlastic" } }
+end
+KALUSTEET.suihku = function(o)
+	return { { "Pohja", { 4, 0.3, 4 }, { 0, 0.15, 0 }, VALK, "Marble" }, { "Lasi", { 4, 7, 0.1 }, { 0, 3.8, -2 }, { 200, 230, 240 }, "Glass", nil, { lapi = 0.6 } },
+		{ "LasiS", { 0.1, 7, 4 }, { -2, 3.8, 0 }, { 200, 230, 240 }, "Glass", nil, { lapi = 0.6 } },
+		{ "Putki", { 0.15, 1.8, 0.15 }, { 0, 6.6, 1.8 }, METALLI, "Metal" }, { "Suutin", { 0.2, 0.7, 0.7 }, { 0, 7.4, 1.5 }, METALLI, "Metal", "sylinteri", { kierto = { 0, 0, 90 } } } }
+end
+KALUSTEET.kylpyamme = function(o)
+	return { { "Pohja", { 4, 0.4, 7.5 }, { 0, 0.2, 0 }, VALK, "Marble" }, { "SivuV", { 0.4, 2.2, 7.5 }, { -1.8, 1.1, 0 }, VALK, "Marble" },
+		{ "SivuO", { 0.4, 2.2, 7.5 }, { 1.8, 1.1, 0 }, VALK, "Marble" }, { "Paaty1", { 3.2, 2.2, 0.4 }, { 0, 1.1, -3.55 }, VALK, "Marble" },
+		{ "Paaty2", { 3.2, 2.2, 0.4 }, { 0, 1.1, 3.55 }, VALK, "Marble" }, { "Vesi", { 3.2, 0.1, 6.7 }, { 0, 1.6, 0 }, { 120, 190, 230 }, "Glass", nil, { lapi = 0.4, tormays = false } } }
+end
+KALUSTEET.pesukone = function(o)
+	return { { "Runko", { 2.8, 3.2, 2.6 }, { 0, 1.6, 0 }, VALK, "SmoothPlastic" }, { "Luukku", { 0.1, 1.8, 1.8 }, { 0, 1.5, -1.32 }, { 60, 70, 80 }, "Glass", "sylinteri", { kierto = { 0, 90, 0 } } },
+		{ "Paneeli", { 2.6, 0.5, 0.05 }, { 0, 2.8, -1.32 }, METALLI, "SmoothPlastic" } }
+end
+KALUSTEET.kerrossanky = function(o)
+	local l = {}
+	for i, y in ipairs({ 1.2, 5.2 }) do
+		table.insert(l, { "Patja" .. i, { 4.4, 0.7, 8 }, { 0, y + 0.45, 0 }, VALK, "Fabric" })
+		table.insert(l, { "Peitto" .. i, { 4.5, 0.25, 5 }, { 0, y + 0.9, -1.4 }, o.vari or (i == 1 and { 70, 110, 190 } or { 190, 70, 70 }), "Fabric" })
+		table.insert(l, { "Pohja" .. i, { 4.6, 0.3, 8.2 }, { 0, y, 0 }, o.vari2 or PUU, "Wood" })
+	end
+	for i, xz in ipairs({ { -2.3, -4.1 }, { 2.3, -4.1 }, { -2.3, 4.1 }, { 2.3, 4.1 } }) do
+		table.insert(l, { "Tolppa" .. i, { 0.35, 8, 0.35 }, { xz[1], 4, xz[2] }, o.vari2 or PUU, "Wood" })
+	end
+	for i = 1, 4 do table.insert(l, { "Tikas" .. i, { 0.2, 0.2, 1.4 }, { 2.4, 1.5 + i * 1.1, -2.8 }, o.vari2 or PUU, "Wood" }) end
+	return l
+end
+KALUSTEET.lokerikko = function(o)
+	local n = o.maara or 5
+	local l = {}
+	for i = 1, n do
+		local x = (i - (n + 1) / 2) * 1.9
+		table.insert(l, { "Kaappi" .. i, { 1.8, 6.5, 1.8 }, { x, 3.25, 0 }, o.vari or { 60, 110, 180 }, "Metal" })
+		table.insert(l, { "Rako" .. i, { 1.5, 0.1, 0.05 }, { x, 5.6, -0.92 }, TUMMA, "Metal" })
+		table.insert(l, { "Kahva" .. i, { 0.12, 0.6, 0.1 }, { x + 0.6, 3.3, -0.95 }, METALLI, "Metal" })
+	end
+	return l
+end
+KALUSTEET.koripallokori = function(o)
+	return { { "Tolppa", { 0.5, 11, 0.5 }, { 0, 5.5, 1.2 }, TUMMA, "Metal" }, { "Taulu", { 6, 3.6, 0.2 }, { 0, 11.5, 0.9 }, VALK, "SmoothPlastic" },
+		{ "Rengas", { 0.15, 1.8, 1.8 }, { 0, 10.3, -0.2 }, { 240, 90, 30 }, "Metal", "sylinteri", { kierto = { 0, 0, 90 } } } }
+end
+KALUSTEET.tiski = function(o)
+	local lev = o.leveys or 8
+	return { { "Runko", { lev, 3.4, 2.2 }, { 0, 1.7, 0 }, o.vari or PUU, "Wood" }, { "Taso", { lev + 0.2, 0.2, 2.6 }, { 0, 3.5, 0 }, o.vari2 or { 230, 230, 230 }, "Marble" },
+		{ "Kassa", { 1.6, 0.9, 1.2 }, { lev / 2 - 1.3, 4.05, 0.3 }, TUMMA, "SmoothPlastic" }, { "Naytto", { 1.4, 0.8, 0.1 }, { lev / 2 - 1.3, 4.9, 0.7 }, { 90, 200, 120 }, "Neon" } }
+end
+KALUSTEET.kauppahylly = function(o)
+	local lev = o.leveys or 8
+	local l = { { "Tausta", { lev, 6, 0.2 }, { 0, 3, 0.9 }, o.vari or VALK, "SmoothPlastic" } }
+	local r = Random.new(o.siemen or 3)
+	local varit = { { 220, 60, 50 }, { 250, 200, 60 }, { 60, 150, 220 }, { 90, 180, 90 }, { 240, 140, 40 }, { 200, 90, 190 } }
+	for i, y in ipairs({ 0.3, 1.8, 3.3, 4.8 }) do
+		table.insert(l, { "Taso" .. i, { lev, 0.2, 2 }, { 0, y, 0 }, o.vari or VALK, "SmoothPlastic" })
+		local x = -lev / 2 + 0.4
+		local k = 0
+		while x < lev / 2 - 0.5 do
+			k += 1
+			local lv, kv = r:NextNumber(0.5, 0.9), r:NextNumber(0.6, 1.2)
+			table.insert(l, { "Tuote" .. i .. "_" .. k, { lv, kv, 0.8 }, { x + lv / 2, y + 0.1 + kv / 2, -0.2 }, varit[r:NextInteger(1, #varit)], "SmoothPlastic", nil, { tormays = false } })
+			x += lv + 0.12
+		end
+	end
+	return l
+end
+KALUSTEET.seinakello = function(o)
+	local y = o.korkeus or 7.5
+	return { { "Kehys", { 0.2, 1.8, 1.8 }, { 0, y, 0.05 }, TUMMA, "SmoothPlastic", "sylinteri", { kierto = { 0, 90, 0 } } },
+		{ "Taulu", { 0.1, 1.5, 1.5 }, { 0, y, -0.02 }, VALK, "SmoothPlastic", "sylinteri", { kierto = { 0, 90, 0 } } },
+		{ "Viisari1", { 0.08, 0.6, 0.05 }, { 0, y + 0.3, -0.1 }, TUMMA, "SmoothPlastic" }, { "Viisari2", { 0.45, 0.08, 0.05 }, { 0.22, y, -0.1 }, TUMMA, "SmoothPlastic" } }
+end
+KALUSTEET.liikennevalo = function(o)
+	local vari = o.vaihe or "punainen"
+	local function v(n, c) return vari == n and c or { 40, 40, 40 } end
+	return { { "Tolppa", { 10, 0.4, 0.4 }, { 0, 5, 0 }, TUMMA, "Metal", "sylinteri", { kierto = { 0, 0, 90 } } },
+		{ "Kotelo", { 1.2, 3.4, 1 }, { 0, 11.5, -0.4 }, { 30, 30, 30 }, "Metal" },
+		{ "Punainen", { 0.2, 0.8, 0.8 }, { 0, 12.5, -0.95 }, v("punainen", { 255, 40, 30 }), vari == "punainen" and "Neon" or "SmoothPlastic", "sylinteri", { kierto = { 0, 90, 0 } } },
+		{ "Keltainen", { 0.2, 0.8, 0.8 }, { 0, 11.5, -0.95 }, v("keltainen", { 255, 200, 30 }), vari == "keltainen" and "Neon" or "SmoothPlastic", "sylinteri", { kierto = { 0, 90, 0 } } },
+		{ "Vihrea", { 0.2, 0.8, 0.8 }, { 0, 10.5, -0.95 }, v("vihrea", { 40, 230, 90 }), vari == "vihrea" and "Neon" or "SmoothPlastic", "sylinteri", { kierto = { 0, 90, 0 } } } }
+end
+KALUSTEET.bussipysakki = function(o)
+	return { { "Katos", { 10, 0.3, 4 }, { 0, 8, 0 }, { 60, 60, 65 }, "Metal" }, { "Takalasi", { 10, 6.5, 0.15 }, { 0, 4.4, 1.8 }, { 180, 210, 230 }, "Glass", nil, { lapi = 0.5 } },
+		{ "TolppaV", { 0.3, 8, 0.3 }, { -4.8, 4, 1.8 }, TUMMA, "Metal" }, { "TolppaO", { 0.3, 8, 0.3 }, { 4.8, 4, 1.8 }, TUMMA, "Metal" },
+		{ "Penkki", { 6, 0.3, 1.4 }, { 0, 1.9, 1 }, PUU, "Wood" }, { "Kyltti", { 1.8, 1.8, 0.15 }, { -4.8, 8.6, 1.8 }, { 30, 90, 200 }, "SmoothPlastic" } }
+end
+KALUSTEET.postilaatikko = function(o)
+	return { { "Tolppa", { 0.3, 3.2, 0.3 }, { 0, 1.6, 0 }, PUU, "Wood" }, { "Laatikko", { 1.1, 1.1, 2 }, { 0, 3.7, 0 }, o.vari or { 40, 60, 160 }, "Metal" } }
+end
+KALUSTEET.paloposti = function(o)
+	local v = o.vari or { 210, 30, 30 }
+	return { { "Runko", { 2.4, 1, 1 }, { 0, 1.2, 0 }, v, "Metal", "sylinteri", { kierto = { 0, 0, 90 } } }, { "Kupu", { 1, 1, 1 }, { 0, 2.4, 0 }, v, "Metal", "pallo" },
+		{ "Sivu", { 0.7, 0.5, 0.5 }, { 0.6, 1.6, 0 }, v, "Metal", "sylinteri" } }
+end
+KALUSTEET.kivi = function(o)
+	local k = o.koko or 3
+	return { { "Kivi", { k * 1.3, k * 0.8, k }, { 0, k * 0.3, 0 }, o.vari or { 130, 130, 125 }, "Slate", "pallo" }, { "Kivi2", { k * 0.7, k * 0.5, k * 0.6 }, { k * 0.6, k * 0.2, k * 0.3 }, o.vari or { 120, 120, 118 }, "Slate", "pallo" } }
+end
+KALUSTEET.kukkapenkki = function(o)
+	local l = { { "Laatikko", { 6, 1.2, 2 }, { 0, 0.6, 0 }, o.vari2 or { 120, 80, 50 }, "Wood" }, { "Multa", { 5.6, 0.2, 1.6 }, { 0, 1.2, 0 }, { 80, 55, 35 }, "Ground" } }
+	local varit = { { 240, 80, 120 }, { 250, 220, 60 }, { 180, 90, 230 }, { 250, 250, 250 } }
+	for i = 1, 6 do
+		table.insert(l, { "Kukka" .. i, { 0.6, 0.6, 0.6 }, { -2.5 + i * 0.72, 1.7, (i % 2 == 0) and 0.3 or -0.3 }, varit[i % #varit + 1], "SmoothPlastic", "pallo", { tormays = false } })
+		table.insert(l, { "Varsi" .. i, { 0.1, 0.5, 0.1 }, { -2.5 + i * 0.72, 1.4, (i % 2 == 0) and 0.3 or -0.3 }, { 70, 150, 60 }, "SmoothPlastic", nil, { tormays = false } })
+	end
+	return l
+end
+KALUSTEET.aurinkovarjo = function(o)
+	return { { "Varsi", { 7, 0.25, 0.25 }, { 0, 3.5, 0 }, VALK, "Metal", "sylinteri", { kierto = { 0, 0, 90 } } },
+		{ "Varjo", { 0.8, 9, 9 }, { 0, 7.1, 0 }, o.vari or { 230, 70, 60 }, "Fabric", "sylinteri", { kierto = { 0, 0, 90 } } } }
+end
+KALUSTEET.grilli = function(o)
+	return { { "Kuori", { 2.4, 1.4, 2.4 }, { 0, 2.8, 0 }, TUMMA, "Metal", "pallo" }, { "Ritila", { 2.2, 0.08, 2.2 }, { 0, 3.3, 0 }, METALLI, "Metal" },
+		{ "Jalka", { 2.2, 0.2, 0.2 }, { 0, 1.1, 0 }, TUMMA, "Metal", "sylinteri", { kierto = { 0, 0, 90 } } } }
+end
+
 function Rak:kaluste(tyyppi, nimi, paikka, opt)
 	opt = opt or {}
 	local tee = KALUSTEET[tyyppi]
@@ -525,7 +676,7 @@ function Rak:kaluste(tyyppi, nimi, paikka, opt)
 	end
 	local sisa = setmetatable({ malli = malli, oletusMateriaali = self.oletusMateriaali }, Rak)
 	local sk = opt.skaala or 1
-	local base = (typeof(paikka) == "CFrame" and paikka or CFrame.new(v3(paikka))) * CFrame.Angles(0, math.rad(opt.kierto or 0), 0)
+	local base = (typeof(paikka) == "CFrame" and paikka or CFrame.new(v3(paikka))) * CFrame.Angles(0, math.rad(opt.kierto or 0), 0) * CFrame.new(0, opt.korotus or 0, 0)
 	for _, x in ipairs(tee(opt)) do
 		local lisa = x[7] or {}
 		local k = lisa.kierto or { 0, 0, 0 }
@@ -540,6 +691,238 @@ function Rak:kaluste(tyyppi, nimi, paikka, opt)
 	return malli
 end
 T.KALUSTEET = KALUSTEET
+
+-- paikallinen kanta: paikka (lattiakohta) + kierto asteina
+local function kanta(paikka, kierto)
+	return (typeof(paikka) == "CFrame" and paikka or CFrame.new(v3(paikka))) * CFrame.Angles(0, math.rad(kierto or 0), 0)
+end
+
+-- talon ulkokuori: L:talo(nimi, paikka, { leveys = 24, syvyys = 20, kerrokset = 2, kerros = 10, katto = "harja"|"tasa",
+--   vari, kattovari, ikkunat = true, valot = false (ikkunat hehkuvat illalla), ovi = true, kierto })  julkisivu = -Z
+function Rak:talo(nimi, paikka, opt)
+	opt = opt or {}
+	local g = self:ryhma(opt.ryhma or "Talot")
+	local malli = g:FindFirstChild(nimi)
+	if malli then malli:ClearAllChildren() else malli = Instance.new("Model") malli.Name = nimi malli.Parent = g end
+	local R = setmetatable({ malli = malli, oletusMateriaali = Enum.Material.SmoothPlastic }, Rak)
+	local W, D, n, kk = opt.leveys or 24, opt.syvyys or 20, opt.kerrokset or 2, opt.kerros or 10
+	local H = n * kk
+	local b = kanta(paikka, opt.kierto)
+	local sv, mat = opt.vari or { 225, 205, 175 }, opt.materiaali or "SmoothPlastic"
+	R:osa("Runko", Vector3.new(W, H, D), b * CFrame.new(0, H / 2, 0), sv, mat)
+	R:osa("Sokkeli", Vector3.new(W + 0.4, 1.2, D + 0.4), b * CFrame.new(0, 0.6, 0), { 120, 115, 110 }, "Concrete")
+	for i = 1, n - 1 do R:osa("Lista" .. i, Vector3.new(W + 0.3, 0.4, D + 0.3), b * CFrame.new(0, i * kk, 0), opt.listavari or VALK, "SmoothPlastic") end
+	-- ikkunat julkisivuun (-Z) ja sivuille
+	if opt.ikkunat ~= false then
+		local lasi = opt.valot and { 255, 215, 150 } or { 95, 130, 165 }
+		local lmat = opt.valot and "Neon" or "Glass"
+		local function ikkunarivi(tunnus, leveys, sijoita)
+			local m = math.max(1, math.floor(leveys / 7))
+			for k = 1, n do
+				for j = 1, m do
+					local x = -leveys / 2 + (j - 0.5) * leveys / m
+					local y = (k - 1) * kk + kk * 0.55
+					if not (k == 1 and tunnus == "E" and opt.ovi ~= false and math.abs(x) < 3.5) then
+						R:osa(tunnus .. "Karmi" .. k .. "_" .. j, Vector3.new(3.6, 4.6, 0.3), sijoita(x, y, 0.1), VALK, "Wood")
+						R:osa(tunnus .. "Lasi" .. k .. "_" .. j, Vector3.new(3, 4, 0.2), sijoita(x, y, 0.2), lasi, lmat, { heijastus = opt.valot and nil or 0.25 })
+					end
+				end
+			end
+		end
+		ikkunarivi("E", W, function(x, y, z) return b * CFrame.new(x, y, -D / 2 - z) end)
+		ikkunarivi("T", W, function(x, y, z) return b * CFrame.new(x, y, D / 2 + z) end)
+		ikkunarivi("V", D, function(x, y, z) return b * CFrame.new(-W / 2 - z, y, x) * CFrame.Angles(0, math.rad(90), 0) end)
+		ikkunarivi("O", D, function(x, y, z) return b * CFrame.new(W / 2 + z, y, x) * CFrame.Angles(0, math.rad(90), 0) end)
+	end
+	if opt.ovi ~= false then
+		R:osa("Ovi", Vector3.new(4, 7, 0.3), b * CFrame.new(0, 3.5 + 1.2, -D / 2 - 0.15), opt.ovivari or { 110, 70, 45 }, "Wood")
+		R:osa("Kahva", Vector3.new(0.4, 0.15, 0.3), b * CFrame.new(1.4, 4.6, -D / 2 - 0.4), METALLI, "Metal")
+		R:osa("Porras", Vector3.new(6, 1.2, 2.5), b * CFrame.new(0, 0.6, -D / 2 - 1.25), { 150, 150, 150 }, "Concrete")
+		R:osa("Lippa", Vector3.new(6, 0.3, 2.4), b * CFrame.new(0, 9.2, -D / 2 - 1.2), opt.kattovari or { 90, 60, 50 }, "SmoothPlastic")
+		local lamppu = R:osa("Lamppu", Vector3.new(0.6, 0.8, 0.6), b * CFrame.new(-2.8, 7.8, -D / 2 - 0.4), { 255, 230, 180 }, "Neon", { tormays = false })
+		R:valo(lamppu, "piste", { 255, 210, 150 }, 1.2, 14)
+	end
+	local kv = opt.kattovari or { 150, 70, 55 }
+	if opt.katto == "tasa" then
+		R:osa("Katto", Vector3.new(W + 0.6, 0.6, D + 0.6), b * CFrame.new(0, H + 0.3, 0), kv, "Concrete")
+		R:osa("Reunus", Vector3.new(W + 0.6, 1.2, 0.6), b * CFrame.new(0, H + 1.2, -D / 2), kv, "Concrete")
+	else
+		local kh = opt.kattokorkeus or D * 0.35
+		R:osa("KattoE", Vector3.new(W + 1.6, kh, D / 2 + 0.8), b * CFrame.new(0, H + kh / 2, -D / 4 - 0.4), kv, "Slate", { muoto = "kiila" })
+		R:osa("KattoT", Vector3.new(W + 1.6, kh, D / 2 + 0.8), b * CFrame.new(0, H + kh / 2, D / 4 + 0.4) * CFrame.Angles(0, math.pi, 0), kv, "Slate", { muoto = "kiila" })
+		R:osa("Harja", Vector3.new(W + 1.8, 0.4, 0.8), b * CFrame.new(0, H + kh, 0), kv, "Slate")
+	end
+	return malli
+end
+
+-- katu pisteestä a pisteeseen b: asfaltti, keskiviivat, jalkakäytävät. L:katu(nimi, a, b, { leveys = 18, jalkakaytava = 7 })
+function Rak:katu(nimi, a, b, opt)
+	opt = opt or {}
+	local g = self:ryhma(opt.ryhma or "Kadut")
+	local malli = g:FindFirstChild(nimi)
+	if malli then malli:ClearAllChildren() else malli = Instance.new("Model") malli.Name = nimi malli.Parent = g end
+	local R = setmetatable({ malli = malli, oletusMateriaali = Enum.Material.SmoothPlastic }, Rak)
+	local pa, pb = v3(a), v3(b)
+	pb = Vector3.new(pb.X, pa.Y, pb.Z)
+	local pit = (pb - pa).Magnitude
+	local cf = CFrame.lookAt((pa + pb) / 2, pb)
+	local lev, jk = opt.leveys or 18, opt.jalkakaytava or 7
+	R:osa("Asfaltti", Vector3.new(lev, 0.2, pit), cf * CFrame.new(0, 0.1, 0), { 55, 55, 60 }, "Asphalt")
+	local n = math.floor(pit / 8)
+	for i = 0, n - 1 do
+		R:osa("Viiva" .. i, Vector3.new(0.4, 0.05, 4), cf * CFrame.new(0, 0.22, -pit / 2 + 4 + i * 8), { 240, 240, 230 }, "SmoothPlastic", { tormays = false })
+	end
+	if jk > 0 then
+		for _, puoli in ipairs({ -1, 1 }) do
+			local x = puoli * (lev / 2 + jk / 2)
+			R:osa("Jalkakaytava" .. (puoli < 0 and "V" or "O"), Vector3.new(jk, 0.6, pit), cf * CFrame.new(x, 0.3, 0), { 175, 175, 172 }, "Concrete")
+			R:osa("Reunakivi" .. (puoli < 0 and "V" or "O"), Vector3.new(0.4, 0.7, pit), cf * CFrame.new(puoli * (lev / 2 + 0.2), 0.35, 0), { 140, 140, 138 }, "Concrete")
+		end
+	end
+	return malli
+end
+
+-- portaat: L:portaat(nimi, paikka, { askelmat = 10, nousu = 1, syvyys = 1.6, leveys = 6, kaide = true, kierto })  nousee -Z-suuntaan
+function Rak:portaat(nimi, paikka, opt)
+	opt = opt or {}
+	local g = self:ryhma(opt.ryhma or "Portaat")
+	local malli = g:FindFirstChild(nimi)
+	if malli then malli:ClearAllChildren() else malli = Instance.new("Model") malli.Name = nimi malli.Parent = g end
+	local R = setmetatable({ malli = malli, oletusMateriaali = Enum.Material.SmoothPlastic }, Rak)
+	local b = kanta(paikka, opt.kierto)
+	local n, nousu, syv, lev = opt.askelmat or 10, opt.nousu or 1, opt.syvyys or 1.6, opt.leveys or 6
+	for i = 1, n do
+		local k = i * nousu
+		R:osa("Askelma" .. i, Vector3.new(lev, k, syv), b * CFrame.new(0, k / 2, -(i - 0.5) * syv), opt.vari or { 170, 165, 160 }, opt.materiaali or "Concrete")
+	end
+	if opt.kaide ~= false then
+		local pit = math.sqrt((n * syv) ^ 2 + (n * nousu) ^ 2)
+		local kulma = math.atan2(n * nousu, n * syv)
+		for _, x in ipairs({ -lev / 2 + 0.2, lev / 2 - 0.2 }) do
+			R:osa("Kaide" .. (x < 0 and "V" or "O"), Vector3.new(0.25, 0.25, pit), b * CFrame.new(x, n * nousu / 2 + 3.2, -n * syv / 2) * CFrame.Angles(kulma, 0, 0), METALLI, "Metal")
+		end
+	end
+	return malli
+end
+
+-- valmis teemahuone kalusteineen: L:valmisHuone(teema, nimi, keski, { koko = Vector3, kierto, ...huone-valinnat })
+-- teemat: luokka makuuhuone olohuone keittio vessa toimisto. Palauttaa huoneen ryhmän. Kalusteet ryhmään "<nimi>_Kalusteet".
+local TEEMAT = {
+	luokka = { koko = Vector3.new(32, 12, 36), seinavari = { 235, 225, 200 }, lattiamateriaali = "WoodPlanks", lattiavari = { 170, 125, 80 } },
+	makuuhuone = { koko = Vector3.new(20, 10, 22), ovi = { seina = "etu", leveys = 4, korkeus = 7, siirto = 5 }, seinavari = { 190, 210, 230 }, lattiamateriaali = "WoodPlanks", lattiavari = { 160, 115, 75 } },
+	olohuone = { koko = Vector3.new(26, 10, 24), seinavari = { 235, 220, 195 }, lattiamateriaali = "WoodPlanks", lattiavari = { 150, 105, 70 } },
+	keittio = { koko = Vector3.new(22, 10, 20), seinavari = { 240, 240, 235 }, lattiamateriaali = "Marble", lattiavari = { 210, 210, 205 } },
+	vessa = { koko = Vector3.new(14, 10, 16), ovi = { seina = "etu", leveys = 4, korkeus = 7, siirto = 3.5 }, seinavari = { 215, 235, 240 }, lattiamateriaali = "Marble", lattiavari = { 235, 235, 235 } },
+	toimisto = { koko = Vector3.new(26, 10, 24), seinavari = { 225, 228, 232 }, lattiamateriaali = "Carpet", lattiavari = { 90, 95, 110 } },
+}
+function Rak:valmisHuone(teema, nimi, keski, opt)
+	opt = opt or {}
+	local T0 = TEEMAT[teema]
+	if not T0 then error("tuntematon teema: " .. tostring(teema)) end
+	local koko = opt.koko or T0.koko
+	local L, H, S = koko.X, koko.Y, koko.Z
+	local hopt = { katto = opt.katto ~= false, seinavari = opt.seinavari or T0.seinavari, lattiamateriaali = opt.lattiamateriaali or T0.lattiamateriaali,
+		lattiavari = opt.lattiavari or T0.lattiavari, kierto = opt.kierto, ilmanSeinaa = opt.ilmanSeinaa,
+		ovi = opt.ovi == nil and (T0.ovi or { seina = "vasen", leveys = 4, korkeus = 7, siirto = -S / 4 }) or opt.ovi }
+	local huone = self:huone(nimi, keski, koko, hopt)
+	local b = kanta(keski, opt.kierto)
+	local ryhma = nimi .. "_Kalusteet"
+	local function k(tyyppi, n, x, z, kierto, lisa)
+		local o = { ryhma = ryhma, kierto = (opt.kierto or 0) + (kierto or 0) }
+		for a, v in pairs(lisa or {}) do o[a] = v end
+		return self:kaluste(tyyppi, n, (b * CFrame.new(x, 0, z)).Position, o)
+	end
+	-- seinäikkuna: seinän sisäpintaan (vasen = -X, oikea = +X, taka = +Z, etu = -Z)
+	local function ikkuna(n, seina, siirto, lisa)
+		if seina == "oikea" then return k("ikkuna", n, L / 2 - 0.05, siirto, 90, lisa)
+		elseif seina == "vasen" then return k("ikkuna", n, -L / 2 + 0.05, siirto, -90, lisa)
+		elseif seina == "taka" then return k("ikkuna", n, siirto, S / 2 - 0.05, 0, lisa)
+		else return k("ikkuna", n, siirto, -S / 2 + 0.05, 180, lisa) end
+	end
+	for i, x in ipairs({ -L / 4, L / 4 }) do
+		for j, z in ipairs({ -S / 4, S / 4 }) do k("kattovalo", "Kattovalo" .. i .. j, x, z, 0, { korkeus = H, kantama = math.max(L, S) * 0.7 }) end
+	end
+	if teema == "luokka" then
+		k("liitutaulu", "Liitutaulu", 0, -S / 2 + 0.2, 180, { leveys = math.min(16, L - 8) })
+		k("poyta", "OpettajanPoyta", -L / 4, -S / 2 + 6, 180)
+		k("tuoli", "OpettajanTuoli", -L / 4, -S / 2 + 3.4, 180)
+		local r = 0
+		for _, z in ipairs({ -S / 2 + 12, -S / 2 + 18, -S / 2 + 24 }) do
+			for _, x in ipairs({ -L / 4, 0, L / 4 }) do
+				r += 1
+				k("pulpetti", "Pulpetti" .. r, x, z)
+				k("tuoli", "Tuoli" .. r, x, z + 2.3, 0, { vari = { 60, 110, 180 } })
+			end
+		end
+		for i, z in ipairs({ -S / 4, 0, S / 4 }) do ikkuna("Ikkuna" .. i, "oikea", z, { leveys = 6 }) end
+		k("lokerikko", "Lokerot", 0, S / 2 - 1, 0, { maara = 6 })
+		k("seinakello", "Kello", L / 4, -S / 2 + 0.2, 180, { korkeus = 9.5 })
+		k("kasvi", "Kasvi", L / 2 - 2, -S / 2 + 2)
+		k("roskis", "Roskis", -L / 2 + 2, -S / 2 + 2, 0, { skaala = 0.7 })
+		k("taulu", "Juliste1", -L / 2 + 0.1, 0, -90, { vari = { 230, 180, 60 }, leveys = 3.5, korkeus = 4.5 })
+		k("taulu", "Juliste2", -L / 2 + 0.1, S / 4, -90, { vari = { 90, 170, 220 }, leveys = 3.5, korkeus = 4.5 })
+	elseif teema == "makuuhuone" then
+		k("sanky", "Sanky", -L / 4 + 1, S / 2 - 4.5)
+		k("lipasto", "Yopoyta", -L / 4 + 4.4, S / 2 - 1.2, 0, { skaala = 0.6 })
+		k("lamppu", "Lamppu", L / 2 - 1.5, S / 2 - 1.5, 0, { skaala = 0.8 })
+		k("kaappi", "Vaatekaappi", L / 2 - 1.1, -S / 4, 90)
+		k("matto", "Matto", 0, 0, 0, { leveys = 8, syvyys = 6, vari = { 90, 130, 170 } })
+		k("poyta", "Kirjoituspoyta", -L / 2 + 2, -S / 4, -90, { skaala = 0.8 })
+		k("toimistotuoli", "Tuoli", -L / 2 + 4.6, -S / 4, 90)
+		k("tietokone", "Tietokone", -L / 2 + 1.8, -S / 4, -90, { korotus = 2.65 })
+		ikkuna("Ikkuna", "taka", L / 4, { leveys = 5 })
+		k("taulu", "Taulu", -L / 4 + 1, S / 2 - 0.1, 0, { alareuna = 5.5 })
+		k("kasvi", "Kasvi", L / 2 - 1.5, -S / 2 + 1.5)
+	elseif teema == "olohuone" then
+		k("sohva", "Sohva", 0, S / 2 - 2.2)
+		k("sohvapoyta", "Sohvapoyta", 0, S / 2 - 7)
+		k("lipasto", "TVTaso", 0, -S / 2 + 1.1, 180, { vari = { 60, 50, 45 } })
+		k("tv", "TV", 0, -S / 2 + 0.4, 180, { alareuna = 3.4 })
+		k("matto", "Matto", 0, S / 2 - 7, 0, { leveys = 10, syvyys = 7 })
+		k("hylly", "Kirjahylly", -L / 2 + 1, 0, -90)
+		k("lamppu", "Lamppu", L / 2 - 1.5, S / 2 - 1.5)
+		k("kasvi", "Kasvi", -L / 2 + 1.5, S / 2 - 1.5)
+		ikkuna("Ikkuna1", "oikea", -S / 5, { leveys = 6 })
+		ikkuna("Ikkuna2", "oikea", S / 5, { leveys = 6 })
+		k("taulu", "Taulu", 0, S / 2 - 0.1, 0, { leveys = 5, korkeus = 3, alareuna = 5.5 })
+	elseif teema == "keittio" then
+		k("jaakaappi", "Jaakaappi", -L / 2 + 2, S / 2 - 1.4)
+		k("keittiotaso", "Taso", -L / 2 + 8, S / 2 - 1.3, 0, { leveys = 8 })
+		k("liesi", "Liesi", -L / 2 + 13.5, S / 2 - 1.4)
+		k("mikro", "Mikro", -L / 2 + 6, S / 2 - 1.2, 0, { korotus = 3.25 })
+		k("pyoreapoyta", "Poyta", L / 6, -S / 8)
+		for i, a in ipairs({ 0, 90, 180, 270 }) do
+			local r = math.rad(a)
+			k("tuoli", "Tuoli" .. i, L / 6 + math.sin(r) * 3.6, -S / 8 + math.cos(r) * 3.6, a)
+		end
+		ikkuna("Ikkuna", "oikea", 0, { leveys = 6 })
+		k("seinakello", "Kello", 0, -S / 2 + 0.2, 180)
+		k("kasvi", "Kasvi", L / 2 - 1.5, S / 2 - 1.5)
+	elseif teema == "vessa" then
+		k("wc", "WC", -L / 4, S / 2 - 1.5)
+		k("lavuaari", "Lavuaari", L / 2 - 1.3, 0, 90)
+		k("suihku", "Suihku", -L / 2 + 2.2, -S / 2 + 2.2, 180)
+		k("matto", "Matto", L / 6, 0, 0, { leveys = 3, syvyys = 2, vari = { 90, 150, 200 } })
+		k("roskis", "Roskis", L / 4, S / 2 - 1.2, 0, { skaala = 0.4 })
+	elseif teema == "toimisto" then
+		local r = 0
+		for _, x in ipairs({ -L / 4, L / 4 }) do
+			for _, z in ipairs({ -S / 6, S / 4 }) do
+				r += 1
+				k("poyta", "Poyta" .. r, x, z)
+				k("tietokone", "Tietokone" .. r, x, z - 0.4, 180, { korotus = 3.3 })
+				k("toimistotuoli", "Tuoli" .. r, x, z + 2.8)
+			end
+		end
+		k("hylly", "Hylly", -L / 2 + 1, 0, -90)
+		k("kasvi", "Kasvi1", L / 2 - 1.5, -S / 2 + 1.5)
+		k("kasvi", "Kasvi2", -L / 2 + 1.5, S / 2 - 1.5)
+		k("seinakello", "Kello", 0, -S / 2 + 0.2, 180)
+		ikkuna("Ikkuna1", "oikea", -S / 5, { leveys = 6 })
+		ikkuna("Ikkuna2", "oikea", S / 5, { leveys = 6 })
+	end
+	return huone
+end
 
 -- valaistus Edit-tilassa pysyvästi (Future-valaistus + tunnelma Kirjasto.VALAISTUKSET), näkyy myös rakentaessa
 function T.valaistus(nimi)

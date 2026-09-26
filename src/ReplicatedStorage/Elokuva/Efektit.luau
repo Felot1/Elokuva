@@ -511,6 +511,11 @@ function M.asetaValaistus(nimi, kesto, pysyva, ohitaKello)
 		end
 	end
 	if valo then C.peru(valo.tw) end
+	-- elokuvamainen reunojen tummennus (vain ajossa)
+	if valo and not pysyva and C.Ruutu and C.ui.ruutu then
+		if valo.vinj and valo.vinj.Parent then valo.vinj:Destroy() end
+		valo.vinj = spec.vinjetti and C.Ruutu.vinjetti(nil, spec.vinjetti) or nil
+	end
 	local function aseta(e)
 		for _, x in ipairs(muutokset) do
 			local olio, om, a, b = x[1], x[2], x[3], x[4]
@@ -539,6 +544,7 @@ local function palautaValaistus()
 		end
 	end
 	for _, o in ipairs(valo.luodut) do o:Destroy() end
+	if valo.vinj and valo.vinj.Parent then valo.vinj:Destroy() end
 	valo = nil
 end
 
