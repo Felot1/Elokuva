@@ -50,6 +50,11 @@ P.tuuletus_alas = { oOlka = { 35, 0, 15 }, oKyynar = { 115, 0, 0 }, vartalo = { 
 P.puhelin = { oKasi = { kohde = "paa", siirto = V3(0.75, -0.05, -0.1) }, paa = { 0, 0, -8 } }
 P.selfie = { oOlka = { 105, 0, 35 }, oKyynar = { 25, 0, 0 }, paa = { 5, -12, 0 } }
 P.facepalm = { oKasi = { kohde = "paa", siirto = V3(0.05, -0.05, -0.8) }, paa = { -20, 0, 0 } }
+-- puheen käsieleet ja käsien hierominen (IK)
+P.selittaa_a = { oKasi = { kohde = "rinta", siirto = V3(0.75, -0.55, -1.05) }, paa = { 0, -4, 3 } }
+P.selittaa_b = { vKasi = { kohde = "rinta", siirto = V3(-0.75, -0.5, -1.05) }, oKasi = { kohde = "rinta", siirto = V3(0.55, -0.85, -0.7) }, paa = { 2, 4, -3 } }
+P.kadet_hieroo_a = { oKasi = { kohde = "rinta", siirto = V3(0.12, -0.35, -0.95) }, vKasi = { kohde = "rinta", siirto = V3(-0.02, -0.3, -0.95) }, paa = { -8, 0, 0 } }
+P.kadet_hieroo_b = { oKasi = { kohde = "rinta", siirto = V3(0.02, -0.3, -0.95) }, vKasi = { kohde = "rinta", siirto = V3(-0.12, -0.35, -0.95) }, paa = { -8, 0, 0 } }
 P.miettii = { oKasi = { kohde = "paa", siirto = V3(0.1, -0.5, -0.7) }, vKasi = { kohde = "rinta", siirto = V3(0.55, -0.45, -0.65) }, paa = { 12, 0, 6 } }
 P.suu_kiinni = { oKasi = { kohde = "paa", siirto = V3(0.05, -0.28, -0.78) } }
 P.kasi_sydamella = { oKasi = { kohde = "rinta", siirto = V3(-0.35, 0.25, -0.65) }, paa = { 5, 0, 0 } }
@@ -157,6 +162,9 @@ E.dab = { kerrat = 1, loppu = 1.0, { 0, "dab", 0.12, "Back" } }
 E.osoittaa = { kerrat = 1, loppu = 1.2, { 0, "osoita", 0.15, "Back" } }
 E.ihmettelee = { kerrat = 1, loppu = 0.2, { 0, "paa_vasemmalle", 0.3 }, { 0.6, "paa_oikealle", 0.45 }, { 1.3, "neutraali_paa", 0.3 } }
 E.selfie = { kerrat = 1, loppu = 1.5, { 0, "selfie", 0.3 } }
+E.selittaa = { pituus = 1.1, kerrat = 2, loppu = 0.2, { 0, "selittaa_a", 0.3, "Sine" }, { 0.55, "selittaa_b", 0.3, "Sine" } }
+E.hieroo_kasia = { pituus = 0.3, kerrat = 5, loppu = 0.3, { 0, "kadet_hieroo_a", 0.14, "Sine", ilme = "ilkea" }, { 0.15, "kadet_hieroo_b", 0.14, "Sine" } }
+E.hermostuu = { kerrat = 1, loppu = 0.2, { 0, "paa_vasemmalle", 0.12, ilme = "hermostunut" }, { 0.3, "paa_oikealle", 0.15 }, { 0.6, "paa_vasemmalle", 0.15 }, { 0.9, "neutraali_paa", 0.2 } }
 
 ---------------------------------------------------------------- ILMEET (dynaaminen pää, FaceControls 0..1)
 local I = {}
@@ -203,6 +211,31 @@ I.miettii = { EyesLookUp = 0.6, EyesLookRight = 0.4, MouthRight = 0.4, LipPresse
 I.nolo = { LeftLipCornerPuller = 0.5, RightLipCornerPuller = 0.5, LipPresser = 0.4, EyesLookDown = 0.7, LeftInnerBrowRaiser = 0.6, RightInnerBrowRaiser = 0.6, LeftEyeClosed = 0.2, RightEyeClosed = 0.2 }
 I.tyytyvainen = { LeftLipCornerPuller = 0.6, RightLipCornerPuller = 0.6, LeftCheekRaiser = 0.4, RightCheekRaiser = 0.4, LeftEyeClosed = 0.5, RightEyeClosed = 0.5 }
 I.posket = { LeftCheekPuff = 1, RightCheekPuff = 1, LipsTogether = 1 }
+-- meemi-ilmeet
+I.irvistys = { LeftLipStretcher = 1, RightLipStretcher = 1, LeftUpperLipRaiser = 0.45, RightUpperLipRaiser = 0.45, LeftLowerLipDepressor = 0.55, RightLowerLipDepressor = 0.55,
+	LeftInnerBrowRaiser = 0.6, RightInnerBrowRaiser = 0.6, LeftEyeClosed = 0.3, RightEyeClosed = 0.3, LeftNoseWrinkler = 0.3, RightNoseWrinkler = 0.3 }
+I.hermostunut = { LeftLipCornerPuller = 0.5, RightLipCornerPuller = 0.5, LeftLipStretcher = 0.6, RightLipStretcher = 0.6, LeftInnerBrowRaiser = 0.9, RightInnerBrowRaiser = 0.9,
+	Corrugator = 0.3, LeftEyeUpperLidRaiser = 0.35, RightEyeUpperLidRaiser = 0.35, LipsTogether = 0.4 }
+I.ilkea = { LeftLipCornerPuller = 1, RightLipCornerPuller = 0.8, LeftCheekRaiser = 0.7, RightCheekRaiser = 0.6, LeftBrowLowerer = 1, RightBrowLowerer = 1,
+	LeftEyeClosed = 0.3, RightEyeClosed = 0.3, LeftUpperLipRaiser = 0.25, RightUpperLipRaiser = 0.25, LeftLipStretcher = 0.4, RightLipStretcher = 0.4 }
+I.bruh = { LeftEyeClosed = 0.45, RightEyeClosed = 0.45, LipsTogether = 0.6, LipPresser = 0.3, ChinRaiser = 0.3, LeftBrowLowerer = 0.15, RightBrowLowerer = 0.15 }
+I.sivusilma = { EyesLookLeft = 0.85, LeftEyeClosed = 0.35, RightEyeClosed = 0.35, LipPresser = 0.5, LeftBrowLowerer = 0.45, RightBrowLowerer = 0.45, MouthRight = 0.2 }
+I.sivusilma_b = { EyesLookRight = 0.85, LeftEyeClosed = 0.35, RightEyeClosed = 0.35, LipPresser = 0.5, LeftBrowLowerer = 0.45, RightBrowLowerer = 0.45, MouthLeft = 0.2 }
+I.rakastunut = { LeftCheekRaiser = 0.7, RightCheekRaiser = 0.7, LeftLipCornerPuller = 0.8, RightLipCornerPuller = 0.8, LeftEyeClosed = 0.35, RightEyeClosed = 0.35,
+	LeftInnerBrowRaiser = 0.6, RightInnerBrowRaiser = 0.6 }
+I.pettynyt = { LeftLipCornerDown = 0.7, RightLipCornerDown = 0.7, LeftEyeClosed = 0.35, RightEyeClosed = 0.35, ChinRaiser = 0.45, LeftBrowLowerer = 0.3, RightBrowLowerer = 0.3,
+	EyesLookDown = 0.35 }
+I.helpottunut = { LeftEyeClosed = 0.8, RightEyeClosed = 0.8, LeftLipCornerPuller = 0.5, RightLipCornerPuller = 0.5, LeftInnerBrowRaiser = 0.6, RightInnerBrowRaiser = 0.6, JawDrop = 0.15 }
+I.innoissaan = { JawDrop = 0.35, LeftLipCornerPuller = 1, RightLipCornerPuller = 1, LeftCheekRaiser = 0.7, RightCheekRaiser = 0.7, LeftInnerBrowRaiser = 0.8, RightInnerBrowRaiser = 0.8,
+	LeftOuterBrowRaiser = 0.8, RightOuterBrowRaiser = 0.8, LeftEyeUpperLidRaiser = 0.6, RightEyeUpperLidRaiser = 0.6 }
+I.keskittynyt = { LeftBrowLowerer = 0.6, RightBrowLowerer = 0.6, LeftEyeClosed = 0.2, RightEyeClosed = 0.2, TongueOut = 0.35, MouthLeft = 0.4, JawDrop = 0.12 }
+I.viaton = { Pucker = 1, Funneler = 0.3, EyesLookUp = 0.6, LeftOuterBrowRaiser = 0.5, RightOuterBrowRaiser = 0.5, LeftInnerBrowRaiser = 0.3, RightInnerBrowRaiser = 0.3 }
+I.kiusaantunut = { LeftBrowLowerer = 0.6, RightBrowLowerer = 0.6, LeftEyeClosed = 0.4, RightEyeClosed = 0.4, LipPresser = 0.6, MouthRight = 0.3, LeftNoseWrinkler = 0.2, RightNoseWrinkler = 0.2 }
+I.hammasta_purren = { LeftLipStretcher = 1, RightLipStretcher = 1, LeftUpperLipRaiser = 0.7, RightUpperLipRaiser = 0.7, LeftLowerLipDepressor = 0.7, RightLowerLipDepressor = 0.7,
+	LeftBrowLowerer = 1, RightBrowLowerer = 1, Corrugator = 0.6, LeftNoseWrinkler = 0.5, RightNoseWrinkler = 0.5 }
+I.kuolaa = { JawDrop = 0.3, TongueOut = 0.5, LeftEyeUpperLidRaiser = 0.6, RightEyeUpperLidRaiser = 0.6, LeftLipCornerPuller = 0.4, RightLipCornerPuller = 0.4,
+	LeftInnerBrowRaiser = 0.5, RightInnerBrowRaiser = 0.5 }
+I.jahmettynyt = { JawDrop = 0.45, LeftEyeUpperLidRaiser = 0.55, RightEyeUpperLidRaiser = 0.55 }
 
 ---------------------------------------------------------------- ÄÄNET (nimi -> id; myös rbxassetid-numerot käyvät suoraan)
 K.AANET = {
@@ -332,6 +365,22 @@ K.KOMBOT = {
 	nolo = { { zoomi = 1.2, kesto = 0.8, tyyli = "Sine" }, { reaktio = "hiki", hahmo = "$hahmo" } },
 	vauhti = { { vauhtiviivat = true, kesto = "$kesto|1" }, { aani = "whoosh" }, { zoomi = 1.1, kesto = 0.15, palaa = "$kesto|1" } },
 	kauhu_paljastus = { { filtteri = "kauhu", kesto = 0.2 }, { heilunta = 1.2, kesto = 0.6 }, { aani = "haamu" } },
+	-- reaktiopaketit (ilme + keho + merkki + kamera); äänet voi lisätä editissä
+	tajuaa = { { hahmo = "$hahmo", ilme = "yllattynyt", reaktio = "!" }, { hahmo = "$hahmo", poosi = "paa_ylos", kesto = 0.1, napakka = true, pida = 0.6 },
+		{ zoomi = 1.22, kesto = 0.06, palaa = 0.8 } },
+	hammennys = { { hahmo = "$hahmo", ilme = "hammentynyt", reaktio = "?" }, { hahmo = "$hahmo", poosi = "paa_kallellaan", kesto = 0.25, pida = 1.2 },
+		{ zoomi = 1.1, kesto = 0.5, tyyli = "Sine", palaa = 1.2 } },
+	raivostuu = { { hahmo = "$hahmo", poosi = "vihainen", kesto = 0.12, napakka = true }, { hahmo = "$hahmo", ilme = "raivo", reaktio = "vihainen" },
+		{ hahmo = "$hahmo", vapina = 0.6, kesto = "$kesto|1.2" }, { filtteri = "raivo", kesto = 0.1, pois = "$kesto|1.2" }, { heilunta = 1.2, kesto = 0.3 },
+		{ zoomi = 1.25, kesto = 0.08, palaa = "$kesto|1.2" } },
+	rakastuu = { { hahmo = "$hahmo", poosi = "kasi_sydamella", kesto = 0.3 }, { hahmo = "$hahmo", ilme = "rakastunut", reaktio = "sydan" },
+		{ efekti = "sydamet", paikka = "$hahmo" }, { filtteri = "unelma", kesto = 0.4, pois = 1.5 } },
+	sus = { { hahmo = "$hahmo", ilme = "sivusilma" }, { zoomi = 1.3, kesto = "$kesto|0.8", tyyli = "Sine", palaa = 1.5 }, { efekti = "vinjetti", kesto = 1.5 } },
+	kauhistuu = { { hahmo = "$hahmo", poosi = "pelkaa", kesto = 0.1, napakka = true }, { hahmo = "$hahmo", ilme = "kauhu", reaktio = "!!" },
+		{ hahmo = "$hahmo", vapina = 0.8, kesto = 1 }, { zoomi = 1.4, kesto = 0.05, palaa = 0.9 }, { heilunta = 1.6, kesto = 0.35 } },
+	helpotus = { { hahmo = "$hahmo", ilme = "helpottunut", reaktio = "hiki" }, { hahmo = "$hahmo", poosi = "paa_ylos", kesto = 0.4, tyyli = "Sine", pida = 0.8 } },
+	juoni = { { hahmo = "$hahmo", ele = "hieroo_kasia" }, { hahmo = "$hahmo", katse = "kamera" }, { zoomi = 1.25, kesto = 1.2, tyyli = "Sine", palaa = 2 },
+		{ filtteri = "kontrasti", kesto = 0.3, pois = 2 }, { efekti = "vinjetti", kesto = 2 } },
 	kaatuminen = { { hahmo = "$hahmo", ragdoll = true, isku = "$isku", voima = "$voima|14" }, { aani = "oof", dt = 0.1 }, { heilunta = 1, kesto = 0.2, dt = 0.1 } },
 }
 
