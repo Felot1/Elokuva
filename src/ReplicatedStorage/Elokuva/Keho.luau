@@ -310,10 +310,19 @@ local function kaanny(m, kohde, kesto, tyyli)
 	end
 	local d = C.data(m)
 	C.peru(d.kaannosTw)
+	-- pää johtaa: kaulaan lisätään jäljellä olevasta kulmasta osa (max 40°), jolloin katse ehtii ensin
+	local johto = C.Ilmaisu and C.Ilmaisu.paaJohto and C.asetukset.jatkoliike ~= false
+	local tavoiteLook = rot.LookVector
 	d.kaannosTw = C.tween(function(v)
 		local rr = C.juuri(m)
 		if rr then rr.CFrame = v + rr.Position end
-	end, r.CFrame.Rotation, rot, kesto or 0.3, tyyli or "Sine", Enum.EasingDirection.InOut)
+		if johto then
+			local l = v.LookVector
+			local ero = math.atan2(-(l.X * tavoiteLook.Z - l.Z * tavoiteLook.X), l.X * tavoiteLook.X + l.Z * tavoiteLook.Z)
+			C.Ilmaisu.paaJohto(m, math.clamp(ero * 0.55, -math.rad(40), math.rad(40)))
+		end
+	end, r.CFrame.Rotation, rot, kesto or 0.3, tyyli or "Sine", Enum.EasingDirection.InOut, {
+		valmis = function() if johto then C.Ilmaisu.paaJohto(m, 0) end end })
 end
 
 local function siirra(m, kohde, ev)

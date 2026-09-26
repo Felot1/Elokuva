@@ -541,19 +541,30 @@ local function elavoita(dts)
 			end
 		end
 	end
+	-- pään lisäliikkeet kootaan yhdeksi muunnokseksi per hahmo (puhe + kääntymisen johto)
+	local paat = {}
 	for m, p in pairs(puheet) do
-		local r = m.Parent and rigi(m)
-		if r and r.nivel.paa then
-			local _, tv, env = puheTila(m, aika)
-			local x = aika - p.alku
-			local verho = math.clamp(math.min(x / 0.25, (p.kesto - x) / 0.3), 0, 1)
-			local nyokkays = tv and env * rad(tv.p and 5 or 2) * (p.huuto and 1.6 or 1) or 0
-			local kallistus = (tv and tv.kys) and env * rad(7) or 0
-			local ya = math.noise(aika * 1.1, p.siemen) * rad(5) * verho
-			local ro = math.noise(aika * 0.9, p.siemen + 7) * rad(3) * verho
-			lisaaNiveleen(r, "paa", CFrame.Angles(-nyokkays, ya, ro + kallistus))
-		end
+		local _, tv, env = puheTila(m, aika)
+		local x = aika - p.alku
+		local verho = math.clamp(math.min(x / 0.25, (p.kesto - x) / 0.3), 0, 1)
+		local nyokkays = tv and env * rad(tv.p and 5 or 2) * (p.huuto and 1.6 or 1) or 0
+		local kallistus = (tv and tv.kys) and env * rad(7) or 0
+		local ya = math.noise(aika * 1.1, p.siemen) * rad(5) * verho
+		local ro = math.noise(aika * 0.9, p.siemen + 7) * rad(3) * verho
+		paat[m] = CFrame.Angles(-nyokkays, ya, ro + kallistus)
 	end
+	for m, s in pairs(tilat) do
+		if s.johto and math.abs(s.johto) > 0.001 then paat[m] = CFrame.Angles(0, s.johto, 0) * (paat[m] or I) end
+	end
+	for m, cf in pairs(paat) do
+		local r = m.Parent and rigi(m)
+		if r and r.nivel.paa then lisaaNiveleen(r, "paa", cf) end
+	end
+end
+
+-- kääntymisen johto: pää kääntyy ensin kohti uutta suuntaa (radiaaneina, + = vasemmalle), vartalo seuraa
+function M.paaJohto(m, kulma)
+	tila(m).johto = kulma
 end
 
 ---------------------------------------------------------------- ilmeet, räpytys, puhe
