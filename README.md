@@ -6,4 +6,4 @@ Roblox Studion Elokuva v4 -kohtaustyökalu YouTube Shorts -animaatioihin. Kohtau
 - `docs/KAYTTO.md` – kohtaustiedostojen käyttöohje
 - `tools/` – vienti Studiosta, tarkistussummat ja syntaksitarkistus
 
-Käyttö Studiossa: Play → klikkaa pelinäkymää → **R** aloittaa kohtauksen alusta.
+Käyttö Studiossa: Play → klikkaa pelinäkymää → **R** aloittaa kohtauksen alusta, **K** hyppää videon loppuun tehtävään kansikuvaan (thumbnail, `asetukset.kansikuva`).

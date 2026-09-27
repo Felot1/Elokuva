@@ -13,6 +13,7 @@ L({
 	{ t = 0.3, hahmo = "Max", ele = "vilkuttaa" },
 	{ t = 0.3, hahmo = "Max", ilme = "hymy" },
 	{ t = 0.6, hahmo = "Max", puhu = "Hi! New tools today.", kesto = 1.6 },
+	{ t = 1.9, hahmo = "Max", poosi = "osoita", ennakointi = true, pida = 0.2 }, -- ennakointi: vastaliike + ylilyönti
 
 	-- lähikuva, katse kameraan, vine boom
 	{ t = 2.2, kamera = { kohde = "Max", rajaus = "lahi", kulma = "edesta" }, siirtyma = "pyyhkaisy_oikea" },
@@ -36,6 +37,7 @@ L({
 	{ t = 6.8, hahmo = "Max", ele = "lyo" },
 	{ t = 7.0, hahmo = "Commuter", ragdoll = true, isku = "Max", voima = 22 },
 	{ t = 7.0, kombo = "isku" },
+	{ t = 7.0, kombo = "iskuruutu" }, -- anime-isku: hitstop + iskuruudut
 	{ t = 7.0, efekti = "rajahdys", paikka = "Commuter", koko = 0.6 },
 
 	-- pysäytyskuva
@@ -78,6 +80,8 @@ L({
 
 return {
 	asetukset = { pystyruutu = true, kellonaika = 12, aloitaMustasta = true, automaattinen = 1, kasivara = 0.25,
-		otsikko = "Elokuva v4 <font color='#FF3B3B'>test demo</font>" },
+		otsikko = "Elokuva v4 <font color='#FF3B3B'>test demo</font>",
+		laatu = 2, -- elävämpi animaatio (lomitus, hengitys, silmät, pehmeä kävely ja tärähdys)
+		kansikuva = { teksti = "NEW *TOOLS*", emoji = "🔥" } }, -- thumbnail videon loppuun (paras hetki valitaan itse)
 	tapahtumat = t,
 }
