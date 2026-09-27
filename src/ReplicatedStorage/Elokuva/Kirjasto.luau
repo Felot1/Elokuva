@@ -120,6 +120,8 @@ P.makaa_vatsallaan = { koko = true, maahan = true, lantio = { -90, 0, 0 }, paa =
 P.kumarrus = { vartalo = { -50, 0, 0 }, paa = { -10, 0, 0 }, oOlka = { 0, 0, 0 }, vOlka = { 0, 0, 0 }, oKyynar = { 0, 0, 0 }, vKyynar = { 0, 0, 0 } }
 P.nojaa_taakse = { vartalo = { 18, 0, 0 }, paa = { 12, 0, 0 }, oOlka = { 35, 0, 28 }, oKyynar = { 65, 0, 0 }, vOlka = { 35, 0, -28 }, vKyynar = { 65, 0, 0 } }
 P.nojaa_eteen = { vartalo = { -25, 0, 0 }, paa = { 18, 0, 0 }, oOlka = { -25, 0, 10 }, vOlka = { -25, 0, -10 } }
+-- selkä seinää vasten piiloutuessa: kämmenet seinää vasten sivuilla, rinta auki
+P.seinaa_vasten = { vartalo = { 7, 0, 0 }, paa = { 5, 0, 0 }, oOlka = { -14, 0, 24 }, oKyynar = { 12, 0, 0 }, vOlka = { -14, 0, -24 }, vKyynar = { 12, 0, 0 } }
 P.hyppy_ilmassa = { koko = true, oLonkka = { 70, 0, 6 }, oPolvi = { -110, 0, 0 }, vLonkka = { 70, 0, -6 }, vPolvi = { -110, 0, 0 },
 	oOlka = { 0, 0, 150 }, oKyynar = { 0, 0, 15 }, vOlka = { 0, 0, -150 }, vKyynar = { 0, 0, -15 } }
 P.ilohyppy = { koko = true, lantio = { 0, 0, 0, dy = 1.3 }, oLonkka = { 45, 0, 6 }, oPolvi = { -80, 0, 0 }, vLonkka = { 45, 0, -6 }, vPolvi = { -80, 0, 0 },
