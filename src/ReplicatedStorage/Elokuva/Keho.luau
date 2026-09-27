@@ -1,7 +1,7 @@
 -- Elokuva.Keho – hahmojen liike ja keho: kävely/juoksu (reitit, joukon hajonta), kääntyminen, siirto,
 -- animaatiot, näkyvyys (myös häivyttäen), hyppy, koko, ragdoll-fysiikka, esineet käteen ja heittäminen,
 -- hehku, muuttuminen toiseksi hahmoksi, kasvokuva, joukot (kloonit).
--- asetukset.laatu = 2: kävelyn kiihdytys/jarrutus, hypyn ennakointi ja alastulo, idlet eri tahdissa.
+-- asetukset.laatu = 2: hypyn ennakointi ja alastulo, idlet eri tahdissa (pehmeä kävely on aina päällä, ks. pehmeakavely).
 local M = {}
 local C
 
