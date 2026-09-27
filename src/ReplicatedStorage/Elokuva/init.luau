@@ -1,7 +1,8 @@
 -- Elokuva v4.0 – aikajanapohjainen kohtaustyökalu Roblox-videoille (YDIN)
 -- Ydin: kohtauskello (hidastus/pysäytys), tween-moottori, aikajana, jakelija, tarkistus.
 -- Moduulit (lapsina): Kirjasto (data), Ruutu (UI), Kamera, Keho (liike/fysiikka/rekvisiitta),
---   Ilmaisu (poosit/eleet/ilmeet/katse), Efektit, Aani, Lavaste (osa/kyltti/valot), Tyokalut (Edit-apurit).
+--   Ilmaisu (poosit/eleet/ilmeet/katse), Efektit, Aani, Lavaste (osa/kyltti/valot), Kansikuva (thumbnail),
+--   Tyokalut (Edit-apurit).
 -- Kohtausten kirjoittaja ei tarvitse tätä tiedostoa: komennot on kuvattu roblox-elokuva-taidossa.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -135,6 +136,10 @@ function C.vari(v, oletus)
 	end
 	return oletus
 end
+
+-- animaation laatutaso (asetukset.laatu = 2: lomitus, hengitys, silmät, pehmeä tärähdys...) ja elävyyden voimakkuus
+function C.laatu() return tonumber(C.asetukset.laatu) or 1 end
+function C.elavyys() return tonumber(C.asetukset.elavyys) or 1 end
 
 function C.tyyli(n)
 	if typeof(n) == "EnumItem" then return n end
@@ -456,6 +461,9 @@ local function kasittele(ev, id)
 	end
 end
 
+-- moduulit voivat ajaa rivin suoraan (esim. kansikuva: kamera, poosi); virheet nousevat kutsujalle
+function C.suoritaRivi(ev, id) kasittele(ev, id or C.ajoId) end
+
 ---------------------------------------------------------------- kombot (Kirjasto.KOMBOT) avataan ennen ajoa
 local function laajenna(tapahtumat)
 	local out = {}
@@ -489,6 +497,20 @@ local function laajenna(tapahtumat)
 	return out
 end
 C.laajenna = laajenna
+
+-- moduulit voivat lisätä kohtaukseen rivejä (esim. asetukset.kansikuva videon loppuun): fn(kohtaus, lista)
+local LISARIVIT = {}
+function C.lisaRivit(fn) table.insert(LISARIVIT, fn) end
+
+local function kaikkiRivit(kohtaus)
+	local lista = laajenna((kohtaus and kohtaus.tapahtumat) or {})
+	for _, f in ipairs(LISARIVIT) do
+		local ok, err = pcall(f, kohtaus or {}, lista)
+		if not ok then warn("Elokuva (lisärivit): " .. tostring(err)) end
+	end
+	return lista
+end
+C.kaikkiRivit = kaikkiRivit
 
 ---------------------------------------------------------------- ajan hallinta
 local skaalaTw
@@ -532,6 +554,14 @@ function C.sulata()
 	C.asetaSkaala(e)
 end
 
+-- normaali tahti heti: perutaan hidastus, pysäytys ja pikakelaus (kansikuva tarvitsee tasaisen kellon)
+function C.normaaliAika()
+	C.peru(skaalaTw)
+	jaa = nil
+	C.esikelaus = false
+	C.asetaSkaala(1)
+end
+
 C.rekisteroi("pysayta", function(ev, id)
 	if C.esikelaus then return end
 	C.jaadyta(ev.pysayta)
@@ -541,7 +571,7 @@ end)
 function E.tarkista(kohtaus, hiljaa)
 	local virheet = 0
 	local viestit = {}
-	local lista = laajenna((kohtaus and kohtaus.tapahtumat) or {})
+	local lista = kaikkiRivit(kohtaus)
 	for _, x in ipairs(lista) do
 		local ev, i = x.ev, x.n
 		local function v(teksti)
@@ -586,7 +616,7 @@ local function kaynnista()
 		local dts = dt * kello.skaala
 		kello.aika += dts
 		local as = C.asetukset
-		if C.esikelaus and kello.aika >= (as.alku or 0) then
+		if C.esikelaus and kello.aika >= (C.alku or 0) then
 			C.esikelaus = false
 			C.asetaSkaala(1)
 		end
@@ -659,7 +689,8 @@ function E.valmistele(kohtaus)
 	kaynnista()
 end
 
-function E.aja(kohtaus)
+-- opt.alku: aloita kohdasta (pikakelaus hiljaa), ohittaa asetukset.alku (esim. kansikuvan esikatselu)
+function E.aja(kohtaus, opt)
 	C.ajoId += 1
 	local as = kohtaus.asetukset or {}
 	E.valmistele(kohtaus)
@@ -680,7 +711,7 @@ function E.aja(kohtaus)
 		local ok, err = pcall(f, kohtaus, as)
 		if not ok then warn("Elokuva (aloita): " .. tostring(err)) end
 	end
-	local lista = laajenna(kohtaus.tapahtumat or {})
+	local lista = kaikkiRivit(kohtaus)
 	table.sort(lista, function(a, b)
 		local ta, tb = a.ev.t or 0, b.ev.t or 0
 		if ta == tb then return a.n < b.n end
@@ -691,12 +722,23 @@ function E.aja(kohtaus)
 	C.kaynnissa = true
 	C.pysahtynyt = false
 	-- testaus: asetukset.alku = aloita kohdasta (pikakelaus hiljaa), asetukset.pysahdy = pysäytä kuva kohdassa
-	if as.alku and as.alku > 0 then
+	C.alku = (opt and opt.alku) or as.alku
+	if C.alku and C.alku > 0 then
 		C.esikelaus = true
 		C.asetaSkaala(as.kelausnopeus or 10)
 	else
 		C.esikelaus = false
 	end
+end
+
+-- kansikuvan esikatselu: kelaa kohtauksen kansikuvaan asti (Ohjaaja: K tai attribuutti ElokuvaKansikuva)
+function E.kansikuva(kohtaus)
+	local t = C.Kansikuva and C.Kansikuva.aika(kohtaus)
+	if not t then
+		warn("Elokuva: kohtauksessa ei ole kansikuvaa (asetukset.kansikuva tai kansikuva-rivi)")
+		return
+	end
+	E.aja(kohtaus, { alku = math.max(0.01, t - 0.05) })
 end
 
 -- pysäyttää kohtauksen (kello jatkuu, tapahtumat eivät)
@@ -706,7 +748,7 @@ function E.seis()
 end
 
 ---------------------------------------------------------------- moduulit
-local JARJESTYS = { "Kirjasto", "Ruutu", "Kamera", "Keho", "Ilmaisu", "Efektit", "Aani", "Lavaste" }
+local JARJESTYS = { "Kirjasto", "Ruutu", "Kamera", "Keho", "Ilmaisu", "Efektit", "Aani", "Lavaste", "Kansikuva" }
 for _, n in ipairs(JARJESTYS) do
 	local ms = script:FindFirstChild(n)
 	if not ms then

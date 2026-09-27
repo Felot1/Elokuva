@@ -7,10 +7,10 @@ Käyttäjä tekee YouTube Shorts -videoita (9:16, englanniksi) Roblox-animaatioi
 
 ## Rakenne (älä asenna uudelleen, älä lue moduuleja turhaan)
 - ReplicatedStorage > Elokuva (ydin: kello, tweenit, aikajana, jakelija, tarkistus) + lapsimoduulit:
-  Kirjasto (KAIKKI nimetyt poosit, eleet, ilmeet, äänet, filtterit, tekstityylit, reaktiot, partikkelit, kombot – lisää uudet tänne),
-  Ruutu (UI), Kamera, Keho (liike/fysiikka/rekvisiitta/joukot), Ilmaisu (poosit/IK/eleet/katse/ilmeet), Efektit, Aani, Lavaste, Tyokalut (Edit-apurit, ei ladata pelissä).
+  Kirjasto (KAIKKI nimetyt poosit, eleet, ilmeet, äänet, filtterit, tekstityylit, reaktiot, partikkelit, kombot, kansikuvatyylit – lisää uudet tänne),
+  Ruutu (UI), Kamera, Keho (liike/fysiikka/rekvisiitta/joukot), Ilmaisu (poosit/IK/eleet/katse/ilmeet), Efektit, Aani, Lavaste, Kansikuva (thumbnail), Tyokalut (Edit-apurit, ei ladata pelissä).
 - Varmuuskopio vanhasta v3:sta: ServerStorage > Elokuva_v3_varmuuskopio. Esimerkkikohtaus kaikista ominaisuuksista: Kohtaukset > Demo_Elokuva4.
-- ReplicatedStorage > Kohtaukset > <Nimi> (ModuleScript, yksi per video). StarterPlayerScripts > Ohjaaja (LocalScript): `local KOHTAUS = "Nimi"`; R tai workspace-attribuutti ElokuvaUudelleen = alusta.
+- ReplicatedStorage > Kohtaukset > <Nimi> (ModuleScript, yksi per video). StarterPlayerScripts > Ohjaaja (LocalScript): `local KOHTAUS = "Nimi"`; R tai workspace-attribuutti ElokuvaUudelleen = alusta; K tai attribuutti ElokuvaKansikuva = hyppää kansikuvaan (thumbnail).
 - Workspace > Hahmot (R15, uniikit nimet), Kamerat (Partit, kamera katsoo LookVectorin suuntaan), Pisteet (Partit lattialla), lavastemallit, Rekvisiitta.
 - ServerStorage > Hahmopohjat > Kettu (käyttäjän vakiohahmo). Arkistoidut lavasteet: ServerStorage > Video_<nimi>.
 - Käyttö: Play → klikkaa pelinäkymää → R = kohtaus alusta. Nauhoitus OBS:llä 9:16-rajauksella.
@@ -20,7 +20,7 @@ Käyttäjä tekee YouTube Shorts -videoita (9:16, englanniksi) Roblox-animaatioi
 2. Apurit (Edit, `execute_luau`): `local T = require(game.ReplicatedStorage.Elokuva.Tyokalut:Clone())` (Clone ohittaa require-välimuistin).
 3. Tutustu lavasteeseen halvalla: `return T.yhteenveto()` (hahmot, pisteet, kamerat sijainteineen).
 4. Kohtaus: `multi_edit` (uusi: className ModuleScript, ensimmäinen old_string "") tai `T.kohtaus(nimi, [==[ ... ]==])`; sitten `T.valitse(nimi)` ja `return T.tarkista(nimi)` → virhemäärä, viestit, pituus. Tarkistus huomaa kirjoitusvirheet (tuntematon avain/hahmo/poosi/ilme/kamera jne.). Korjaa vain virheelliset rivit.
-5. Testaa vain tarvittaessa: `start_stop_play` → Client-`execute_luau`: `workspace:SetAttribute("ElokuvaUudelleen", os.clock())` käynnistää alusta (odota että ElokuvaAika < 0.5). Varoitukset: kuuntele `LogService.MessageOut` ja palauta lista. Kuva tietystä hetkestä: `workspace:SetAttribute("ElokuvaPysahdy", t)` jäädyttää kohdassa t, `ElokuvaJatka = true` jatkaa, `ElokuvaAika` = nykyinen aika; sitten `screen_capture`. Lopuksi `start_stop_play` pois. (Client-execute_luau on eri VM kuin peli → ohjaa attribuuteilla, älä requirea Elokuvaa sieltä.)
+5. Testaa vain tarvittaessa: `start_stop_play` → Client-`execute_luau`: `workspace:SetAttribute("ElokuvaUudelleen", os.clock())` käynnistää alusta (odota että ElokuvaAika < 0.5). Varoitukset: kuuntele `LogService.MessageOut` ja palauta lista. Kuva tietystä hetkestä: `workspace:SetAttribute("ElokuvaPysahdy", t)` jäädyttää kohdassa t, `ElokuvaJatka = true` jatkaa, `ElokuvaAika` = nykyinen aika; sitten `screen_capture`. Kansikuva: `workspace:SetAttribute("ElokuvaKansikuva", os.clock())` kelaa kansikuvaan, odota kunnes `ElokuvaKansikuvaValmis == true`, sitten `screen_capture`. Lopuksi `start_stop_play` pois. (Client-execute_luau on eri VM kuin peli → ohjaa attribuuteilla, älä requirea Elokuvaa sieltä.)
 6. Pyydä käyttäjää tallentamaan (Ctrl+S).
 7. Varatapa, jos Studio-MCP puuttuu: computer use. Command Bar on monirivinen (Enter = uusi rivi, ajo Run-painikkeella): klikkaa → ctrl+a → ctrl+v → Run. Kirjoita koodi suoraan leikepöydälle (computer_write_clipboard), ei ensin tiedostoon. Skriptin sisältö: `game.ReplicatedStorage.Kohtaukset.Nimi.Source = [==[ ... ]==]`. Output: Window > Output.
 
@@ -30,7 +30,8 @@ return {
 	asetukset = { pystyruutu = true, kellonaika = 12, aloitaMustasta = true, fov = 70, automaattinen = 2,
 		idle = true, kasivara = 0.25, otsikko = "Caption <font color='#FF2B2B'>red</font>", otsikkotyyli = "tiktok",
 		musiikki = nil, musiikkiVoimakkuus = 0.35, filtteri = nil, saa = nil, sumu = nil,
-		rapytys = true, huulet = true, automaattitarkennus = true, alku = nil, pysahdy = nil, kelausnopeus = nil },
+		rapytys = true, huulet = true, automaattitarkennus = true, alku = nil, pysahdy = nil, kelausnopeus = nil,
+		laatu = 2, elavyys = 1, kansikuva = { teksti = "2-4 *WORDS*", emoji = "😱" } },
 	tapahtumat = {
 		{ t = 0, kamera = { kohde = "Kettu", rajaus = "puoli", kulma = "vino" } },
 		{ t = 0.8, hahmo = "Kettu", poosi = "kadet_poskille", napakka = true, ilme = "shokki", reaktio = "!", kombo = "vineboom" },
@@ -40,6 +41,7 @@ return {
 - t = sekunnit (kohtausaika; hidastuu hidastuksessa). Nimet ovat tarkkoja (isot kirjaimet).
 - Yksi päätoiminto per rivi. Samalle hahmoriville saa lisätä `ilme`, `katse`, `reaktio`, `aani` (lisät). `aani` ja `kombo` kulkevat minkä tahansa rivin mukana. Kameran avaimet (kamera, fov, zoomi, ajo, kasivara, kallistus, heilunta, tarkennus, siirtyma) voi yhdistää.
 - Testiajo: `alku = 12` aloittaa kohdasta 12 (pikakelaus äänettömänä), `pysahdy = 14.5` jäädyttää kuvan. Poista ennen nauhoitusta.
+- Uusissa kohtauksissa aina `laatu = 2` (elävämpi animaatio, ks. Laatu 2) ja `kansikuva` (thumbnail videon loppuun, ks. Kansikuva).
 - Hahmokohde: `hahmo = "Nimi"` | `{"A","B"}` | `"Zombi_*"` (etuliite; `porrastus = 0.1` porrastaa; ryhmä hajaantuu itsestään, `hajonta`).
 - Paikat/kohteet: pisteen/hahmon/kameran/lavasteosan nimi tai Vector3; `"kamera"` = kameran paikka.
 - UI-kestot (tekstit, kuplat, zoomin palaa, filtterin pois, pysayta, hidastuksen kesto) ovat reaaliaikaa.
@@ -73,7 +75,7 @@ Tekstityylit: tiktok (oletus) meemi tekstitys iso kauhu kasin sarjakuva konekirj
 
 ## Efektit, filtterit, sää
 - `efekti = "nimi", paikka = "X"|Vector3, koko = 1, kesto, vari, maara = 1`.
-  Partikkelit: savu savupilvi poly tuli kipinat kaasu roiske konfetti aura kimallus pyorre. Erikois: rajahdys (tulipallo+savu+kipinät+rengas+tärähdys), shokkiaalto, salama, kyyneleet (hahmolle), valahdys, rewind, vinjetti, vinjetti_pois. Kelluvat emojit: hiki sydamet zzz tahdet nuotit raha kysymys vihainen.
+  Partikkelit: savu savupilvi poly tuli kipinat kaasu roiske konfetti aura kimallus pyorre. Erikois: rajahdys (tulipallo+savu+kipinät+rengas+tärähdys), shokkiaalto, salama, kyyneleet (hahmolle), valahdys, rewind, vinjetti, vinjetti_pois, iskuruutu (anime-tyylinen kontrastinen mustavalkoinen iskuruutu, `kesto = 0.14`, `vari`). Kelluvat emojit: hiki sydamet zzz tahdet nuotit raha kysymys vihainen.
 - `rajahdys = "Piste", koko` (vanha Explosion; `rikas = true` = uusi näyttävä).
 - `filtteri = "nimi"|false, kesto, pois = 1.5`: mustavalko sepia vanha punainen kylma lammin kauhu unelma muisto kirkas kontrasti yonako raivo aavemainen myrkky.
 - `saa = "sade"|"lumi"|false, voima` | `sumu = 0.4|false, kesto, vari`.
@@ -84,7 +86,28 @@ Nimet (Robloxin omat, lisenssiturvalliset): ding tomahdys oof hyppy putoaminen l
 
 ## Aika ja kombot
 `hidastus = 0.3, kesto = 1.2, liuku = 0.2` | `pikakelaus = 2` | `pysayta = 1.5` (pysäytyskuva: kaikki jäätyy, UI jatkuu).
-`kombo = "nimi"` (+ parametrit): vineboom, isku, jumpscare, dramaattinen (kesto), pysaytyskuva (kesto), meemiloppu (emoji, kesto), oof, paljastus, voitto (hahmo), muutos (hahmo), nolo (hahmo), vauhti (kesto), kauhu_paljastus, kaatuminen (hahmo, isku, voima). Uusi kombo = Kirjasto.KOMBOT-lista ({dt=0, ...}, parametri "$nimi|oletus").
+`kombo = "nimi"` (+ parametrit): vineboom, isku, jumpscare, dramaattinen (kesto), pysaytyskuva (kesto), meemiloppu (emoji, kesto), oof, paljastus, voitto (hahmo), muutos (hahmo), nolo (hahmo), vauhti (kesto), kauhu_paljastus, kaatuminen (hahmo, isku, voima), iskuruutu (kesto; anime-isku: hetken pysäytys eli hitstop + iskuruudut + zoomi + tärähdys + ääni – lyönteihin, törmäyksiin ja jumpscareihin). Uusi kombo = Kirjasto.KOMBOT-lista ({dt=0, ...}, parametri "$nimi|oletus").
+
+## Laatu 2 (elävämpi animaatio)
+`asetukset.laatu = 2` (+ valinnainen `elavyys = 0.5–1.5`, oletus 1) kytkee päälle:
+- Poosit lomittuvat: liike alkaa lantiosta ja etenee vartaloon, olkiin, kyynärpäihin, ranteisiin ja päähän (follow-through). Tarkkoihin kosketuksiin (käsi kasvoilla) voi antaa riville `lomitus = false`.
+- Hengitys ja mikroliike: vartalo, olat ja pää elävät pysyvissäkin poseissa (pysähtyy `pysayta`-kuvassa).
+- Silmät: pienet katseenhypyt, `katse` kääntää ensin silmät ja pää seuraa perässä (katse kameraan = silmät linssiin), räpäytys ilmeen tai katseen vaihtuessa, kulmakarvat liikkuvat puhuessa, iso ilme ponnahtaa hieman yli ja asettuu.
+- Kävely/juoksu kiihtyy ja jarruttaa pehmeästi (askeleet vauhdin tahdissa), `kesto` säilyy. Hyppy: kyykistys ennen ponnistusta ja pieni kyykky alastulossa.
+- Hahmojen idlet eri tahdissa, `heilunta` on pehmeä kohinatärähdys (ei satunnaista nykimistä).
+- Rivikohtaiset (toimivat myös laatu 1:ssä): `poosi = "..", ennakointi = true` (pieni vastaliike ennen poosia + ylilyönti, kesto oletus 0.35) ja `hyppaa = 3, ennakointi = true`.
+- Vanhat kohtaukset ilman `laatu`-asetusta toimivat kuten ennen.
+
+## Kansikuva (thumbnail)
+Shortsin kansikuva valitaan YouTube-sovelluksessa videon ruuduista (Lataa → kansikuva/thumbnail → vedä ruutuun). Elokuva tekee videon loppuun pysäytetyn, suunnitellun kansikuvan: valitse se kansikuvaksi (viimeinen ruutu). YouTube Studion työpöytäversiossa voi myös ladata oman kuvan: ota kansikuvasta kuvakaappaus (K-näppäin).
+- `asetukset.kansikuva = { teksti = "12AM *GAMER* 😱" }` → kansikuva automaattisesti videon loppuun (0.3 s viimeisen rivin jälkeen, tai `t = 16`). Kuva pysyy ruudussa: anna nauhoituksen jatkua 1–2 s. Vaihtoehtoisesti rivi `{ t = 16, kansikuva = {..} }` (esim. `kesto = 1` = kuva kestää 1 s ja video jatkuu; `kansikuva = false` lopettaa). `kansikuva = true` tai `"Max"` = pelkät oletukset.
+- Automaattinen paras hetki: kohtauksen rivit pisteytetään (voimakas ilme + vineboom/jumpscare/iskuruutu/zoomi/tärähdys + reaktiomerkki + lähikuva hahmosta) ja voittaja lavastetaan uudelleen: sama hahmo, ilme (liioiteltu ×1.25), poosi, kamera ja reaktiomerkki, katse kameraan, ei räpytystä. Tarkista valinta Edit-tilassa: `return T.kansikuva("Nimi")`.
+- Hahmo ja kamera: `hahmo`, `ilme`, `poosi`, `ilmevoima = 1.25`, `katse = "kamera"|"X"|false`, `hetki = 6.6` (käytä videon hetkeä 6.6 s), `muut = { { hahmo = "Janitor", ilme = "karmiva", poosi = "osoita", katse = "Max" } }`, `kamera = { kohde = "Max", rajaus = "lahi", kulma = "edesta" }` (oletus lähikuva edestä, tilaa tekstille), `fov = 50`, `kallistus = -8`, `efekti = "tuli"` (hahmon kohdalle).
+- Teksti: `teksti` (2–4 sanaa, `*sana*` = korostusväri, `\n` = rivinvaihto, RichText käy), `tekstipaikka = "yla"|"keski"|"ala"|0.25`, `tekstikoko = 1`, `tekstivari`, `korostusvari`, `tekstireuna`, `fontti`, `tekstikulma = -4`, `isot = false`.
+- Tyyli: `tyyli = "meemi"` (oletus: LuckiestGuy, valkoinen + keltainen korostus, sumea tausta, valkoinen ääriviiva) | `"sarjakuva"` (Bangers, oranssi-keltainen säteilevä taustalevy) | `"kauhu"` (tumma, punainen korostus ja ääriviiva, vahva vinjetti) | `"siisti"`. Kaikki tyylin arvot voi ohittaa: `tausta = "sumea"|"sateet"|"vari"|false`, `taustavari`, `taustavari2`, `reuna = "#FFFFFF"|false` (ääriviiva), `hehku = "punainen"` (täyttöväri), `sumeus = 0.8`, `vinjetti = 0.55`, `viivat = true` (mangan keskityslinjat), `kyllaisyys`, `kontrasti`, `kirkkaus`, `savy`.
+- Huomiota ohjaavat: `nuoli = "Kello"` (punainen sarjakuvanuoli kohteeseen; `nuolisuunta = "vasen"|"oikea"|"yla"|"ala"`, `nuolivari`), `ympyra = "Kello"` (punainen ympyrä), `emoji = "😱"` tai `{ "😱", "💀" }` (isot emojit sivuille), `merkki = "!!"|false` (reaktiomerkki pään viereen; oletus hetken reaktio).
+- Siirtymä: `siirtyma = "valahdys"` (oletus: valkoinen välähdys + kameran napsahdus peittää lavastuksen) | `"musta"` | `false`, `aani = false|"nimi"`.
+- Hyvän kansikuvan säännöt (suosittujen kanavien ja MrBeast-analyysien mukaan): yksi iso, liioiteltu ilme (shokki/pelko toimii parhaiten), 2–4 sanan iso teksti joka täydentää otsikkoa eikä toista sitä, kirkkaat kontrastiset värit, hahmo erottuu taustasta, nuoli/ympyrä mysteeriin. Tärkeä sisältö ylä- ja keskiosaan: Shortsin alareunan ~25 % peittyy otsikolla ja napeilla, ja kuva näkyy syötteessä vain n. 130×230 px kokoisena.
 
 ## Lavasteosat
 `osa = "Nimi"` + `nayta/piilota (kesto)`, `palauta`, `vari, kesto`, `kierra = astetta/s, akseli, kesto`, `skaala (+looppi)`, `liiku = Vector3, kesto`, `kaanna = astetta`, `ravista = s`, `pudota = true`, `heita = kohde|Vector3, voima` | `kyltti = "Nimi", teksti` | `valot = "Nimi"` + `valkkyy = s | sammuta | sytyta | vari | palauta`. Attribuutti Piilossa = true piilottaa osan alussa.
@@ -97,6 +120,20 @@ Uusi poosi Kirjastoon: nivelkulmat asteina {x,y,z} (olka x+ eteen/ylös, z+ oike
 Eleet: nyokkaa pudistaa vilkuttaa taputtaa tuulettaa hyppii_ilosta tuplatakki facepalm olankohautus kumartaa lyo lyo_sarja potkaisee paniikki nauraa itkee kaatuu_taakse nousee dab osoittaa ihmettelee selfie.
 Ilmeet: normaali hymy virne naurava karmiva shokki yllattynyt pelko kauhu huuto paniikki vihainen raivo suru itku inho epaily hammentynyt tylsistynyt vasynyt silmat_kiinni iske omahyvainen pusu kieli miettii nolo tyytyvainen posket. (Toimii dynaamisilla päillä; klassisilla kasvoilla käytä `kasvot`.)
 Reaktiot: ! !! ? ?! ... vihainen hiki sydan zzz idea tahdet kallo tuli nuotti raha silmat kauhu (tai mikä tahansa teksti/emoji).
+
+## Valmiit lavasteet (yksi kutsu – säästää tokeneita)
+Käytä ensisijaisesti näitä: `return T.valmisLavaste("makuuhuone")` rakentaa huoneen, kalusteet, esineet, valot, näyttöjen/ikkunoiden kuvat, pisteet ja kamerat sekä valaistuksen, ja palauttaa lyhyen listan nimistä (ei tarvita `T.yhteenveto`a eikä kuvakaappausta). Arkistoi vanha lavaste ensin (`T.arkistoi`). Valinnat: `{ paikka = Vector3, valaistus = "ilta" | false }`. `return T.lavasteet()` listaa.
+- `makuuhuone`: pelihuone yöllä (hehkuva näyttö, RGB-kone, LED, kuu ikkunassa, sänky, eteinen oven takana) – "12am"-videot.
+- `olohuone`: olohuone + keittiö illalla (sohva, TV, kirjahylly, jääkaappi, ruokapöytä ja tuolit).
+- `kaytava`: metrokäytävä, Exit 8 -tyyli (loisteputket, julisteet, EXIT-kyltti, ovet, automaatti, portaat pimeään).
+- `katu`: katu päivällä (talot, puisto, puut, penkki, katuvalot, auto, suojatie, stop-merkki).
+- `kellari`: kauhukellari (portaat katon aukosta oveen, heiluva hehkulamppu, kattila ja putket, hylly, laatikkopino piilopaikkana, lakanan peittämä sohva, nukke, vanha TV). `{ osa = "Ovi", kaanna = 100 }` avaa oven ja yläkerran valo tulvii portaisiin, `{ osa = "Nukke", kaanna = 180 }` kääntää nuken, `{ kyltti = "Tv", teksti = "RUN" }` vaihtaa TV:n tekstin ja `{ valot = "Ylakerta", sammuta = true }` tekee sähkökatkon.
+- `kauppa`: 24/7-lähikauppa yöllä (hyllyrivit tuotteineen, kylmäkaapit, kassa, nakkigrilli, hilekone, parkkipaikka). Liukuovet avautuvat kahdella rivillä: `{ osa = "Liukuovi_1", liiku = Vector3.new(-2.9, 0, 0), kesto = 0.5 }` ja `{ osa = "Liukuovi_2", liiku = Vector3.new(2.9, 0, 0), kesto = 0.5 }`. `K_Valvonta` näyttää valvontakameran kuvan. Päiväkauppaan käytä `valaistus = "sisatila"`.
+- `vessa`: koulun vessa (4 koppia, pöntöt, altaat ja peili, käsikuivain, käytävä oven takana). `{ osa = "Kopinovi_2", kaanna = -90 }` avaa kopin oven, ja pöntölle istutaan pisteestä `Koppi_1..4`. Peiliin ilmestyy teksti avaimella `{ kyltti = "Peiliteksti", teksti = "BEHIND YOU" }`; `K_Koppi` kuvaa kopin yli ylhäältä.
+- `metsa`: metsä yöllä (nuotio tulen ja savun kanssa, teltta, kolme istumatukkia, lyhty, polku pimeään, tulikärpäset, kuuset ja lehtipuut). Istu tukille: `{ hahmo = "Max", siirra = "Tukki_1" }`. Pisteet `Polku` ja `Metsa` sopivat pimeästä tulijalle.
+- Valaistus: `T.valaistus("paiva"|"ilta"|"yo"|"kauhu"|"sisatila")`; laita kohtaukseen sama `kellonaika` (paiva 14, ilta 17.9, yo 0, kauhu 0, sisatila 12).
+- Istuminen (istuimet 1.1 korkeudella): `{ hahmo = "Max", siirra = "Tuoli" }, { hahmo = "Max", poosi = "istuu_rento", pohja = true, kesto = 0 }`. Ovi: `{ osa = "Ovi", kaanna = -100, kesto = 0.6 }` avaa sisään, `palauta = true` sulkee. Auto: `{ osa = "Auto", liiku = Vector3.new(30, 0, 0), kesto = 3 }`.
+- Valot ja kyltit toimivat avaimilla `valot` (esim. `"Kattovalo", sytyta = true`, `"Loisteputket", valkkyy = 1`) ja `kyltti` (esim. `"Heratys", teksti = "3:00"`).
 
 ## Lavasteiden rakentaminen (Tyokalut, Edit)
 ```lua
@@ -115,6 +152,7 @@ return T.yhteenveto()
 - Kaikki apurit ovat idempotentteja (ajo uudelleen päivittää eikä monista). Baseplaten yläpinta on y = 0.
 - Valmiit mallit: `search_asset` (Model) → `T.lataaMalli(id, nimi, cf)` (poistaa skriptit, ankkuroi) tai `insert_asset` + `T.siivoa(malli)`. Rikasta lavaste pikkuesineillä (roskat, julisteet, valot) – esimerkkivideoissa lavasteet ovat täynnä yksityiskohtia.
 - Uusi video: `T.arkistoi("VanhaNimi")` siirtää nykyiset lavasteet/hahmot/pisteet/kamerat ServerStorage.Video_*:iin; `T.palautaArkistosta(nimi)` tuo takaisin.
+- `return T.kansikuva("Nimi")` kertoo, mitä kansikuva näyttää (aika, hahmo, ilme, poosi, kamera, teksti) ennen testiajoa.
 - Suhteutetut kamerat vähentävät kameraosien tarvetta: tee kameraosia vain erikoiskulmiin.
 - Kerro rakentamisen jälkeen käyttäjälle lista hahmoista, kameroista (mitä kukin näyttää) ja pisteistä.
 
@@ -123,10 +161,12 @@ return T.yhteenveto()
 - Kuvat 0.6–1.5 s; vaihda kulmaa ja rajausta usein (erlahi/lahi reaktioihin, koko/laaja tilanteen näyttämiseen, olan yli dialogiin).
 - Reaktio = ilme + poosi/ele + reaktiomerkki + ääni + zoomi-isku (`kombo = "vineboom"`). `katse = "kamera"` rikkoo neljännen seinän.
 - Eloa: `kasivara = 0.2–0.35` asetuksiin, `napakka = true` isoihin poseihin, eleet puheen aikana, `ajo` hitaaseen työntöön.
-- Loppu: `kombo = "meemiloppu"` / `"pysaytyskuva"` / `pysayta` + teksti, tai `valikortti`.
+- Loppu: `kombo = "meemiloppu"` / `"pysaytyskuva"` / `pysayta` + teksti, tai `valikortti`. Aivan loppuun kansikuva (`asetukset.kansikuva`).
+- Iskut: `kombo = "iskuruutu"` (hitstop + iskuruudut) lyönteihin ja törmäyksiin; isoihin poseihin `ennakointi = true`.
 - Äänet ja musiikin voi lisätä myös editoinnissa (CapCut), mutta kohtauksen omat äänet ovat aina synkronissa.
 
 ## Tokenien säästäminen (tärkeää)
+- Aloita valmiilla lavasteella (`T.valmisLavaste`) ja sen kameroilla/pisteillä; rakenna itse vain puuttuvat erikoisosat.
 - Älä lue Elokuva-moduuleja; tämä ohje riittää. Jos jotain pitää muuttaa, etsi kohta `script_grep`illä ja muokkaa vain sitä (`multi_edit`).
 - Käytä Tyokalut-apureita ja hahmoon suhteutettuja kameroita pitkien skriptien sijaan.
 - Aja aina `T.tarkista` ennen testausta. Kuvakaappauksia vain kun visuaalinen tarkistus on oikeasti tarpeen (uusi poosi, kuvakulma) tai käyttäjä pyytää.

@@ -9,6 +9,9 @@
 --   T.kohtaus(nimi, lahde) ; T.valitse(nimi) ; T.tarkista(nimi)
 --   T.arkistoi(nimi) / T.palautaArkistosta(nimi)  (ServerStorage.Video_<nimi>)
 --   T.esikatselePoosit(hahmo, {nimet}, {sarakkeet=, vali=}) -> keskipiste ; T.poistaEsikatselu()
+--   T.kansikuva(nimi) -> mitä kansikuva (thumbnail) näyttää: aika, hahmo, ilme, poosi, kamera
+--   T.valmisLavaste(nimi, {paikka=, valaistus=}) -> valmis lavaste yhdellä kutsulla (Elokuva.Lavasteet) ; T.lavasteet()
+--   T.valaistus("paiva"|"ilta"|"yo"|"kauhu"|"sisatila")
 local T = {}
 local RS = game:GetService("ReplicatedStorage")
 local SS = game:GetService("ServerStorage")
@@ -405,8 +408,47 @@ function T.tarkista(nimi)
 	if not ok then return 1, { "kohtaustiedosto ei käänny: " .. tostring(kohtaus) } end
 	local n, viestit = E.tarkista(kohtaus, true)
 	local pituus = 0
-	for _, x in ipairs(E.C.laajenna(kohtaus.tapahtumat or {})) do pituus = math.max(pituus, (x.ev.t or 0) + (x.ev.kesto or 0)) end
+	local rivit = E.C.kaikkiRivit and E.C.kaikkiRivit(kohtaus) or E.C.laajenna(kohtaus.tapahtumat or {})
+	for _, x in ipairs(rivit) do pituus = math.max(pituus, (x.ev.t or 0) + (tonumber(x.ev.kesto) or 0)) end
 	return n, viestit, pituus
+end
+
+---------------------------------------------------------------- valmiit lavasteet (Elokuva.Lavasteet)
+local function lavasteet()
+	local ms = RS.Elokuva:FindFirstChild("Lavasteet")
+	if not ms then error("moduuli Elokuva.Lavasteet puuttuu") end
+	return require(ms:Clone())
+end
+-- rakentaa huoneen, kalusteet, esineet, valot, pisteet ja kamerat; palauttaa nimet (ei tarvita T.yhteenveto)
+function T.valmisLavaste(nimi, opt) return lavasteet().rakenna(T, nimi, opt) end
+function T.lavasteet() return lavasteet().luettelo() end
+function T.valaistus(nimi) return lavasteet().valaistus(T, nimi) end
+
+---------------------------------------------------------------- kansikuva (thumbnail)
+-- mitä kansikuva näyttää: aika, hahmo, ilme, poosi, kamera, teksti (automaattinen paras hetki näkyy ennen testiä)
+function T.kansikuva(nimi)
+	local E = T.elokuva()
+	local Kk = E.C.Kansikuva
+	if not Kk then error("moduuli Elokuva.Kansikuva puuttuu") end
+	local ms = RS.Kohtaukset:FindFirstChild(nimi)
+	if not ms then error("kohtausta '" .. tostring(nimi) .. "' ei löydy") end
+	local kohtaus = require(ms:Clone())
+	local t = Kk.aika(kohtaus)
+	if not t then return "Ei kansikuvaa: lisää asetuksiin kansikuva = { teksti = \"2-4 SANAA\" } tai rivi { t = .., kansikuva = {..} }" end
+	local spec
+	for _, x in ipairs(E.C.kaikkiRivit(kohtaus)) do
+		if x.ev.kansikuva ~= nil and x.ev.kansikuva ~= false and (x.ev.t or 0) == t then
+			spec = x.ev.kansikuva
+			break
+		end
+	end
+	local o = Kk.suunnitelma(Kk.normalisoi(spec) or {}, kohtaus.tapahtumat)
+	local kam = {}
+	for a, v in pairs(o.kamera or {}) do table.insert(kam, a .. "=" .. tostring(v)) end
+	table.sort(kam)
+	return ("Kansikuva t=%.2f s: hahmo %s, ilme %s, poosi %s, merkki %s, kamera {%s}, teksti %s, tyyli %s, tausta %s"):format(t,
+		tostring(o.hahmo), tostring(o.ilme), tostring(o.poosi), tostring(o.merkki), table.concat(kam, ", "),
+		tostring(o.teksti), tostring(spec and type(spec) == "table" and spec.tyyli or "meemi"), tostring(o.tausta))
 end
 
 ---------------------------------------------------------------- arkisto

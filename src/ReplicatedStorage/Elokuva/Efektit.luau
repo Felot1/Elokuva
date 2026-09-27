@@ -1,5 +1,5 @@
 -- Elokuva.Efektit – partikkeliefektit (Kirjasto.PARTIKKELIT), kelluvat emojit (Kirjasto.KELLUJAT), shokkiaalto,
--- räjähdys, salama, kyyneleet, filtterit (Kirjasto.FILTTERIT), sää (sade/lumi), sumu ja vanha rajahdys-avain.
+-- räjähdys, salama, kyyneleet, iskuruutu, filtterit (Kirjasto.FILTTERIT), sää (sade/lumi), sumu ja vanha rajahdys-avain.
 local M = {}
 local C, K
 local Lighting = game:GetService("Lighting")
@@ -361,6 +361,23 @@ ERIKOIS.kyyneleet = function(kohde, ev)
 	end
 end
 
+-- anime-tyylinen iskuruutu: kaksi kontrastista mustavalkoista ruutua (tumma, vaalea); reaaliaikaa, toimii pysäytyksessä
+ERIKOIS.iskuruutu = function(_, ev)
+	local cc = Instance.new("ColorCorrectionEffect")
+	cc.Name = "ElokuvaIskuruutu"
+	cc.Saturation = -1
+	cc.Contrast = 1
+	cc.Brightness = -0.25
+	cc.TintColor = C.vari(ev.vari, Color3.new(1, 1, 1))
+	cc.Parent = Lighting
+	table.insert(luodut, cc)
+	local kesto = ev.kesto or 0.14
+	task.delay(kesto * 0.45, function()
+		if cc.Parent then cc.Brightness = 0.3 end
+	end)
+	task.delay(kesto, function() cc:Destroy() end)
+end
+
 ERIKOIS.valahdys = function(_, ev) C.Ruutu.haivytys("valahdys", ev.kesto or 0.3, ev.vari) end
 ERIKOIS.rewind = function(_, ev) C.Ruutu.rewind(ev.kesto) end
 ERIKOIS.vinjetti = function(_, ev) C.Ruutu.vinjetti(ev.kesto, ev.voima) end
@@ -421,6 +438,8 @@ local function asetaFiltteri(ev)
 		filtteri.id = nil
 	end
 end
+
+M.asetaFiltteri = asetaFiltteri
 
 ---------------------------------------------------------------- sää ja sumu
 local function asetaSaa(ev)
