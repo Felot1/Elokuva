@@ -95,6 +95,12 @@ P.paniikki_b = { oOlka = { 0, 0, 110 }, oKyynar = { 0, 0, 60 }, vOlka = { 0, 0, 
 P.kyykky = { koko = true, maahan = true, vartalo = { -18, 0, 0 }, paa = { 12, 0, 0 },
 	oLonkka = { 80, 0, 8 }, oPolvi = { -125, 0, 0 }, oNilkka = { 45, 0, 0 }, vLonkka = { 80, 0, -8 }, vPolvi = { -125, 0, 0 }, vNilkka = { 45, 0, 0 },
 	oOlka = { 30, 0, 12 }, oKyynar = { 45, 0, 0 }, vOlka = { 30, 0, -12 }, vKyynar = { 45, 0, 0 } }
+-- pahvilaatikossa: kädet ylhäällä pitelemässä kantta (eivät työnny laatikon seinistä läpi)
+P.laatikko_hiipii = { koko = true, maahan = true, vartalo = { -20, 0, 0 }, paa = { 5, 0, 0 }, oLonkka = { 35, 0, 4 }, oPolvi = { -55, 0, 0 }, oNilkka = { 20, 0, 0 },
+	vLonkka = { 35, 0, -4 }, vPolvi = { -55, 0, 0 }, vNilkka = { 20, 0, 0 }, oOlka = { 165, 0, 6 }, oKyynar = { 95, 0, 0 }, vOlka = { 165, 0, -6 }, vKyynar = { 95, 0, 0 } }
+P.laatikko_kyykky = { koko = true, maahan = true, vartalo = { -18, 0, 0 }, paa = { 0, 0, 0 },
+	oLonkka = { 80, 0, 8 }, oPolvi = { -125, 0, 0 }, oNilkka = { 45, 0, 0 }, vLonkka = { 80, 0, -8 }, vPolvi = { -125, 0, 0 }, vNilkka = { 45, 0, 0 },
+	oOlka = { 165, 0, 6 }, oKyynar = { 95, 0, 0 }, vOlka = { 165, 0, -6 }, vKyynar = { 95, 0, 0 } }
 P.kyykky_kevyt = { koko = true, maahan = true, vartalo = { -8, 0, 0 }, oLonkka = { 35, 0, 4 }, oPolvi = { -55, 0, 0 }, oNilkka = { 20, 0, 0 },
 	vLonkka = { 35, 0, -4 }, vPolvi = { -55, 0, 0 }, vNilkka = { 20, 0, 0 }, oOlka = { 10, 0, 8 }, vOlka = { 10, 0, -8 }, oKyynar = { 20, 0, 0 }, vKyynar = { 20, 0, 0 } }
 P.hiipii = { koko = true, maahan = true, vartalo = { -20, 0, 0 }, paa = { 15, 0, 0 }, oLonkka = { 35, 0, 4 }, oPolvi = { -55, 0, 0 }, oNilkka = { 20, 0, 0 },
