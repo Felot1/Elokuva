@@ -1113,10 +1113,28 @@ function M.valaistus(T, nimi)
 		e.Parent = Lighting
 		return e
 	end
-	local cc = efekti("ColorCorrectionEffect", "LavasteVarit")
-	cc.Contrast, cc.Saturation, cc.TintColor = v[6][1], v[6][2], T.vari(v[6][3])
-	local b = efekti("BloomEffect", "LavasteBloom")
-	b.Intensity, b.Size, b.Threshold = v[7][1], v[7][2], v[7][3]
+	-- paikan omaa Bloomia ja värisäätöä (käyttäjän vakioasetukset) ei kasata eikä muuteta: vain sävy tulee lavasteesta
+	local function oma(luokka, n)
+		for _, e in ipairs(Lighting:GetChildren()) do
+			if e:IsA(luokka) and e.Name ~= n and not e.Name:match("^Elokuva") then return e end
+		end
+	end
+	local omaCC = oma("ColorCorrectionEffect", "LavasteVarit")
+	if omaCC then
+		local vanha = Lighting:FindFirstChild("LavasteVarit")
+		if vanha then vanha:Destroy() end
+		omaCC.TintColor = T.vari(v[6][3])
+	else
+		local cc = efekti("ColorCorrectionEffect", "LavasteVarit")
+		cc.Contrast, cc.Saturation, cc.TintColor = v[6][1], v[6][2], T.vari(v[6][3])
+	end
+	if oma("BloomEffect", "LavasteBloom") then
+		local vanha = Lighting:FindFirstChild("LavasteBloom")
+		if vanha then vanha:Destroy() end
+	else
+		local b = efekti("BloomEffect", "LavasteBloom")
+		b.Intensity, b.Size, b.Threshold = v[7][1], v[7][2], v[7][3]
+	end
 	local sr = efekti("SunRaysEffect", "LavasteSateet")
 	sr.Intensity = v[9]
 	local a = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
