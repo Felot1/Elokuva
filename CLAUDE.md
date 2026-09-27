@@ -15,6 +15,7 @@ Luau-koodi, joka ajaa Roblox Studiossa kohtauksia aikajanalta YouTube Shorts -vi
 | `…/Elokuva/Keho.luau` | Elokuva.Keho | Liike, fysiikka, rekvisiitta, joukot |
 | `…/Elokuva/Ilmaisu.luau` | Elokuva.Ilmaisu | Poosit, IK, eleet, katse, ilmeet |
 | `…/Elokuva/Efektit.luau`, `Aani.luau`, `Lavaste.luau` | Elokuva.* | Efektit/filtterit/sää, äänet/musiikki, lavasteosat/kyltit/valot |
+| `…/Elokuva/Lavasteet.luau` | Elokuva.Lavasteet | Valmiit lavasteet yhdellä kutsulla (`T.valmisLavaste`), valaistukset; Edit-tila, ei ladata pelissä |
 | `…/Elokuva/Kansikuva.luau` | Elokuva.Kansikuva | Thumbnail-generaattori: paras reaktiohetki, lavastus, tausta, teksti, nuoli/ympyrä (`asetukset.kansikuva`) |
 | `…/Elokuva/Tyokalut.luau` | Elokuva.Tyokalut | Edit-tilan apurit (rakentaja, tarkista, yhteenveto); ei ladata pelissä |
 | `src/ReplicatedStorage/Kohtaukset/*.luau` | ReplicatedStorage.Kohtaukset | Kohtaustiedostot, yksi per video. `Demo_Elokuva4` = esimerkki kaikista ominaisuuksista |

@@ -121,6 +121,16 @@ Eleet: nyokkaa pudistaa vilkuttaa taputtaa tuulettaa hyppii_ilosta tuplatakki fa
 Ilmeet: normaali hymy virne naurava karmiva shokki yllattynyt pelko kauhu huuto paniikki vihainen raivo suru itku inho epaily hammentynyt tylsistynyt vasynyt silmat_kiinni iske omahyvainen pusu kieli miettii nolo tyytyvainen posket. (Toimii dynaamisilla päillä; klassisilla kasvoilla käytä `kasvot`.)
 Reaktiot: ! !! ? ?! ... vihainen hiki sydan zzz idea tahdet kallo tuli nuotti raha silmat kauhu (tai mikä tahansa teksti/emoji).
 
+## Valmiit lavasteet (yksi kutsu – säästää tokeneita)
+Käytä ensisijaisesti näitä: `return T.valmisLavaste("makuuhuone")` rakentaa huoneen, kalusteet, esineet, valot, näyttöjen/ikkunoiden kuvat, pisteet ja kamerat sekä valaistuksen, ja palauttaa lyhyen listan nimistä (ei tarvita `T.yhteenveto`a eikä kuvakaappausta). Arkistoi vanha lavaste ensin (`T.arkistoi`). Valinnat: `{ paikka = Vector3, valaistus = "ilta" | false }`. `return T.lavasteet()` listaa.
+- `makuuhuone`: pelihuone yöllä (hehkuva näyttö, RGB-kone, LED, kuu ikkunassa, sänky, eteinen oven takana) – "12am"-videot.
+- `olohuone`: olohuone + keittiö illalla (sohva, TV, kirjahylly, jääkaappi, ruokapöytä ja tuolit).
+- `kaytava`: metrokäytävä, Exit 8 -tyyli (loisteputket, julisteet, EXIT-kyltti, ovet, automaatti, portaat pimeään).
+- `katu`: katu päivällä (talot, puisto, puut, penkki, katuvalot, auto, suojatie, stop-merkki).
+- Valaistus: `T.valaistus("paiva"|"ilta"|"yo"|"kauhu"|"sisatila")`; laita kohtaukseen sama `kellonaika` (paiva 14, ilta 17.9, yo 0, sisatila 12).
+- Istuminen (istuimet 1.1 korkeudella): `{ hahmo = "Max", siirra = "Tuoli" }, { hahmo = "Max", poosi = "istuu_rento", pohja = true, kesto = 0 }`. Ovi: `{ osa = "Ovi", kaanna = -100, kesto = 0.6 }` avaa sisään, `palauta = true` sulkee. Auto: `{ osa = "Auto", liiku = Vector3.new(30, 0, 0), kesto = 3 }`.
+- Valot ja kyltit toimivat avaimilla `valot` (esim. `"Kattovalo", sytyta = true`, `"Loisteputket", valkkyy = 1`) ja `kyltti` (esim. `"Heratys", teksti = "3:00"`).
+
 ## Lavasteiden rakentaminen (Tyokalut, Edit)
 ```lua
 local T = require(game.ReplicatedStorage.Elokuva.Tyokalut:Clone())
@@ -152,6 +162,7 @@ return T.yhteenveto()
 - Äänet ja musiikin voi lisätä myös editoinnissa (CapCut), mutta kohtauksen omat äänet ovat aina synkronissa.
 
 ## Tokenien säästäminen (tärkeää)
+- Aloita valmiilla lavasteella (`T.valmisLavaste`) ja sen kameroilla/pisteillä; rakenna itse vain puuttuvat erikoisosat.
 - Älä lue Elokuva-moduuleja; tämä ohje riittää. Jos jotain pitää muuttaa, etsi kohta `script_grep`illä ja muokkaa vain sitä (`multi_edit`).
 - Käytä Tyokalut-apureita ja hahmoon suhteutettuja kameroita pitkien skriptien sijaan.
 - Aja aina `T.tarkista` ennen testausta. Kuvakaappauksia vain kun visuaalinen tarkistus on oikeasti tarpeen (uusi poosi, kuvakulma) tai käyttäjä pyytää.

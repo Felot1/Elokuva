@@ -10,6 +10,8 @@
 --   T.arkistoi(nimi) / T.palautaArkistosta(nimi)  (ServerStorage.Video_<nimi>)
 --   T.esikatselePoosit(hahmo, {nimet}, {sarakkeet=, vali=}) -> keskipiste ; T.poistaEsikatselu()
 --   T.kansikuva(nimi) -> mitä kansikuva (thumbnail) näyttää: aika, hahmo, ilme, poosi, kamera
+--   T.valmisLavaste(nimi, {paikka=, valaistus=}) -> valmis lavaste yhdellä kutsulla (Elokuva.Lavasteet) ; T.lavasteet()
+--   T.valaistus("paiva"|"ilta"|"yo"|"kauhu"|"sisatila")
 local T = {}
 local RS = game:GetService("ReplicatedStorage")
 local SS = game:GetService("ServerStorage")
@@ -410,6 +412,17 @@ function T.tarkista(nimi)
 	for _, x in ipairs(rivit) do pituus = math.max(pituus, (x.ev.t or 0) + (tonumber(x.ev.kesto) or 0)) end
 	return n, viestit, pituus
 end
+
+---------------------------------------------------------------- valmiit lavasteet (Elokuva.Lavasteet)
+local function lavasteet()
+	local ms = RS.Elokuva:FindFirstChild("Lavasteet")
+	if not ms then error("moduuli Elokuva.Lavasteet puuttuu") end
+	return require(ms:Clone())
+end
+-- rakentaa huoneen, kalusteet, esineet, valot, pisteet ja kamerat; palauttaa nimet (ei tarvita T.yhteenveto)
+function T.valmisLavaste(nimi, opt) return lavasteet().rakenna(T, nimi, opt) end
+function T.lavasteet() return lavasteet().luettelo() end
+function T.valaistus(nimi) return lavasteet().valaistus(T, nimi) end
 
 ---------------------------------------------------------------- kansikuva (thumbnail)
 -- mitä kansikuva näyttää: aika, hahmo, ilme, poosi, kamera, teksti (automaattinen paras hetki näkyy ennen testiä)
