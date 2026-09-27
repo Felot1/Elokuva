@@ -15,6 +15,8 @@ Luau-koodi, joka ajaa Roblox Studiossa kohtauksia aikajanalta YouTube Shorts -vi
 | `…/Elokuva/Keho.luau` | Elokuva.Keho | Liike, fysiikka, rekvisiitta, joukot |
 | `…/Elokuva/Ilmaisu.luau` | Elokuva.Ilmaisu | Poosit, IK, eleet, katse, ilmeet |
 | `…/Elokuva/Efektit.luau`, `Aani.luau`, `Lavaste.luau` | Elokuva.* | Efektit/filtterit/sää, äänet/musiikki, lavasteosat/kyltit/valot |
+| `…/Elokuva/Lavasteet.luau` | Elokuva.Lavasteet | Valmiit lavasteet yhdellä kutsulla (`T.valmisLavaste`), valaistukset; Edit-tila, ei ladata pelissä |
+| `…/Elokuva/Kansikuva.luau` | Elokuva.Kansikuva | Thumbnail-generaattori: paras reaktiohetki, lavastus, tausta, teksti, nuoli/ympyrä (`asetukset.kansikuva`) |
 | `…/Elokuva/Tyokalut.luau` | Elokuva.Tyokalut | Edit-tilan apurit (rakentaja, tarkista, yhteenveto); ei ladata pelissä |
 | `src/ReplicatedStorage/Kohtaukset/*.luau` | ReplicatedStorage.Kohtaukset | Kohtaustiedostot, yksi per video. `Demo_Elokuva4` = esimerkki kaikista ominaisuuksista |
 | `src/StarterPlayerScripts/Ohjaaja.client.luau` | StarterPlayer.StarterPlayerScripts.Ohjaaja | Käynnistää valitun kohtauksen (`local KOHTAUS = "Nimi"`) |
@@ -23,7 +25,9 @@ Luau-koodi, joka ajaa Roblox Studiossa kohtauksia aikajanalta YouTube Shorts -vi
 
 ## Arkkitehtuuri
 
-- `C` on jaettu konteksti. Ydin lataa lapsimoduulit järjestyksessä `Kirjasto, Ruutu, Kamera, Keho, Ilmaisu, Efektit, Aani, Lavaste` ja kutsuu `mod.init(C)`. Kirjasto on `C.K`, muut `C.<Nimi>`.
+- `C` on jaettu konteksti. Ydin lataa lapsimoduulit järjestyksessä `Kirjasto, Ruutu, Kamera, Keho, Ilmaisu, Efektit, Aani, Lavaste, Kansikuva` ja kutsuu `mod.init(C)`. Kirjasto on `C.K`, muut `C.<Nimi>`.
+- Moduuli voi ajaa rivin suoraan `C.suoritaRivi(ev, id)` ja lisätä kohtaukseen rivejä `C.lisaRivit(fn(kohtaus, lista))` (esim. `asetukset.kansikuva` videon loppuun).
+- Animaation laatutaso: `C.laatu()` (asetukset.laatu, oletus 1) ja `C.elavyys()`. Uudet visuaaliset muutokset olemassa olevaan käytökseen tehdään `laatu >= 2` -ehdolla, jotta vanhat kohtaukset näyttävät samalta.
 - **Uusi kohtausavain** rekisteröidään moduulin `init`issä:
   - ylätason rivi: `C.rekisteroi(avaimet, function(ev, id, onLisa) … end, { lisa = true?, prio = n? })`
   - hahmorivi: `C.rekisteroiHahmo(avaimet, function(m, ev, id, i, maara, onLisa) … end, opt)`

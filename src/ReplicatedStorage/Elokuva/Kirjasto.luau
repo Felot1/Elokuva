@@ -1,4 +1,4 @@
--- Elokuva.Kirjasto – nimetyt poosit, eleet, ilmeet, äänet, filtterit, tekstityylit, partikkelit ja kombot.
+-- Elokuva.Kirjasto – nimetyt poosit, eleet, ilmeet, äänet, filtterit, tekstityylit, partikkelit, kombot ja kansikuvatyylit.
 -- Lisää uusia tänne. Kulmat asteina, akselit hahmon omassa suunnassa:
 --   olka/lonkka: x+ = raaja eteen/ylös, z+ = oikea raaja ulos sivulle (vasemmalla z-), y = kierto
 --   kyynärpää: x+ = koukistus eteen; polvi: x- = koukistus taakse
@@ -616,6 +616,38 @@ K.KOMBOT = {
 		{ dt = "$kesto|1.6", hahmo = "$hahmo", ilme = "shokki", reaktio = "!!" },
 		{ dt = "$kesto|1.6", hahmo = "$hahmo", poosi = "sapsahdys", kesto = 0.1, napakka = true, pida = 0.7 },
 		{ dt = "$kesto|1.6", zoomi = 1.25, kesto = 0.06, palaa = 0.9 } },
+	-- anime-isku: hetken pysäytys (hitstop) + kontrastiset iskuruudut + zoomi + tärähdys
+	iskuruutu = { { pysayta = "$kesto|0.14" }, { efekti = "iskuruutu", kesto = "$kesto|0.14" }, { zoomi = 1.18, kesto = 0.03, palaa = 0.3 },
+		{ heilunta = 2.4, kesto = 0.35 }, { aani = "isku", voimakkuus = 1 } },
+}
+
+---------------------------------------------------------------- KANSIKUVAT (thumbnail-tyylit: kansikuva = { tyyli = "..." })
+-- tausta: "sumea" (oikea lavaste sumeana) | "sateet" (värikäs säteilevä taustalevy) | "vari" (liukuväri) | false
+-- reuna = hahmon ääriviiva, hehku = täyttöväri, sumeus = taustan sumennus (0..1), vinjetti = reunojen tummennus,
+-- kyllaisyys/kontrasti/kirkkaus/savy = värisäätö, tekstikulma = tekstin kallistus asteina
+K.KANSIKUVAT = {
+	meemi = { fontti = "LuckiestGuy", tekstivari = "#FFFFFF", korostusvari = "#FFD400", tekstireuna = "#000000", isot = true, tekstikulma = -4,
+		tausta = "sumea", taustavari = "#1E90FF", taustavari2 = "#7FD4FF", reuna = "#FFFFFF", sumeus = 0.8, vinjetti = 0.55,
+		kyllaisyys = 0.35, kontrasti = 0.18, kirkkaus = 0.02 },
+	sarjakuva = { fontti = "Bangers", tekstivari = "#FFE628", korostusvari = "#FF3B30", tekstireuna = "#000000", isot = true, tekstikulma = -6,
+		tausta = "sateet", taustavari = "#FF6A00", taustavari2 = "#FFD000", reuna = "#FFFFFF", sumeus = 0.2, vinjetti = 0.25,
+		kyllaisyys = 0.4, kontrasti = 0.15, kirkkaus = 0.03 },
+	kauhu = { fontti = "GothamBlack", tekstivari = "#FFFFFF", korostusvari = "#FF2020", tekstireuna = "#000000", isot = true, tekstikulma = -3,
+		tausta = "sumea", taustavari = "#3A0000", taustavari2 = "#B00000", reuna = "#FF2B2B", sumeus = 0.9, vinjetti = 0.95,
+		kyllaisyys = -0.3, kontrasti = 0.35, kirkkaus = -0.05, savy = Color3.fromRGB(255, 228, 228) },
+	siisti = { fontti = "GothamBlack", tekstivari = "#FFFFFF", korostusvari = "#FF3B3B", tekstireuna = "#000000", isot = true, tekstikulma = 0,
+		tausta = "sumea", taustavari = "#202020", taustavari2 = "#505050", reuna = false, sumeus = 0.55, vinjetti = 0.35,
+		kyllaisyys = 0.2, kontrasti = 0.1, kirkkaus = 0 },
+}
+
+-- kansikuvan automaattinen hetki: videon rivit pisteytetään ja paras reaktio lavastetaan kansikuvaksi
+K.KANSIKUVAPISTEET = {
+	ilmeet = { shokki = 10, kauhu = 10, huuto = 9, paniikki = 9, pelko = 8, raivo = 8, karmiva = 8, yllattynyt = 7, naurava = 6, itku = 6,
+		vihainen = 6, virne = 5, inho = 5, omahyvainen = 4, hammentynyt = 4, epaily = 3, nolo = 3, suru = 3, iske = 3, kieli = 3, hymy = 2 },
+	kombot = { jumpscare = 5, vineboom = 4, iskuruutu = 4, kauhu_paljastus = 4, isku = 3, dramaattinen = 3, paljastus = 2, pysaytyskuva = 2,
+		muutos = 2, nolo = 1, oof = 1, voitto = 1 },
+	rajaus = { erlahi = 3, lahi = 3, puoli = 2, amerikkalainen = 1 },
+	reaktio = 2, napakka = 1, vapina = 1, zoomi = 2, heilunta = 1,
 }
 
 ---------------------------------------------------------------- peilikuvat

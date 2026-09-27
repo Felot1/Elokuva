@@ -38,6 +38,7 @@ local function isoiksi(s)
 	end
 	return table.concat(out)
 end
+M.isoiksi, M.fontti = isoiksi, fontti
 
 local function kirjoituskone(l, nopeus)
 	l.MaxVisibleGraphemes = 0

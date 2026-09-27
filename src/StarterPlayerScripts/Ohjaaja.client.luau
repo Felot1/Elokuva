@@ -1,4 +1,4 @@
--- Ohjaaja: valitsee ja käynnistää kohtauksen. R = kohtaus alusta.
+-- Ohjaaja: valitsee ja käynnistää kohtauksen. R = kohtaus alusta, K = hyppää kansikuvaan (thumbnail).
 local KOHTAUS = "Pari"
 
 local RS = game:GetService("ReplicatedStorage")
@@ -23,12 +23,18 @@ UIS.InputBegan:Connect(function(input, gp)
 	if gp then return end
 	if input.KeyCode == Enum.KeyCode.R then
 		Elokuva.aja(kohtaus)
+	elseif input.KeyCode == Enum.KeyCode.K then
+		Elokuva.kansikuva(kohtaus)
 	end
 end)
 
 -- kohtauksen voi käynnistää alusta myös attribuutilla (testaus): workspace:SetAttribute("ElokuvaUudelleen", os.clock())
 workspace:GetAttributeChangedSignal("ElokuvaUudelleen"):Connect(function()
 	Elokuva.aja(kohtaus)
+end)
+-- kansikuvan esikatselu attribuutilla: workspace:SetAttribute("ElokuvaKansikuva", os.clock()); valmis kun ElokuvaKansikuvaValmis = true
+workspace:GetAttributeChangedSignal("ElokuvaKansikuva"):Connect(function()
+	Elokuva.kansikuva(kohtaus)
 end)
 
 local auto = kohtaus.asetukset and kohtaus.asetukset.automaattinen

@@ -716,6 +716,18 @@ function M.heilunta(voima, kesto)
 	S.heilunta = { voima = voima, loppu = os.clock() + kesto, kesto = kesto }
 end
 
+-- kansikuva: kamera tyyneksi (ei tärähdystä, käsivaraa, pyyhkäisyä, kallistusta, zoomia eikä ajoa)
+function M.rauhoita()
+	for _, n in ipairs({ "zoomi", "ajo", "kasivara", "kallistus", "fov" }) do peruTw(n) end
+	S.heilunta = { voima = 0, loppu = 0, kesto = 1 }
+	S.whip = { yaw = 0, pitch = 0, roll = 0, zoom = 1 }
+	S.zoomi = 1
+	S.ajo = CFrame.new()
+	S.kasivara = 0
+	S.kallistus = 0
+	if blur then blur.Size = 0 end
+end
+
 function M.cf() return C.cam.CFrame end
 
 ---------------------------------------------------------------- render
@@ -787,9 +799,17 @@ local function render(dts, dt)
 	local nyt = os.clock()
 	if nyt < S.heilunta.loppu then
 		local k = S.heilunta.tasainen and 1 or math.clamp((S.heilunta.loppu - nyt) / S.heilunta.kesto, 0, 1)
-		local v = S.heilunta.voima * (0.35 + 0.65 * k)
-		cf = cf * CFrame.new((math.random() - 0.5) * 0.08 * v, (math.random() - 0.5) * 0.08 * v, 0)
-			* CFrame.Angles(math.rad((math.random() - 0.5) * 0.8 * v), math.rad((math.random() - 0.5) * 0.8 * v), 0)
+		if C.laatu() >= 2 then
+			-- laatu 2: jatkuva kohinatärähdys, joka vaimenee pehmeästi (trauma²) eikä nyi satunnaisesti
+			local v = S.heilunta.voima * (S.heilunta.tasainen and 1 or k * k) * 1.25
+			local x = nyt * 24
+			cf = cf * CFrame.new(math.noise(x, 1.7) * 0.1 * v, math.noise(x, 5.3) * 0.1 * v, 0)
+				* CFrame.Angles(math.rad(math.noise(x, 9.1) * 1.2 * v), math.rad(math.noise(x, 13.9) * 1.2 * v), math.rad(math.noise(x, 21.3) * 0.7 * v))
+		else
+			local v = S.heilunta.voima * (0.35 + 0.65 * k)
+			cf = cf * CFrame.new((math.random() - 0.5) * 0.08 * v, (math.random() - 0.5) * 0.08 * v, 0)
+				* CFrame.Angles(math.rad((math.random() - 0.5) * 0.8 * v), math.rad((math.random() - 0.5) * 0.8 * v), 0)
+		end
 	end
 	local w = S.whip
 	if w.yaw ~= 0 or w.pitch ~= 0 or w.roll ~= 0 then

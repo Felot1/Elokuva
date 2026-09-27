@@ -1,6 +1,7 @@
 -- Elokuva.Keho – hahmojen liike ja keho: kävely/juoksu (reitit, joukon hajonta), kääntyminen, siirto,
 -- animaatiot, näkyvyys (myös häivyttäen), hyppy, koko, ragdoll-fysiikka, esineet käteen ja heittäminen,
 -- hehku, muuttuminen toiseksi hahmoksi, kasvokuva, joukot (kloonit).
+-- asetukset.laatu = 2: kävelyn kiihdytys/jarrutus, hypyn ennakointi ja alastulo, idlet eri tahdissa.
 local M = {}
 local C
 
@@ -184,7 +185,8 @@ local function liiku(m, kohteet, perusnopeus, ev, animNimi, i, n, valmis)
 	local d = C.data(m)
 	pysayta(m)
 	local jako = animNimi == "juoksu" and 16 or 10
-	local t = C.soita(m, ev.animaatio or animNimi, true, math.clamp(nop / jako, 0.1, 3), Enum.AnimationPriority.Movement)
+	local animKerroin = math.clamp(nop / jako, 0.1, 3)
+	local t = C.soita(m, ev.animaatio or animNimi, true, animKerroin, Enum.AnimationPriority.Movement)
 	d.kavelyAnim = t
 	if kt and C.Ilmaisu then C.Ilmaisu.poosi(m, kt[1], 0.3, "Sine") end
 	d.liike = { pisteet = lista, i = 1, nop = nop, y = y, anim = t, maasto = ev.maasto, alku = C.aika(), tyyliPoosi = kt and kt[1],
@@ -273,7 +275,10 @@ end
 local function hyppaa(m, ev)
 	local r = C.juuri(m)
 	local d = C.data(m)
-	local H = { alku = C.aika(), kesto = ev.kesto or 0.6, korkeus = tonumber(ev.hyppaa) or 3, alkuPos = r.Position, y0 = r.Position.Y }
+	local omaPoosi = ev.asento ~= false and C.Ilmaisu
+	-- ennakointi (laatu 2 tai ennakointi = true): kyykistys ennen ponnistusta ja pieni kyykky alastulossa
+	local ennakko = (omaPoosi and ev.ennakointi ~= false and (ev.ennakointi or C.laatu() >= 2)) and 0.12 or 0
+	local H = { alku = C.aika() + ennakko, kesto = ev.kesto or 0.6, korkeus = tonumber(ev.hyppaa) or 3, alkuPos = r.Position, y0 = r.Position.Y }
 	if ev.kohde then
 		local k = haeKohde(ev.kohde)
 		if not k then error("hyppaa: kohdetta '" .. tostring(ev.kohde) .. "' ei löydy") end
@@ -285,8 +290,16 @@ local function hyppaa(m, ev)
 			r.CFrame = CFrame.lookAt(r.Position, H.kohde)
 		end
 	end
-	local omaPoosi = ev.asento ~= false and C.Ilmaisu
-	if omaPoosi then C.Ilmaisu.poosi(m, "hyppy_ilmassa", math.min(0.15, H.kesto * 0.3)) end
+	if omaPoosi then
+		if ennakko > 0 then
+			C.Ilmaisu.poosi(m, "kyykky_kevyt", ennakko * 0.8, "Quad")
+			C.viive(ennakko, function()
+				if d.hyppy == H then C.Ilmaisu.poosi(m, "hyppy_ilmassa", math.min(0.15, H.kesto * 0.3)) end
+			end)
+		else
+			C.Ilmaisu.poosi(m, "hyppy_ilmassa", math.min(0.15, H.kesto * 0.3))
+		end
+	end
 	H.valmis = function()
 		if omaPoosi and C.asetukset.jatkoliike ~= false then
 			-- laskeutumisjousto (follow through): kevyt kyykistys ja palautus
@@ -1151,7 +1164,22 @@ function M.init(c)
 		if as.idle == false then return end
 		local f = C.kansio("Hahmot")
 		for _, m in ipairs(f and f:GetChildren() or {}) do
-			if m:IsA("Model") and C.juuri(m) then C.soita(m, "idle", true, 1, Enum.AnimationPriority.Idle) end
+			if m:IsA("Model") and C.juuri(m) then
+				local t = C.soita(m, "idle", true, 1, Enum.AnimationPriority.Idle)
+				-- laatu 2: hahmot eivät hengitä samassa tahdissa (eri vaihe ja hieman eri nopeus)
+				if t and C.laatu() >= 2 then
+					local rnd = Random.new(#m.Name * 97 + (m.Name:byte(1) or 0))
+					C.animNopeus(m, t, rnd:NextNumber(0.88, 1.12))
+					local alku = rnd:NextNumber(0, 4)
+					task.spawn(function()
+						for _ = 1, 20 do
+							if t.Length > 0 then break end
+							task.wait(0.1)
+						end
+						if t.Length > 0 then pcall(function() t.TimePosition = alku % t.Length end) end
+					end)
+				end
+			end
 		end
 	end)
 

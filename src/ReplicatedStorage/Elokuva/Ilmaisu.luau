@@ -1,8 +1,11 @@
 -- Elokuva.Ilmaisu – poosit (nivelkulmat + käsien IK), eleet (poosisarjat), katse (pää kääntyy kohti),
 -- vapina, ilmeet (FaceControls), silmien räpytys ja puheen suunliike.
 -- Poosit kerrostetaan animaatioiden päälle PreSimulation-vaiheessa (AnimationConstraint/Motor6D.Transform).
+-- asetukset.laatu = 2: nivelten lomitus, hengitys ja mikroliikkeet, silmien katseenhypyt, silmät johtavat katsetta,
+-- räpäytys ilmeen/katseen vaihtuessa ja ison ilmeen pieni ylilyönti.
 local M = {}
 local C, K
+local TweenService = game:GetService("TweenService")
 
 local NIVELET = { lantio = "Root", vartalo = "Waist", paa = "Neck", vOlka = "LeftShoulder", vKyynar = "LeftElbow", vRanne = "LeftWrist",
 	oOlka = "RightShoulder", oKyynar = "RightElbow", oRanne = "RightWrist", vLonkka = "LeftHip", vPolvi = "LeftKnee", vNilkka = "LeftAnkle",
@@ -220,7 +223,8 @@ end
 local function tila(m)
 	local s = tilat[m]
 	if not s then
-		s = { A = {}, B = {}, wA = {}, wB = {}, e = 1, kw = 0, vapina = 0, yaw = 0, pitch = 0 }
+		s = { A = {}, B = {}, wA = {}, wB = {}, e = 1, kw = 0, vapina = 0, yaw = 0, pitch = 0,
+			vaihe = math.random() * 100, jakso = 3.6 + math.random() * 1.2 }
 		tilat[m] = s
 	end
 	return s
@@ -230,14 +234,35 @@ end
 local VIIVE = { lantio = 0, vartalo = 0, oOlka = 0.06, vOlka = 0.06, paa = 0.1, oKyynar = 0.15, vKyynar = 0.15, oRanne = 0.24, vRanne = 0.24,
 	oLonkka = 0.03, vLonkka = 0.03, oPolvi = 0.08, vPolvi = 0.08, oNilkka = 0.12, vNilkka = 0.12 }
 
+-- lomitus (laatu 2): liike alkaa lantiosta ja etenee raajoihin; osuus poosin viiveestä
+local LOMITUS = { lantio = 0, vartalo = 0.2, paa = 0.75, oOlka = 0.4, vOlka = 0.4, oKyynar = 0.65, vKyynar = 0.65, oRanne = 0.9, vRanne = 0.9,
+	oLonkka = 0.1, vLonkka = 0.1, oPolvi = 0.25, vPolvi = 0.25, oNilkka = 0.4, vNilkka = 0.4 }
+
+local function asetaLomitus(s, kesto, tyyli, suunta, sallittu)
+	if sallittu == false or C.laatu() < 2 or kesto < 0.05 then
+		s.lomitus = nil
+		return
+	end
+	s.lomitus = { alku = C.aika(), kesto = kesto, viive = math.min(0.12, kesto * 0.35),
+		tyyli = C.tyyli(tyyli), suunta = C.suunta(suunta, Enum.EasingDirection.Out) }
+end
+
+local function edistyma(s, key)
+	local l = s.lomitus
+	if not l then return s.e end
+	local a = math.clamp((C.aika() - l.alku - (LOMITUS[key] or 0) * l.viive) / l.kesto, 0, 1)
+	return TweenService:GetValue(a, l.tyyli, l.suunta)
+end
+
 local function arvo(s, key)
 	local b = s.B[key]
 	local a = s.A[key] or b
 	b = b or a
 	if not a then return nil, 0 end
+	local e = edistyma(s, key)
 	local wa, wb = s.wA[key] or 0, s.wB[key] or 0
-	local e = s.e
-	local d = s.jatko and VIIVE[key] or 0
+	-- jatkoliike (HEAD) vain kun laatu 2:n lomitus ei ole käytössä
+	local d = (s.jatko and not s.lomitus) and VIIVE[key] or 0
 	if d > 0 and e < 1 then e = math.max(0, (e - d) / (1 - d)) end
 	return C.lerpCF(a, b, e), wa + (wb - wa) * math.clamp(e, 0, 1)
 end
@@ -254,7 +279,8 @@ local function nykyinen(s)
 	return A, wA
 end
 
-function M.poosi(m, nimi, kesto, tyyli, voima, suunta)
+-- lomitus = false: nivelet liikkuvat yhtä aikaa (esim. tarkka käsi kasvoille laatu 2:ssa)
+function M.poosi(m, nimi, kesto, tyyli, voima, suunta, lomitus)
 	local r = rigi(m)
 	if not r.kelpaa then return end
 	local P = laske(m, nimi)
@@ -279,6 +305,7 @@ function M.poosi(m, nimi, kesto, tyyli, voima, suunta)
 	s.jatko = C.asetukset.jatkoliike ~= false and (kesto or 0.2) >= 0.08
 	C.peru(s.tw)
 	s.tw = C.tween(function(x) s.e = x end, 0, 1, kesto or 0.2, tyyli or "Quad", suunta or Enum.EasingDirection.Out)
+	asetaLomitus(s, kesto or 0.2, tyyli or "Quad", suunta, lomitus)
 	s.nimi = nimi
 	if P.ilme then M.ilme(m, P.ilme, math.max(0.1, kesto or 0.2)) end
 end
@@ -320,6 +347,7 @@ function M.vapauta(m, kesto)
 	s.jatko = C.asetukset.jatkoliike ~= false
 	C.peru(s.tw)
 	s.tw = C.tween(function(x) s.e = x end, 0, 1, kesto or 0.25, "Quad", Enum.EasingDirection.Out)
+	asetaLomitus(s, kesto or 0.25, "Quad", nil)
 	s.nimi = s.pohja and s.pohjaNimi or nil
 end
 
@@ -399,8 +427,38 @@ local function sovellaKatse(m, s, r, dts)
 	end
 end
 
+-- elävyys (laatu 2): lisäkierto nivelen päälle niin, ettei se kasaannu, vaikka animaatio ei kirjoittaisi niveltä
+local viimeksi = setmetatable({}, { __mode = "k" })
+local function lisaaNiveleen(r, key, q)
+	local j = r.nivel[key]
+	if not j then return end
+	local v = viimeksi[j]
+	if not v then
+		v = {}
+		viimeksi[j] = v
+	end
+	local pohja = j.Transform
+	if v.cf and pohja == v.cf then pohja = pohja * v.lisa:Inverse() end
+	local lisa = muunna(r, key, q)
+	v.cf, v.lisa = pohja * lisa, lisa
+	j.Transform = v.cf
+end
+
+-- hengitys (vartalo, olat, pää vastaliikkeenä) ja hitaat pienet pään/vartalon liikkeet; pysähtyy pysäytyksessä
+local function elavoita(s, r, aika, el)
+	local t = aika + s.vaihe
+	local h = math.sin(t * math.pi * 2 / s.jakso)
+	lisaaNiveleen(r, "vartalo", CFrame.Angles(rad(1.1 * el * h), rad(math.noise(t * 0.23, s.vaihe) * 2 * el), 0))
+	lisaaNiveleen(r, "paa", CFrame.Angles(rad(-0.6 * el * h + math.noise(t * 0.4, s.vaihe + 3.3) * 2.2 * el),
+		rad(math.noise(t * 0.33, s.vaihe + 7.7) * 3 * el), rad(math.noise(t * 0.28, s.vaihe + 11.1) * 1.4 * el)))
+	local olat = CFrame.new(0, 0.018 * el * h * r.skaala, 0)
+	lisaaNiveleen(r, "oOlka", olat)
+	lisaaNiveleen(r, "vOlka", olat)
+end
+
 local function sovella(dts)
 	local aika = C.aika()
+	local el = C.laatu() >= 2 and C.elavyys() or 0
 	for m, s in pairs(tilat) do
 		if m.Parent then
 			local r = rigi(m)
@@ -424,6 +482,7 @@ local function sovella(dts)
 				end
 			end
 			if s.kw > 0.001 and r.nivel.paa then sovellaKatse(m, s, r, dts) end
+			if el > 0 then elavoita(s, r, aika, el) end
 		else
 			tilat[m] = nil
 		end
@@ -602,7 +661,7 @@ local function kasvo(m)
 		local head = m:FindFirstChild("Head")
 		local fc = head and head:FindFirstChildOfClass("FaceControls")
 		f = fc and { fc = fc, from = {}, to = {}, e = 1, viim = {}, rapSeur = C.aika() + 0.8 + math.random() * 3, rap = -1,
-			puheLoppu = 0, leuka = 0, leukaKohde = 0, leukaSeur = 0 } or false
+			puheLoppu = 0, leuka = 0, leukaKohde = 0, leukaSeur = 0, siemen = math.random() * 50 + 0.5 } or false
 		kasvot[m] = f
 	end
 	return f or nil
@@ -610,7 +669,12 @@ end
 
 local function kasvoArvo(f, p)
 	local a, b = f.from[p] or 0, f.to[p] or 0
-	return a + (b - a) * math.clamp(f.e, 0, 1)
+	return math.clamp(a + (b - a) * f.e, 0, 1)
+end
+
+-- (laatu 2) räpäytys ilmeen tai katseen vaihtuessa: luonnollinen ja peittää siirtymän
+local function rapayta(f, todennakoisyys)
+	if C.laatu() >= 2 and math.random() < todennakoisyys then f.rapSeur = math.min(f.rapSeur, C.aika() + 0.02) end
 end
 
 function M.ilme(m, nimi, kesto)
@@ -625,7 +689,16 @@ function M.ilme(m, nimi, kesto)
 	f.to = table.clone(arvot)
 	f.e = 0
 	C.peru(f.tw)
-	f.tw = C.tween(function(x) f.e = x end, 0, 1, kesto or 0.15, "Quad", Enum.EasingDirection.Out)
+	kesto = kesto or 0.15
+	-- laatu 2: iso ilme ponnahtaa hieman yli ja asettuu
+	local tyyli = "Quad"
+	if C.laatu() >= 2 and kesto > 0 then
+		for _, v in pairs(arvot) do
+			if v >= 0.7 then tyyli = "Back" break end
+		end
+		rapayta(f, 0.5)
+	end
+	f.tw = C.tween(function(x) f.e = x end, 0, 1, kesto, tyyli, Enum.EasingDirection.Out)
 end
 
 function M.puhe(m, kesto)
@@ -734,9 +807,66 @@ function puheTila(m, nyt)
 	return p, tv, env
 end
 
+-- suu kiinni heti (kansikuva)
+function M.lopetaPuhe(m)
+	local f = kasvo(m)
+	puheet[m] = nil
+	if f then f.puheLoppu, f.leuka, f.leukaKohde = 0, 0, 0 end
+end
+
+-- (laatu 2) silmät: pienet katseenhypyt, silmät johtavat katsetta (pää kääntyy perässä), kulmat elävät puhuessa
+local function silmat(m, f, arvot, nyt, dts)
+	if nyt >= (f.sakSeur or 0) then
+		f.sakSeur = nyt + 0.5 + math.random() * 1.8
+		if math.random() < 0.35 then
+			f.sakX, f.sakY = 0, 0
+		else
+			f.sakX, f.sakY = (math.random() - 0.5) * 0.36, (math.random() - 0.5) * 0.2
+		end
+	end
+	local tx, ty = f.sakX or 0, f.sakY or 0
+	local s = tilat[m]
+	local head = m:FindFirstChild("Head")
+	if s and s.katse ~= f.katseKohde then
+		f.katseKohde = s.katse
+		if s.katse then rapayta(f, 0.7) end
+	end
+	if s and s.katse and s.kw > 0.01 and head then
+		local p = C.kohdePiste(s.katse)
+		if p then
+			local d = head.CFrame:VectorToObjectSpace(p - head.Position)
+			local yaw = math.atan2(-d.X, -d.Z)
+			local pitch = math.atan2(d.Y, math.sqrt(d.X * d.X + d.Z * d.Z))
+			tx = tx * (1 - s.kw) + math.clamp(yaw / rad(35), -1, 1) * 0.75 * s.kw
+			ty = ty * (1 - s.kw) + math.clamp(pitch / rad(30), -1, 1) * 0.6 * s.kw
+		end
+	end
+	local k = math.min(1, dts * 30)
+	f.silmaX = (f.silmaX or 0) + (tx - (f.silmaX or 0)) * k
+	f.silmaY = (f.silmaY or 0) + (ty - (f.silmaY or 0)) * k
+	local x, y = f.silmaX, f.silmaY
+	if x > 0.005 then
+		arvot.EyesLookLeft = (arvot.EyesLookLeft or 0) + x
+	elseif x < -0.005 then
+		arvot.EyesLookRight = (arvot.EyesLookRight or 0) - x
+	end
+	if y > 0.005 then
+		arvot.EyesLookUp = (arvot.EyesLookUp or 0) + y
+	elseif y < -0.005 then
+		arvot.EyesLookDown = (arvot.EyesLookDown or 0) - y
+	end
+	if nyt < f.puheLoppu then
+		local b = math.max(0, math.noise(nyt * 2.2, f.siemen)) * 0.5
+		for _, p in ipairs({ "LeftInnerBrowRaiser", "RightInnerBrowRaiser", "LeftOuterBrowRaiser", "RightOuterBrowRaiser" }) do
+			arvot[p] = (arvot[p] or 0) + b
+		end
+	end
+end
+
 local function paivitaKasvot(dts)
 	local nyt = C.aika()
-	local rap = C.asetukset.rapytys ~= false
+	local rap = C.asetukset.rapytys ~= false and not C.rapytysPois
+	local laatu2 = C.laatu() >= 2
 	for m, f in pairs(kasvot) do
 		if f and f.fc.Parent then
 			local arvot = {}
@@ -756,8 +886,8 @@ local function paivitaKasvot(dts)
 					arvot.RightEyeClosed = math.max(arvot.RightEyeClosed or 0, v)
 				end
 			end
-			-- sakkadit: silmät tekevät pieniä satunnaisia hyppyjä (elävöitys)
-			if C.asetukset.elavoitys ~= false then
+			-- sakkadit: silmät tekevät pieniä satunnaisia hyppyjä (elävöitys); laatu 2:ssa silmat() hoitaa ne
+			if C.asetukset.elavoitys ~= false and not laatu2 then
 				if nyt >= (f.sakSeur or 0) then
 					f.sakSeur = nyt + 0.6 + math.random() * 2.2
 					f.sakX, f.sakY = (math.random() * 2 - 1) * 0.18, (math.random() * 2 - 1) * 0.1
@@ -809,7 +939,9 @@ local function paivitaKasvot(dts)
 					if (f.suuMuoto or 0) > 0.6 then lisaa("Funneler", L * 0.6) end
 				end
 			end
+			if laatu2 then silmat(m, f, arvot, nyt, dts) end
 			for p, v in pairs(arvot) do
+				v = math.clamp(v, 0, 1)
 				if math.abs((f.viim[p] or -1) - v) > 0.003 then
 					pcall(function() f.fc[p] = v end)
 					f.viim[p] = v
@@ -896,12 +1028,16 @@ function M.init(c)
 	C.kun("aloita", function(kohtaus, as)
 		local fo = C.kansio("Hahmot")
 		for _, m in ipairs(fo and fo:GetChildren() or {}) do
-			if m:IsA("Model") then kasvo(m) end
+			if m:IsA("Model") then
+				kasvo(m)
+				-- laatu 2: kaikki hahmot hengittävät (myös ne, joilla ei ole poosia)
+				if C.laatu() >= 2 and m:FindFirstChildOfClass("Humanoid") then tila(m) end
+			end
 		end
 		esilaske(kohtaus)
 	end)
 
-	C.parametrit({ "kerrat", "pida", "napakka", "dy", "voima", "tempo", "looppi", "kesto", "tyyli", "pohja", "ennakko", "kohta", "toinen" })
+	C.parametrit({ "kerrat", "pida", "napakka", "dy", "voima", "tempo", "looppi", "kesto", "tyyli", "pohja", "ennakko", "kohta", "toinen", "ennakointi", "lomitus" })
 
 	C.rekisteroiHahmo("poosi", function(m, ev, id)
 		local s = tila(m)
@@ -919,7 +1055,8 @@ function M.init(c)
 			P.lantio = l
 			nimi = P
 		end
-		local kesto = ev.kesto or 0.2
+		-- ennakointi = true: pieni vastaliike ennen poosia ja ylilyönti perään (Back InOut)
+		local kesto = ev.kesto or (ev.ennakointi and 0.35) or 0.2
 		if ev.pohja then s.pohja, s.pohjaNimi = nil, nil end
 		if ev.ennakko then
 			-- anticipation: lyhyt vastaliike (painuu ja kerää voimaa) ennen varsinaista poosia
@@ -929,7 +1066,8 @@ function M.init(c)
 			C.odota(ek)
 			if s.eleId ~= oma or id ~= C.ajoId then return end
 		end
-		M.poosi(m, nimi, kesto, ev.tyyli or (ev.napakka and "Back") or "Quad", ev.voima)
+		M.poosi(m, nimi, kesto, ev.tyyli or ((ev.napakka or ev.ennakointi) and "Back") or "Quad", ev.voima,
+			ev.ennakointi and Enum.EasingDirection.InOut or nil, ev.lomitus)
 		if ev.pohja then s.pohja, s.pohjaNimi = laske(m, nimi), nimi end
 		if type(ev.pida) == "number" then
 			local oma = s.eleId
