@@ -127,7 +127,11 @@ Käytä ensisijaisesti näitä: `return T.valmisLavaste("makuuhuone")` rakentaa 
 - `olohuone`: olohuone + keittiö illalla (sohva, TV, kirjahylly, jääkaappi, ruokapöytä ja tuolit).
 - `kaytava`: metrokäytävä, Exit 8 -tyyli (loisteputket, julisteet, EXIT-kyltti, ovet, automaatti, portaat pimeään).
 - `katu`: katu päivällä (talot, puisto, puut, penkki, katuvalot, auto, suojatie, stop-merkki).
-- Valaistus: `T.valaistus("paiva"|"ilta"|"yo"|"kauhu"|"sisatila")`; laita kohtaukseen sama `kellonaika` (paiva 14, ilta 17.9, yo 0, sisatila 12).
+- `kellari`: kauhukellari (portaat katon aukosta oveen, heiluva hehkulamppu, kattila ja putket, hylly, laatikkopino piilopaikkana, lakanan peittämä sohva, nukke, vanha TV). `{ osa = "Ovi", kaanna = 100 }` avaa oven ja yläkerran valo tulvii portaisiin, `{ osa = "Nukke", kaanna = 180 }` kääntää nuken, `{ kyltti = "Tv", teksti = "RUN" }` vaihtaa TV:n tekstin ja `{ valot = "Ylakerta", sammuta = true }` tekee sähkökatkon.
+- `kauppa`: 24/7-lähikauppa yöllä (hyllyrivit tuotteineen, kylmäkaapit, kassa, nakkigrilli, hilekone, parkkipaikka). Liukuovet avautuvat kahdella rivillä: `{ osa = "Liukuovi_1", liiku = Vector3.new(-2.9, 0, 0), kesto = 0.5 }` ja `{ osa = "Liukuovi_2", liiku = Vector3.new(2.9, 0, 0), kesto = 0.5 }`. `K_Valvonta` näyttää valvontakameran kuvan. Päiväkauppaan käytä `valaistus = "sisatila"`.
+- `vessa`: koulun vessa (4 koppia, pöntöt, altaat ja peili, käsikuivain, käytävä oven takana). `{ osa = "Kopinovi_2", kaanna = -90 }` avaa kopin oven, ja pöntölle istutaan pisteestä `Koppi_1..4`. Peiliin ilmestyy teksti avaimella `{ kyltti = "Peiliteksti", teksti = "BEHIND YOU" }`; `K_Koppi` kuvaa kopin yli ylhäältä.
+- `metsa`: metsä yöllä (nuotio tulen ja savun kanssa, teltta, kolme istumatukkia, lyhty, polku pimeään, tulikärpäset, kuuset ja lehtipuut). Istu tukille: `{ hahmo = "Max", siirra = "Tukki_1" }`. Pisteet `Polku` ja `Metsa` sopivat pimeästä tulijalle.
+- Valaistus: `T.valaistus("paiva"|"ilta"|"yo"|"kauhu"|"sisatila")`; laita kohtaukseen sama `kellonaika` (paiva 14, ilta 17.9, yo 0, kauhu 0, sisatila 12).
 - Istuminen (istuimet 1.1 korkeudella): `{ hahmo = "Max", siirra = "Tuoli" }, { hahmo = "Max", poosi = "istuu_rento", pohja = true, kesto = 0 }`. Ovi: `{ osa = "Ovi", kaanna = -100, kesto = 0.6 }` avaa sisään, `palauta = true` sulkee. Auto: `{ osa = "Auto", liiku = Vector3.new(30, 0, 0), kesto = 3 }`.
 - Valot ja kyltit toimivat avaimilla `valot` (esim. `"Kattovalo", sytyta = true`, `"Loisteputket", valkkyy = 1`) ja `kyltti` (esim. `"Heratys", teksti = "3:00"`).
 
