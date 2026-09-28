@@ -655,7 +655,7 @@ local function teeValvonta()
 		local j = Instance.new("Frame")
 		j.BorderSizePixel = 0
 		j.BackgroundColor3 = Color3.new(0, 0, 0)
-		j.BackgroundTransparency = 0.86
+		j.BackgroundTransparency = 0.92
 		j.Position = UDim2.fromScale(0, i / 64)
 		j.Size = UDim2.new(1, 0, 0, math.max(1, math.floor(h / 256)))
 		j.ZIndex = 7

@@ -437,6 +437,8 @@ K.FILTTERIT = {
 	raivo = { TintColor = Color3.fromRGB(255, 90, 90), Saturation = 0.3, Contrast = 0.45, Brightness = -0.02, vinjetti = 0.6 },
 	aavemainen = { Saturation = -0.4, TintColor = Color3.fromRGB(190, 200, 255), Brightness = 0.04, bloom = 1.5 },
 	myrkky = { TintColor = Color3.fromRGB(170, 255, 140), Saturation = 0.1 },
+	-- valvontakameran yökuva (viileä, tummempi, vinjetti; yhdessä valvonta = "03:00 AM" -kehyksen kanssa)
+	valvonta = { Saturation = -0.3, TintColor = Color3.fromRGB(205, 222, 255), Brightness = -0.06, Contrast = 0.18, vinjetti = 0.65 },
 }
 
 ---------------------------------------------------------------- TEKSTITYYLIT (teksti/otsikko: tyyli="...")
