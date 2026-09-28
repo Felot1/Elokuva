@@ -71,7 +71,7 @@ return {
 		{ t = 9.2, hahmo = "Mummo", ele = "juo" },
 		{ t = 9.5, kamera = "K_Mummo" },
 		{ t = 10.0, hahmo = "Mummo", katse = "Kettu", kesto = 0.3, ilme = "epaily" },
-		{ t = 10.5, kamera = "K_Laastari" },
+		{ t = 10.5, kamera = "K_Laastari", tarkennus = false },
 		{ t = 10.5, hahmo = "Kettu", katse = "Aiti", ilme = "nolo" },
 		{ t = 10.53, zoomi = 1.15, kesto = 0.08, palaa = 0.5 },
 		-- 11.1 mummo suuttuu: muki pöytään, nyrkit pystyyn
