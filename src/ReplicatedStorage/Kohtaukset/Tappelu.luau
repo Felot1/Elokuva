@@ -1,4 +1,4 @@
--- "When you come home after a school fight" – Shorts (n. 19 s). Lavaste: valmis olohuone + kuisti (Lavaste_Ulko).
+-- "When you come home after a school fight" – Shorts (n. 22 s). Lavaste: valmis olohuone + kuisti (Lavaste_Ulko).
 -- Ei puhetta eikä kuplia: ainoa teksti on otsikko. Äänet lisätään editissä (CapCut), ks. äänilista.
 -- Hahmot: Kettu (X-laastari vasemmassa poskessa), Aiti, Isa (sohvalla), Mummo (ruokapöydässä).
 return {
@@ -55,9 +55,8 @@ return {
 		{ t = 6.7, kamera = "K_Aiti_Lahi" },
 		{ t = 6.73, hahmo = "Aiti", ele = false },
 		{ t = 6.75, hahmo = "Aiti", poosi = "kadet_lanteille", kesto = 0.2, ilme = "epaily" },
-		{ t = 7.0, hahmo = "Aiti", ilme = "sivusilma" },
-		{ t = 7.2, hahmo = "Aiti", kaanny = "Isa", kesto = 1.1 },
 		{ t = 7.15, hahmo = "Aiti", katse = false },
+		{ t = 7.2, hahmo = "Aiti", kaanny = "Isa", kesto = 1.1 },
 		{ t = 7.5, hahmo = "Aiti", ilme = "vihainen" },
 
 		-- 7) 8.1 isä jäätyy, pudistaa päätään ja laittaa kädet puuskaan
@@ -74,48 +73,50 @@ return {
 		{ t = 10.5, kamera = "K_Laastari", tarkennus = false },
 		{ t = 10.5, hahmo = "Kettu", katse = "Aiti", ilme = "nolo" },
 		{ t = 10.53, zoomi = 1.15, kesto = 0.08, palaa = 0.5 },
-		-- 11.1 mummo suuttuu: muki pöytään, nyrkit pystyyn
+		-- 11.1 mummo suuttuu: muki pöytään, pesäpallomaila esiin
 		{ t = 11.1, kamera = "K_Mummo_Lahi" },
 		{ t = 11.1, hahmo = "Mummo", ilme = "hammasta_purren" },
 		{ t = 11.35, hahmo = "Mummo", irrota = true },
 		{ t = 11.35, heilunta = 1.2, kesto = 0.2 },
 		{ t = 11.38, zoomi = 1.15, kesto = 0.05, palaa = 0.4 },
-		{ t = 11.65, hahmo = "Mummo", poosi = "nyrkit", napakka = true, kesto = 0.12, ilme = "raivo", reaktio = "vihainen" },
+		{ t = 11.6, hahmo = "Mummo", ota = "pesapallomaila", kasi = "oikea" },
+		{ t = 11.65, hahmo = "Mummo", poosi = { oKasi = { kohde = "rinta", siirto = Vector3.new(1.0, 0.45, -0.8) } }, napakka = true, kesto = 0.12, ilme = "raivo", reaktio = "vihainen" },
 
-		-- 9) 12.5 mummo marssii ovesta ulos, ovi paukahtaa
-		{ t = 12.5, kamera = "K_Ovi_Sivu" },
-		{ t = 12.5, hahmo = "Mummo", siirra = "Ovi_Edessa" },
-		{ t = 12.5, hahmo = "Aiti", siirra = "Aiti_Katsoo" },
-		{ t = 12.5, hahmo = "Kettu", siirra = "Kettu_Katsoo" },
-		{ t = 12.52, hahmo = "Mummo", poosi = "nyrkit", pohja = false, kesto = 0 },
-		{ t = 12.52, hahmo = "Mummo", katse = false },
-		{ t = 12.55, osa = "Ovi", kaanna = -100, kesto = 0.25 },
-		{ t = 12.75, hahmo = "Mummo", kavele = "Ovi_Ulko", kesto = 0.9, reitinhaku = false },
-		{ t = 13.75, osa = "Ovi", palauta = true, kesto = 0.1 },
-		{ t = 13.8, heilunta = 1.6, kesto = 0.3 },
-		-- 13.9 äiti ja Kettu tuijottavat ovea
-		{ t = 13.9, kamera = "K_Kaksi" },
-		{ t = 13.9, hahmo = { "Aiti", "Kettu" }, katse = "Ovi", ilme = "shokki" },
-		{ t = 14.0, hahmo = "Mummo", piilota = true, kesto = 0 },
+		-- 9) 12.4 mummo marssii maila pystyssä olohuoneen poikki ja ulos, ovi paukahtaa
+		{ t = 12.4, kamera = "K_Marssi" },
+		{ t = 12.4, hahmo = "Mummo", siirra = "Mummo_Marssi" },
+		{ t = 12.4, hahmo = { "Aiti", "Kettu" }, kaanny = "Ovi_Edessa", kesto = 0 },
+		{ t = 12.42, hahmo = "Mummo", poosi = "kasi_ylos", pohja = false, kesto = 0 },
+		{ t = 12.42, hahmo = "Mummo", katse = false },
+		{ t = 12.45, hahmo = "Mummo", kavele = { "Ovi_Edessa", "Ovi_Ulko" }, kesto = 2.1, reitinhaku = false },
+		{ t = 12.5, hahmo = { "Aiti", "Kettu" }, katse = "Mummo", ilme = "shokki" },
+		{ t = 13.55, osa = "Ovi", kaanna = -100, kesto = 0.25 },
+		{ t = 14.65, osa = "Ovi", palauta = true, kesto = 0.1 },
+		{ t = 14.7, heilunta = 1.6, kesto = 0.3 },
+		-- 14.8 äiti ja Kettu tuijottavat ovea
+		{ t = 14.8, kamera = "K_Tuijotus" },
+		{ t = 14.8, hahmo = { "Aiti", "Kettu" }, katse = "Ovi" },
+		{ t = 14.9, hahmo = "Mummo", piilota = true, kesto = 0 },
 
-		-- 10) 14.5 isä vilkuilee ja hivuttautuu ylös sohvalta
-		{ t = 14.5, kamera = "K_Isa" },
-		{ t = 14.5, hahmo = "Isa", katse = "Aiti", ilme = "hermostunut" },
-		{ t = 14.85, hahmo = "Isa", katse = "Ovi", kesto = 0.2 },
-		{ t = 15.1, hahmo = "Isa", poosi = "nojaa_eteen", kesto = 0.3 },
-		-- 15.6 isä hiipii mummon perään
-		{ t = 15.6, kamera = "K_Ovi_Sivu" },
-		{ t = 15.6, hahmo = "Isa", siirra = "Ovi_Edessa" },
-		{ t = 15.6, hahmo = "Isa", katse = false, ilme = "viaton" },
-		{ t = 15.62, hahmo = "Isa", poosi = "hiipii", pohja = false, kesto = 0 },
-		{ t = 15.65, osa = "Ovi", kaanna = -100, kesto = 0.3 },
-		{ t = 15.95, hahmo = "Isa", kavele = "Ovi_Ulko", kesto = 0.8, kavelytyyli = "hiipii", reitinhaku = false },
-		{ t = 16.65, osa = "Ovi", palauta = true, kesto = 0.3 },
+		-- 10) 15.4 isä vilkuilee ja hivuttautuu ylös sohvalta
+		{ t = 15.4, kamera = "K_Isa" },
+		{ t = 15.4, hahmo = "Isa", katse = "Aiti", ilme = "hermostunut" },
+		{ t = 15.75, hahmo = "Isa", katse = "Ovi", kesto = 0.2 },
+		{ t = 16.0, hahmo = "Isa", poosi = "nojaa_eteen", kesto = 0.3 },
+		-- 16.4 isä hiipii Keton ohi ulos, äiti ja Kettu kääntävät päänsä perässä
+		{ t = 16.4, kamera = "K_Marssi" },
+		{ t = 16.4, hahmo = "Isa", siirra = "Isa_Alku" },
+		{ t = 16.42, hahmo = "Isa", poosi = "hiipii", pohja = false, kesto = 0 },
+		{ t = 16.42, hahmo = "Isa", katse = false, ilme = "viaton" },
+		{ t = 16.45, hahmo = "Isa", kavele = { "Isa_R1", "Isa_R2", "Ovi_Edessa", "Ovi_Ulko" }, kesto = 2.8, kavelytyyli = "hiipii", reitinhaku = false },
+		{ t = 17.0, hahmo = { "Aiti", "Kettu" }, katse = "Isa", kesto = 0.4 },
+		{ t = 18.2, osa = "Ovi", kaanna = -100, kesto = 0.25 },
+		{ t = 19.3, osa = "Ovi", palauta = true, kesto = 0.3 },
 
-		-- 11) 16.8 äidin facepalm ja loppu
-		{ t = 16.8, kamera = "K_Aiti_Loppu" },
-		{ t = 16.8, hahmo = "Aiti", katse = false, ilme = "tylsistynyt" },
-		{ t = 16.95, hahmo = "Aiti", ele = "facepalm" },
-		{ t = 17.5, kombo = "meemiloppu", emoji = "💀", kesto = 2 },
+		-- 11) 19.4 äidin facepalm ja loppu
+		{ t = 19.4, kamera = "K_Aiti_Loppu" },
+		{ t = 19.4, hahmo = "Aiti", katse = false, ilme = "tylsistynyt" },
+		{ t = 19.55, hahmo = "Aiti", ele = "facepalm" },
+		{ t = 20.1, kombo = "meemiloppu", emoji = "💀", kesto = 2 },
 	},
 }
