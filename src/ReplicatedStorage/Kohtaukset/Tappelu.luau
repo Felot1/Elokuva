@@ -95,7 +95,7 @@ return {
 		{ t = 14.7, heilunta = 1.6, kesto = 0.3 },
 		-- 14.8 äiti ja Kettu tuijottavat ovea
 		{ t = 14.8, kamera = "K_Tuijotus" },
-		{ t = 14.8, hahmo = { "Aiti", "Kettu" }, katse = "Ovi" },
+		{ t = 14.8, hahmo = { "Aiti", "Kettu" }, katse = "kamera" },
 		{ t = 14.9, hahmo = "Mummo", piilota = true, kesto = 0 },
 
 		-- 10) 15.4 isä vilkuilee ja hivuttautuu ylös sohvalta
