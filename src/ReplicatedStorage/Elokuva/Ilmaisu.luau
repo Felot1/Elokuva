@@ -863,6 +863,8 @@ local function silmat(m, f, arvot, nyt, dts)
 	end
 end
 
+local function asetaKasvo(fc, p, v) fc[p] = v end
+
 local function paivitaKasvot(dts)
 	local nyt = C.aika()
 	local rap = C.asetukset.rapytys ~= false and not C.rapytysPois
@@ -942,8 +944,10 @@ local function paivitaKasvot(dts)
 			if laatu2 then silmat(m, f, arvot, nyt, dts) end
 			for p, v in pairs(arvot) do
 				v = math.clamp(v, 0, 1)
-				if math.abs((f.viim[p] or -1) - v) > 0.003 then
-					pcall(function() f.fc[p] = v end)
+				-- laatu 2: kirjoitetaan joka ruutu, koska hahmon animaatio (dynaamisen pään oletus-idle räpyttää)
+				-- ohjaa samoja kanavia ja ylikirjoittaisi ilmeen (esim. silmat_kiinni ei muuten pysy kiinni)
+				if laatu2 or math.abs((f.viim[p] or -1) - v) > 0.003 then
+					pcall(asetaKasvo, f.fc, p, v)
 					f.viim[p] = v
 				end
 			end
