@@ -2,7 +2,7 @@
 -- Ei puhetta eikä kuplia: ainoa teksti on otsikko. Äänet lisätään editissä (CapCut), ks. äänilista.
 -- Hahmot: Kettu (X-laastari vasemmassa poskessa), Aiti, Isa (sohvalla), Mummo (ruokapöydässä).
 return {
-	asetukset = { pystyruutu = true, aloitaMustasta = false, kellonaika = 17.9, laatu = 2, kasvovalot = true, kasivara = 0.2, turvaalue = true, idle = true,
+	asetukset = { pystyruutu = true, automaattinen = 2, aloitaMustasta = false, kellonaika = 17.9, laatu = 2, kasvovalot = true, kasivara = 0.2, turvaalue = true, idle = true,
 		otsikko = "When you come home after a <font color='#FF2B2B'>school fight</font>" },
 	tapahtumat = {
 		-- alkuasetelma
