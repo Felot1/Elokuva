@@ -75,6 +75,9 @@ for nimi, ketju in pairs(K.AANISUOTIMET or {}) do
 end
 for nimi, spec in pairs(K.ESINEET or {}) do
 	if #spec == 0 then v("esine " .. nimi .. " on tyhjä") end
+	for _, x in ipairs(spec) do
+		if x[6] ~= nil and x[6] ~= "sylinteri" and x[6] ~= "pallo" and x[6] ~= "kiila" then v("esine " .. nimi .. "." .. tostring(x[1]) .. ": tuntematon muoto " .. tostring(x[6])) end
+	end
 end
 for _, n in ipairs(K.PEILAA) do
 	if not K.POOSIT[n] then v("PEILAA: tuntematon poosi " .. n) end

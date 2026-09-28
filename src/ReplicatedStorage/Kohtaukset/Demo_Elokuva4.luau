@@ -116,6 +116,12 @@ L({
 	{ t = 38.2, hahmo = "Max", ota = "miekka" },
 	{ t = 38.6, hahmo = "Max", ele = "lyo" },
 	{ t = 38.8, efekti = "iskuruutu" },
+	-- valvontakamera ja pizzapala (kiila-muotoinen esine)
+	{ t = 39.0, valvonta = "03:00 AM", nimi = "CAM 2" },
+	{ t = 39.0, filtteri = "yonako", kesto = 0 },
+	{ t = 39.1, hahmo = "Max", ota = "pizzapala", kasi = "vasen" },
+	{ t = 39.55, valvonta = false },
+	{ t = 39.55, filtteri = false, kesto = 0 },
 	{ t = 39.6, hahmo = "Max", ota = false },
 	-- elävä kamera (asetuksissa) ja kahden hahmon kosketus
 	{ t = 39.8, hahmo = "Max2_1", kavele = "Max", lahelle = 3 },

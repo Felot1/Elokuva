@@ -333,7 +333,7 @@ K.AANET = {
 }
 
 ---------------------------------------------------------------- ESINEET (ota = "nimi": luodaan käteen)
--- osa: { nimi, {koko}, {paikka}, {r,g,b}, materiaali, muoto ("sylinteri"|"pallo"), kierto = {x,y,z}, valo = {kirkkaus, kantama, {r,g,b}} }
+-- osa: { nimi, {koko}, {paikka}, {r,g,b}, materiaali, muoto ("sylinteri"|"pallo"|"kiila"), kierto = {x,y,z}, valo = {kirkkaus, kantama, {r,g,b}} }
 -- pysty = true: esine pysyy pystyssä hahmon suunnassa käden kohdalla (x oikealle, y ylös, -z eteen);
 -- muuten esine seuraa kämmentä (käsi alhaalla: -z = eteenpäin, -y = alas).
 local SYL = { 0, 0, 90 }
@@ -347,6 +347,12 @@ K.ESINEET = {
 	paperi = { pysty = true, { "Paperi", { 0.85, 1.1, 0.03 }, { 0, 0.3, -0.3 }, { 250, 250, 250 } }, { "Arvosana", { 0.25, 0.25, 0.02 }, { 0.2, 0.62, -0.32 }, { 220, 30, 30 }, "Neon" } },
 	laukku = { pysty = true, { "Laukku", { 1.3, 1, 0.55 }, { 0, -0.65, 0 }, { 60, 90, 160 }, "Fabric" }, { "Hihna", { 0.12, 0.6, 0.12 }, { 0, -0.05, 0 }, { 30, 30, 35 } } },
 	pizza = { pysty = true, { "Laatikko", { 1.7, 0.22, 1.7 }, { 0, 0.05, -0.75 }, { 225, 200, 160 }, "Cardboard" } },
+	-- pizzapala: kaksi kiilaa kolmioksi (kärki eteen), reunus kädessä, kaksi pepperonia
+	pizzapala = { pysty = true, { "Pala1", { 0.08, 0.45, 1.1 }, { -0.225, 0.05, -0.55 }, { 250, 200, 85 }, "SmoothPlastic", "kiila", kierto = { 0, 0, 90 } },
+		{ "Pala2", { 0.08, 0.45, 1.1 }, { 0.225, 0.05, -0.55 }, { 250, 200, 85 }, "SmoothPlastic", "kiila", kierto = { 0, 0, -90 } },
+		{ "Reunus", { 0.95, 0.17, 0.17 }, { 0, 0.07, 0 }, { 200, 140, 70 }, "SmoothPlastic", "sylinteri" },
+		{ "Pepperoni1", { 0.03, 0.2, 0.2 }, { -0.1, 0.1, -0.35 }, { 180, 40, 35 }, "SmoothPlastic", "sylinteri", kierto = { 0, 0, 90 } },
+		{ "Pepperoni2", { 0.03, 0.17, 0.17 }, { 0.12, 0.1, -0.6 }, { 180, 40, 35 }, "SmoothPlastic", "sylinteri", kierto = { 0, 0, 90 } } },
 	pallo = { pysty = true, { "Pallo", { 1, 1, 1 }, { 0, 0, -0.5 }, { 235, 120, 40 }, "SmoothPlastic", "pallo" } },
 	jaatelo = { pysty = true, { "Tuutti", { 0.55, 0.28, 0.28 }, { 0, 0.15, -0.25 }, { 210, 160, 90 }, "SmoothPlastic", "sylinteri", kierto = SYL },
 		{ "Pallo", { 0.42, 0.42, 0.42 }, { 0, 0.55, -0.25 }, { 255, 170, 200 }, "SmoothPlastic", "pallo" } },

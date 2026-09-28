@@ -823,7 +823,8 @@ local function ota(m, ev)
 	for _, x in ipairs(spec) do
 		local p = Instance.new("Part")
 		p.Name = x[1]
-		if x[6] == "sylinteri" then p.Shape = Enum.PartType.Cylinder elseif x[6] == "pallo" then p.Shape = Enum.PartType.Ball end
+		if x[6] == "sylinteri" then p.Shape = Enum.PartType.Cylinder elseif x[6] == "pallo" then p.Shape = Enum.PartType.Ball
+		elseif x[6] == "kiila" then p.Shape = Enum.PartType.Wedge end
 		p.Size = Vector3.new(x[2][1], x[2][2], x[2][3]) * sk
 		local k = x.kierto or { 0, 0, 0 }
 		p.CFrame = CFrame.new(Vector3.new(x[3][1], x[3][2], x[3][3]) * sk) * CFrame.Angles(math.rad(k[1]), math.rad(k[2]), math.rad(k[3]))

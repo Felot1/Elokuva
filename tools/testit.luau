@@ -803,5 +803,36 @@ if okT then
 	end
 end
 
+---------------------------------------------------------------- valvontakamera: kellonajan tulkinta, muoto ja tarkistus
+do
+	local R = C.Ruutu
+	local s1, ap1 = R.valvontaAika("04:02 AM")
+	odota("valvonta 04:02 AM", s1, 4 * 3600 + 2 * 60)
+	tosi("valvonta 04:02 AM on 12 h -muoto", ap1 == true)
+	odota("valvonta 12:30 AM = 00:30", (R.valvontaAika("12:30 AM")), 30 * 60)
+	odota("valvonta 12:05 pm = 12:05", (R.valvontaAika("12:05 pm")), 12 * 3600 + 5 * 60)
+	odota("valvonta 1:05:09 PM", (R.valvontaAika("1:05:09 PM")), 13 * 3600 + 5 * 60 + 9)
+	local s24, ap24 = R.valvontaAika("23:59:58")
+	odota("valvonta 24 h", s24, 23 * 3600 + 59 * 60 + 58)
+	tosi("valvonta 24 h ei ole 12 h -muoto", ap24 == false)
+	for _, huono in ipairs({ "eilen", "25:00", "13:00 PM", "04:61 AM", "4:02 XM", "" }) do
+		odota("valvonta kelvoton '" .. huono .. "'", R.valvontaAika(huono), nil)
+	end
+	odota("valvonta true", (R.valvontaAika(true)), 0)
+	odota("muoto AM", R.muotoileAika(4 * 3600 + 2 * 60 + 17.9, true), "04:02:17 AM")
+	odota("muoto keskiyö", R.muotoileAika(0, true), "12:00:00 AM")
+	odota("muoto keskipäivä", R.muotoileAika(12 * 3600, true), "12:00:00 PM")
+	odota("muoto vuorokausi kiertää", R.muotoileAika(86399 + 2, false), "00:00:01")
+	local nv, vv = E.tarkista({ asetukset = { aloitaMustasta = false }, tapahtumat = {
+		{ t = 0, valvonta = "04:02 AM", nimi = "CAM 2" },
+		{ t = 1, valvonta = "13:00" },
+		{ t = 2, valvonta = false },
+		{ t = 3, valvonta = "huomenna" },
+	} }, true)
+	odota("valvonta: 1 virhe (kelvoton aika)", nv, 1)
+	tosi("valvonnan virheilmoitus", table.concat(vv, "\n"):find("huomenna", 1, true) ~= nil)
+	tosi("pizzapala on esine ja käyttää kiila-muotoa", C.K.ESINEET.pizzapala and C.K.ESINEET.pizzapala[1][6] == "kiila")
+end
+
 print(("Testit: virheitä %d"):format(virheet))
 if virheet > 0 then error("testit epäonnistuivat", 0) end

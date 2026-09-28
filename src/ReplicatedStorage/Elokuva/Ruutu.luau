@@ -9,6 +9,7 @@ local Lighting = game:GetService("Lighting")
 
 local laskuriLabel, otsikkoLabel, viivat
 local kaistat -- elokuvakaistat { yla, ala, korkeus }
+local valvonta -- valvontakamerakehys { f, piste, nimi, kello, alku, t0, ampm }
 
 local function ruutuKoko()
 	local r = C.ui.ruutu
@@ -612,6 +613,114 @@ function M.laskuri(teksti, vari)
 	TweenService:Create(sc, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 end
 
+---------------------------------------------------------------- valvontakamera (CCTV-kehys)
+-- valvonta = "04:02 AM" | "23:10:05" | true, nimi = "CAM 1": vilkkuva REC-piste, kohtausajassa juokseva kello,
+-- kameran nimi, kulmakehykset ja juovat. Uusi rivi vaihtaa kellonajan (seuraava tallenne), valvonta = false poistaa.
+
+-- "04:02 AM" / "4:02:17 pm" / "23:10" -> sekunnit vuorokauden alusta ja onko 12 h -muoto (nil = ei kelpaa)
+function M.valvontaAika(s)
+	if s == true then return 0, true end
+	if type(s) ~= "string" then return nil end
+	local h, m, sek, ap = s:match("^%s*(%d%d?):(%d%d):?(%d*)%s*(%a*)%s*$")
+	if not h then return nil end
+	h, m, sek, ap = tonumber(h), tonumber(m), tonumber(sek) or 0, ap:upper()
+	if m > 59 or sek > 59 then return nil end
+	if ap == "" then
+		if h > 23 then return nil end
+		return h * 3600 + m * 60 + sek, false
+	end
+	if (ap ~= "AM" and ap ~= "PM") or h < 1 or h > 12 then return nil end
+	h = h % 12 + (ap == "PM" and 12 or 0)
+	return h * 3600 + m * 60 + sek, true
+end
+
+function M.muotoileAika(s, ampm)
+	s = math.floor(s) % 86400
+	local h, m, sek = s // 3600, s // 60 % 60, s % 60
+	if not ampm then return string.format("%02d:%02d:%02d", h, m, sek) end
+	local h12 = h % 12
+	return string.format("%02d:%02d:%02d %s", h12 == 0 and 12 or h12, m, sek, h < 12 and "AM" or "PM")
+end
+
+local function teeValvonta()
+	local h = ruutuKoko().Y
+	local f = Instance.new("Frame")
+	f.Name = "Valvonta"
+	f.Size = UDim2.fromScale(1, 1)
+	f.BackgroundTransparency = 1
+	f.ZIndex = 7
+	f.Parent = C.ui.ruutu
+	-- juovat
+	for i = 0, 63 do
+		local j = Instance.new("Frame")
+		j.BorderSizePixel = 0
+		j.BackgroundColor3 = Color3.new(0, 0, 0)
+		j.BackgroundTransparency = 0.86
+		j.Position = UDim2.fromScale(0, i / 64)
+		j.Size = UDim2.new(1, 0, 0, math.max(1, math.floor(h / 256)))
+		j.ZIndex = 7
+		j.Parent = f
+	end
+	-- kulmakehykset turva-alueen sisään
+	local x0, y0, y1 = 0.05, turva() and 0.085 or 0.04, turva() and 0.785 or 0.96
+	local paksuus = math.max(2, math.floor(h * 0.0035))
+	for _, k in ipairs({ { x0, y0, 0, 0 }, { 1 - x0, y0, 1, 0 }, { x0, y1, 0, 1 }, { 1 - x0, y1, 1, 1 } }) do
+		for _, vaaka in ipairs({ true, false }) do
+			local v = Instance.new("Frame")
+			v.BorderSizePixel = 0
+			v.BackgroundColor3 = Color3.new(1, 1, 1)
+			v.BackgroundTransparency = 0.1
+			v.AnchorPoint = Vector2.new(k[3], k[4])
+			v.Position = UDim2.fromScale(k[1], k[2])
+			v.Size = vaaka and UDim2.new(0.1, 0, 0, paksuus) or UDim2.new(0, paksuus, 0.055, 0)
+			v.ZIndex = 8
+			v.Parent = f
+		end
+	end
+	local function teksti(nimi, ankkuri, paikka)
+		local l = Instance.new("TextLabel")
+		l.Name = nimi
+		l.BackgroundTransparency = 1
+		l.AnchorPoint = ankkuri
+		l.Position = paikka
+		l.Size = UDim2.fromOffset(h * 0.3, h * 0.034)
+		l.Font = Enum.Font.RobotoMono
+		l.TextSize = math.floor(h * 0.028)
+		l.TextColor3 = Color3.new(1, 1, 1)
+		l.TextXAlignment = ankkuri.X == 0 and Enum.TextXAlignment.Left or Enum.TextXAlignment.Right
+		l.ZIndex = 8
+		local st = Instance.new("UIStroke") st.Thickness = 1.5 st.Transparency = 0.4 st.Parent = l
+		l.Parent = f
+		return l
+	end
+	teksti("Rec", Vector2.new(0, 0), UDim2.new(x0 + 0.025, h * 0.03, y0 + 0.018, 0)).Text = "REC"
+	local piste = Instance.new("Frame")
+	piste.Name = "Piste"
+	piste.BorderSizePixel = 0
+	piste.BackgroundColor3 = Color3.fromRGB(255, 35, 35)
+	piste.AnchorPoint = Vector2.new(0, 0.5)
+	piste.Position = UDim2.new(x0 + 0.025, 0, y0 + 0.018, h * 0.017)
+	piste.Size = UDim2.fromOffset(h * 0.02, h * 0.02)
+	piste.ZIndex = 8
+	local pc = Instance.new("UICorner") pc.CornerRadius = UDim.new(0.5, 0) pc.Parent = piste
+	piste.Parent = f
+	return { f = f, piste = piste, nimi = teksti("Nimi", Vector2.new(1, 0), UDim2.fromScale(1 - x0 - 0.025, y0 + 0.018)),
+		kello = teksti("Kello", Vector2.new(0, 1), UDim2.fromScale(x0 + 0.025, y1 - 0.018)) }
+end
+
+function M.valvonta(ev)
+	if ev.valvonta == false then
+		if valvonta then valvonta.f:Destroy() valvonta = nil end
+		return
+	end
+	local alku, ampm = M.valvontaAika(ev.valvonta)
+	if not alku then error("valvonta: kellonaika '" .. tostring(ev.valvonta) .. "' ei kelpaa (esim. \"04:02 AM\")") end
+	if not valvonta or not valvonta.f.Parent then valvonta = teeValvonta() end
+	valvonta.alku, valvonta.ampm, valvonta.t0 = alku, ampm, C.aika()
+	valvonta.nimi.Text = ev.nimi or "CAM 1"
+	valvonta.kello.Text = M.muotoileAika(alku, ampm)
+end
+
 function M.korosta(nimi, teksti, kesto)
 	local o = C.etsiMika(nimi)
 	if not o then error("korostettavaa '" .. tostring(nimi) .. "' ei löydy") end
@@ -1179,6 +1288,7 @@ function M.init(c)
 	end)
 
 	C.kun("palauta", function()
+		if valvonta then valvonta.f:Destroy() valvonta = nil end
 		laskuriLabel, otsikkoLabel, viivat, chat, kaistat = nil, nil, nil, nil, nil
 		for _, d in ipairs(Lighting:GetChildren()) do if d.Name == "ElokuvaRewind" then d:Destroy() end end
 		for _, d in ipairs(workspace:GetChildren()) do if d.Name == "ElokuvaKorostus" then d:Destroy() end end
@@ -1197,7 +1307,13 @@ function M.init(c)
 		if as.turvaalue == "nayta" then M.turvaalue() end
 	end)
 
-	C.kun("paivitys", function(dts, dt) paivitaViivat(dt) end)
+	C.kun("paivitys", function(dts, dt)
+		paivitaViivat(dt)
+		if valvonta and valvonta.f.Parent then
+			valvonta.kello.Text = M.muotoileAika(valvonta.alku + (C.aika() - valvonta.t0), valvonta.ampm)
+			valvonta.piste.Visible = os.clock() % 1 < 0.6
+		end
+	end)
 	-- kuplat ja reaktiot sijoitetaan kameran päivityksen jälkeen, ettei ne laahaa
 	task.defer(function() C.kun("kamera", paivitaKuplat) end)
 
@@ -1211,6 +1327,7 @@ function M.init(c)
 
 	C.rekisteroi("korosta", function(ev) M.korosta(ev.korosta, ev.teksti, ev.kesto) end, { prio = 5 })
 	C.rekisteroi("laskuri", function(ev) M.laskuri(ev.laskuri, ev.vari) end)
+	C.rekisteroi("valvonta", function(ev) M.valvonta(ev) end)
 	C.rekisteroi("otsikko", function(ev) M.otsikko(ev) end)
 	C.rekisteroi("valikortti", function(ev) M.valikortti(ev) end)
 	C.rekisteroi("kuva", function(ev) M.kuva(ev) end)
@@ -1237,6 +1354,9 @@ function M.init(c)
 			v("tuntematon haivytys '" .. tostring(ev.haivytys) .. "'")
 		end
 		if ev.korosta and not C.etsiMika(ev.korosta) then v("korosta: '" .. tostring(ev.korosta) .. "' ei löydy") end
+		if ev.valvonta ~= nil and ev.valvonta ~= false and not M.valvontaAika(ev.valvonta) then
+			v("valvonta: kellonaika '" .. tostring(ev.valvonta) .. "' ei kelpaa (esim. \"04:02 AM\")")
+		end
 	end)
 end
 
