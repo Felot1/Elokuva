@@ -45,7 +45,7 @@ return {
 		{ t = 4.6, kamera = "K_Isa" },
 		{ t = 4.6, hahmo = "Isa", ilme = "sivusilma" },
 		{ t = 5.0, hahmo = "Isa", katse = "Kettu", kesto = 0.2 },
-		{ t = 5.05, hahmo = "Isa", poosi = { oKasi = { kohde = "rinta", siirto = Vector3.new(0.75, 0.85, -1.2) } }, napakka = true, kesto = 0.15, ilme = "virne", reaktio = "👍" },
+		{ t = 5.05, hahmo = "Isa", poosi = { oKasi = { kohde = "rinta", siirto = Vector3.new(0.75, 0.85, -1.2) } }, napakka = true, kesto = 0.15, ilme = "virne" },
 
 		-- 5) 5.9 Kettu virnistää pienesti
 		{ t = 5.9, kamera = "K_Kettu_Lahi" },
@@ -80,7 +80,7 @@ return {
 		{ t = 11.35, heilunta = 1.2, kesto = 0.2 },
 		{ t = 11.38, zoomi = 1.15, kesto = 0.05, palaa = 0.4 },
 		{ t = 11.6, hahmo = "Mummo", ota = "pesapallomaila", kasi = "oikea" },
-		{ t = 11.65, hahmo = "Mummo", poosi = { oKasi = { kohde = "rinta", siirto = Vector3.new(1.0, 0.45, -0.8) } }, napakka = true, kesto = 0.12, ilme = "raivo", reaktio = "vihainen" },
+		{ t = 11.65, hahmo = "Mummo", poosi = { oKasi = { kohde = "rinta", siirto = Vector3.new(1.0, 0.45, -0.8) } }, napakka = true, kesto = 0.12, ilme = "raivo" },
 
 		-- 9) 12.4 mummo marssii maila pystyssä olohuoneen poikki ja ulos, ovi paukahtaa
 		{ t = 12.4, kamera = "K_Marssi" },
@@ -97,26 +97,27 @@ return {
 		{ t = 14.8, kamera = "K_Tuijotus" },
 		{ t = 14.8, hahmo = { "Aiti", "Kettu" }, katse = "kamera" },
 		{ t = 14.9, hahmo = "Mummo", piilota = true, kesto = 0 },
+		{ t = 14.92, hahmo = "Mummo", siirra = "Mummo_Piilo" },
 
 		-- 10) 15.4 isä vilkuilee ja hivuttautuu ylös sohvalta
 		{ t = 15.4, kamera = "K_Isa" },
 		{ t = 15.4, hahmo = "Isa", katse = "Aiti", ilme = "hermostunut" },
 		{ t = 15.75, hahmo = "Isa", katse = "Ovi", kesto = 0.2 },
 		{ t = 16.0, hahmo = "Isa", poosi = "nojaa_eteen", kesto = 0.3 },
-		-- 16.4 isä hiipii Keton ohi ulos, äiti ja Kettu kääntävät päänsä perässä
+		-- 16.4 isä hiipii sohvapöydän edestä kaukaa Keton ohi (ei läpi) ulos, äiti ja Kettu kääntävät päänsä perässä
 		{ t = 16.4, kamera = "K_Marssi" },
 		{ t = 16.4, hahmo = "Isa", siirra = "Isa_Alku" },
 		{ t = 16.42, hahmo = "Isa", poosi = "hiipii", pohja = false, kesto = 0 },
 		{ t = 16.42, hahmo = "Isa", katse = false, ilme = "viaton" },
-		{ t = 16.45, hahmo = "Isa", kavele = { "Isa_R1", "Isa_R2", "Ovi_Edessa", "Ovi_Ulko" }, kesto = 2.8, kavelytyyli = "hiipii", reitinhaku = false },
+		{ t = 16.45, hahmo = "Isa", kavele = { "Isa_R3", "Isa_R4", "Ovi_Edessa", "Ovi_Ulko" }, kesto = 2.6, kavelytyyli = "hiipii", reitinhaku = false },
 		{ t = 17.0, hahmo = { "Aiti", "Kettu" }, katse = "Isa", kesto = 0.4 },
-		{ t = 18.2, osa = "Ovi", kaanna = -100, kesto = 0.25 },
-		{ t = 19.3, osa = "Ovi", palauta = true, kesto = 0.3 },
+		{ t = 17.95, osa = "Ovi", kaanna = -100, kesto = 0.25 },
+		{ t = 19.1, osa = "Ovi", palauta = true, kesto = 0.3 },
 
-		-- 11) 19.4 äidin facepalm ja loppu
-		{ t = 19.4, kamera = "K_Aiti_Loppu" },
-		{ t = 19.4, hahmo = "Aiti", katse = false, ilme = "tylsistynyt" },
-		{ t = 19.55, hahmo = "Aiti", ele = "facepalm" },
-		{ t = 20.1, kombo = "meemiloppu", emoji = "💀", kesto = 2 },
+		-- 11) 19.2 äidin facepalm ja loppu
+		{ t = 19.2, kamera = "K_Aiti_Loppu" },
+		{ t = 19.2, hahmo = "Aiti", katse = false, ilme = "tylsistynyt" },
+		{ t = 19.35, hahmo = "Aiti", ele = "facepalm" },
+		{ t = 19.9, kombo = "meemiloppu", emoji = "💀", kesto = 2 },
 	},
 }
