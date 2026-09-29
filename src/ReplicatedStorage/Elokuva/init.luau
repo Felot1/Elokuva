@@ -1,7 +1,8 @@
 -- Elokuva v4.0 – aikajanapohjainen kohtaustyökalu Roblox-videoille (YDIN)
 -- Ydin: kohtauskello (hidastus/pysäytys), tween-moottori, aikajana, jakelija, tarkistus.
 -- Moduulit (lapsina): Kirjasto (data), Ruutu (UI), Kamera, Keho (liike/fysiikka/rekvisiitta),
---   Ilmaisu (poosit/eleet/ilmeet/katse), Efektit, Aani, Lavaste (osa/kyltti/valot), Tyokalut (Edit-apurit).
+--   Ilmaisu (poosit/eleet/ilmeet/katse), Efektit, Aani, Lavaste (osa/kyltti/valot), Kansikuva (thumbnail),
+--   Tyokalut (Edit-apurit).
 -- Kohtausten kirjoittaja ei tarvitse tätä tiedostoa: komennot on kuvattu roblox-elokuva-taidossa.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -135,6 +136,10 @@ function C.vari(v, oletus)
 	end
 	return oletus
 end
+
+-- animaation laatutaso (asetukset.laatu = 2: lomitus, hengitys, silmät, pehmeä tärähdys...) ja elävyyden voimakkuus
+function C.laatu() return tonumber(C.asetukset.laatu) or 1 end
+function C.elavyys() return tonumber(C.asetukset.elavyys) or 1 end
 
 function C.tyyli(n)
 	if typeof(n) == "EnumItem" then return n end
@@ -279,7 +284,7 @@ function C.odota(s, reaali)
 end
 
 ---------------------------------------------------------------- koukut
-local HOOK = { paivitys = {}, kamera = {}, esisim = {}, jalkisim = {}, palauta = {}, valmistele = {}, aloita = {}, skaala = {} }
+local HOOK = { paivitys = {}, kamera = {}, esisim = {}, jalkisim = {}, palauta = {}, valmistele = {}, aloita = {}, skaala = {}, esilataa = {} }
 function C.kun(tyyppi, fn)
 	assert(HOOK[tyyppi], "tuntematon koukku " .. tostring(tyyppi))
 	table.insert(HOOK[tyyppi], fn)
@@ -375,8 +380,9 @@ end)
 
 ---------------------------------------------------------------- rekisteri ja jakelija
 local YLA, HAHMO = {}, {}
-local TUNNETUT = { t = true, hahmo = true, kombo = true, porrastus = true, hajonta = true }
+local TUNNETUT = { t = true, hahmo = true, kombo = true, porrastus = true, hajonta = true, jalkeen = true }
 local TARKISTAJAT = {}
+local PARAMETRIT = {}
 
 -- avaimet: merkkijono tai lista; ensimmäinen rivillä oleva avain käynnistää fn(ev, id)
 -- opt.lisa = true: ajetaan myös toisen toiminnon lisänä samalla rivillä (esim. aani)
@@ -400,7 +406,45 @@ function C.rekisteroi(avaimet, fn, opt) lisaaRek(YLA, avaimet, fn, opt) end
 function C.rekisteroiHahmo(avaimet, fn, opt) lisaaRek(HAHMO, avaimet, fn, opt) end
 
 function C.parametrit(lista)
-	for _, a in ipairs(lista) do TUNNETUT[a] = true end
+	for _, a in ipairs(lista) do
+		TUNNETUT[a] = true
+		PARAMETRIT[a] = true
+	end
+end
+
+-- rivin toiminnot, jotka eivät toteudu: toinen päätoiminto samalla rivillä tai ylätason toiminto hahmorivillä.
+-- Avaimet, jotka ovat myös jonkin toiminnon parametreja (esim. teksti, piilota), ohitetaan.
+local function toimintoLista(lista, a)
+	for _, r in ipairs(lista) do
+		if r.avain == a then return r end
+	end
+	return nil
+end
+
+local function ohitetutToiminnot(ev)
+	local ohi = {}
+	local lista = ev.hahmo ~= nil and HAHMO or YLA
+	local paa = nil
+	for _, r in ipairs(lista) do
+		if ev[r.avain] ~= nil and not r.lisa then paa = r break end
+	end
+	local nahty = {}
+	if paa then nahty[paa.fn] = true end
+	for a in pairs(ev) do
+		if type(a) == "string" and not PARAMETRIT[a] then
+			local r = toimintoLista(lista, a)
+			if r then
+				if not r.lisa and not nahty[r.fn] then
+					nahty[r.fn] = true
+					table.insert(ohi, ("'%s' jää pois, koska rivin päätoiminto on '%s' (yksi päätoiminto per rivi: tee oma rivi samalla t:llä, t = \"+0\")"):format(a, paa and paa.avain or "?"))
+				end
+			elseif ev.hahmo ~= nil and toimintoLista(YLA, a) then
+				table.insert(ohi, ("'%s' ei toimi hahmorivillä (hahmo = ...), tee sille oma rivi ilman hahmoa"):format(a))
+			end
+		end
+	end
+	table.sort(ohi)
+	return ohi
 end
 
 -- fn(ev, v) jossa v(teksti) kirjaa virheen
@@ -456,6 +500,45 @@ local function kasittele(ev, id)
 	end
 end
 
+---------------------------------------------------------------- suhteellinen ajoitus
+-- t = "+0.5" / "-0.2": edellisen rivin (tiedostojärjestyksessä) ajasta. jalkeen = 0.3 (true = 0.25): kun kaikki
+-- edelliset repliikit (puhu/kertoja) ovat loppuneet, kuitenkin aikaisintaan edellisen rivin jälkeen; ohittaa t:n.
+
+-- repliikin kesto aikajanalle; Aani tarkentaa (TTS:n oikea pituus tai tavuarvio)
+function C.puheKesto(ev) return ev.kesto or 2 end
+
+-- palauttaa rivit t ratkaistuna numeroksi; muutetut rivit kopioidaan (kohtaustiedoston taulukoita ei muuteta)
+function C.ratkaiseAjat(tapahtumat)
+	local out = {}
+	local ed, puheLoppu = 0, nil
+	for i, ev in ipairs(tapahtumat) do
+		local t = ev.t
+		if ev.jalkeen ~= nil and ev.jalkeen ~= false then
+			t = math.max(puheLoppu or ed, ed) + (type(ev.jalkeen) == "number" and ev.jalkeen or 0.25)
+		elseif type(t) == "string" then
+			local d = tonumber((t:gsub("^%s*%+", "")))
+			if d then t = ed + d end
+		end
+		if t ~= ev.t then
+			ev = table.clone(ev)
+			ev.t = t
+		end
+		out[i] = ev
+		if type(t) == "number" then
+			ed = t
+			if ev.puhu ~= nil or ev.kertoja ~= nil then
+				local ok, d = pcall(C.puheKesto, ev)
+				local loppu = t + ((ok and type(d) == "number") and d or 2)
+				puheLoppu = math.max(puheLoppu or loppu, loppu)
+			end
+		end
+	end
+	return out
+end
+
+-- moduulit voivat ajaa rivin suoraan (esim. kansikuva: kamera, poosi); virheet nousevat kutsujalle
+function C.suoritaRivi(ev, id) kasittele(ev, id or C.ajoId) end
+
 ---------------------------------------------------------------- kombot (Kirjasto.KOMBOT) avataan ennen ajoa
 local function laajenna(tapahtumat)
 	local out = {}
@@ -466,29 +549,49 @@ local function laajenna(tapahtumat)
 				warn(("Tapahtuma #%d: tuntematon kombo '%s'"):format(n, tostring(ev.kombo)))
 				return
 			end
+			-- "$nimi" = kombotapahtuman arvo, "$nimi|oletus" = oletusarvolla (myös dt:ssä, esim. dt = "$kesto|1.6")
+			local function arvo(v)
+				if type(v) == "string" and v:sub(1, 1) == "$" then
+					local nimi, oletus = v:match("^%$([%w_]+)|(.*)$")
+					if not nimi then nimi = v:sub(2) end
+					v = ev[nimi]
+					if v == nil and oletus then v = tonumber(oletus) or oletus end
+				end
+				return v
+			end
 			for _, osa in ipairs(k) do
 				local uusi = {}
 				for a, v in pairs(osa) do
-					-- "$nimi" = kombotapahtuman arvo, "$nimi|oletus" = oletusarvolla
-					if type(v) == "string" and v:sub(1, 1) == "$" then
-						local nimi, oletus = v:match("^%$([%w_]+)|(.*)$")
-						if not nimi then nimi = v:sub(2) end
-						v = ev[nimi]
-						if v == nil and oletus then v = tonumber(oletus) or oletus end
-					end
+					v = arvo(v)
 					if a ~= "dt" and v ~= nil then uusi[a] = v end
 				end
-				uusi.t = (ev.t or 0) + (osa.dt or 0)
+				local dt = tonumber(arvo(osa.dt)) or 0
+				-- virheellinen t (esim. t = "abc") siirtyy osille, jotta tarkistus huomaa sen
+				if ev.t == nil or type(ev.t) == "number" then uusi.t = (ev.t or 0) + dt else uusi.t = ev.t end
 				lisaa(uusi, n, syvyys + 1)
 			end
 		else
 			table.insert(out, { n = n, ev = ev })
 		end
 	end
-	for i, ev in ipairs(tapahtumat) do lisaa(ev, i, 0) end
+	for i, ev in ipairs(C.ratkaiseAjat(tapahtumat)) do lisaa(ev, i, 0) end
 	return out
 end
 C.laajenna = laajenna
+
+-- moduulit voivat lisätä kohtaukseen rivejä (esim. asetukset.kansikuva videon loppuun): fn(kohtaus, lista)
+local LISARIVIT = {}
+function C.lisaRivit(fn) table.insert(LISARIVIT, fn) end
+
+local function kaikkiRivit(kohtaus)
+	local lista = laajenna((kohtaus and kohtaus.tapahtumat) or {})
+	for _, f in ipairs(LISARIVIT) do
+		local ok, err = pcall(f, kohtaus or {}, lista)
+		if not ok then warn("Elokuva (lisärivit): " .. tostring(err)) end
+	end
+	return lista
+end
+C.kaikkiRivit = kaikkiRivit
 
 ---------------------------------------------------------------- ajan hallinta
 local skaalaTw
@@ -532,6 +635,14 @@ function C.sulata()
 	C.asetaSkaala(e)
 end
 
+-- normaali tahti heti: perutaan hidastus, pysäytys ja pikakelaus (kansikuva tarvitsee tasaisen kellon)
+function C.normaaliAika()
+	C.peru(skaalaTw)
+	jaa = nil
+	C.esikelaus = false
+	C.asetaSkaala(1)
+end
+
 C.rekisteroi("pysayta", function(ev, id)
 	if C.esikelaus then return end
 	C.jaadyta(ev.pysayta)
@@ -539,9 +650,11 @@ end)
 
 ---------------------------------------------------------------- tarkistus (toimii myös Edit-tilassa)
 function E.tarkista(kohtaus, hiljaa)
+	-- asetukset vaikuttavat ajoitukseen (esim. TTS-puheen pituus), myös Edit-tilan tarkistuksessa
+	if kohtaus and kohtaus.asetukset then C.asetukset = kohtaus.asetukset end
 	local virheet = 0
 	local viestit = {}
-	local lista = laajenna((kohtaus and kohtaus.tapahtumat) or {})
+	local lista = kaikkiRivit(kohtaus)
 	for _, x in ipairs(lista) do
 		local ev, i = x.ev, x.n
 		local function v(teksti)
@@ -550,7 +663,11 @@ function E.tarkista(kohtaus, hiljaa)
 			table.insert(viestit, s)
 			if not hiljaa then warn(s) end
 		end
-		if type(ev.t) ~= "number" then v("t puuttuu") end
+		if ev.t == nil then
+			v("t puuttuu (t = 1.5, t = \"+0.4\" tai jalkeen = 0.3)")
+		elseif type(ev.t) ~= "number" then
+			v("t = '" .. tostring(ev.t) .. "' ei kelpaa (käytä numeroa, \"+0.4\"/\"-0.2\" tai jalkeen = 0.3)")
+		end
 		for a in pairs(ev) do
 			if not TUNNETUT[a] then v("tuntematon avain '" .. tostring(a) .. "' (kirjoitusvirhe?)") end
 		end
@@ -562,9 +679,25 @@ function E.tarkista(kohtaus, hiljaa)
 				end
 			end
 		end
+		for _, teksti in ipairs(ohitetutToiminnot(ev)) do v(teksti) end
 		for _, f in ipairs(TARKISTAJAT) do
 			local ok, err = pcall(f, ev, v)
 			if not ok then v("tarkistusvirhe: " .. tostring(err)) end
+		end
+	end
+	-- aloitaMustasta (oletus päällä): kuva pysyy mustana, kunnes häivytys avaa sen
+	local as = kohtaus and kohtaus.asetukset
+	if as and as.aloitaMustasta ~= false and #lista > 0 then
+		local avattu = false
+		for _, x in ipairs(lista) do
+			local h = x.ev.haivytys
+			if (h == "auki" or h == "valahdys") and type(x.ev.t) == "number" and x.ev.t <= 1.5 then avattu = true break end
+		end
+		if not avattu then
+			virheet += 1
+			local s = "Kuva alkaa mustana (asetukset.aloitaMustasta), mutta mikään rivi ei avaa sitä alussa: lisää { t = 0, haivytys = \"auki\", kesto = 0.5 } tai aseta aloitaMustasta = false"
+			table.insert(viestit, s)
+			if not hiljaa then warn(s) end
 		end
 	end
 	return virheet, viestit
@@ -586,7 +719,7 @@ local function kaynnista()
 		local dts = dt * kello.skaala
 		kello.aika += dts
 		local as = C.asetukset
-		if C.esikelaus and kello.aika >= (as.alku or 0) then
+		if C.esikelaus and kello.aika >= (C.alku or 0) then
 			C.esikelaus = false
 			C.asetaSkaala(1)
 		end
@@ -659,8 +792,12 @@ function E.valmistele(kohtaus)
 	kaynnista()
 end
 
-function E.aja(kohtaus)
+-- opt.alku: aloita kohdasta (pikakelaus hiljaa), ohittaa asetukset.alku (esim. kansikuvan esikatselu)
+function E.aja(kohtaus, opt)
 	C.ajoId += 1
+	local oma = C.ajoId
+	-- ei pysäytyksiä (asetukset.pysahdy, ElokuvaPysahdy) ennen kuin uusi ajo alkaa (esilataus voi kestää)
+	C.kaynnissa = false
 	local as = kohtaus.asetukset or {}
 	E.valmistele(kohtaus)
 	for _, tw in ipairs(tweenit) do tw.ohi = true end
@@ -674,13 +811,23 @@ function E.aja(kohtaus)
 		local ok, err = pcall(f)
 		if not ok then warn("Elokuva (palauta): " .. tostring(err)) end
 	end
+	-- esilataus (TTS-puheet): koukku saa odottaa, uusi käynnistys (R) keskeyttää odotuksen
+	for _, f in ipairs(HOOK.esilataa) do
+		local ok, err = pcall(f, kohtaus, as, oma)
+		if not ok then warn("Elokuva (esilataa): " .. tostring(err)) end
+		if oma ~= C.ajoId then return end
+	end
 	local virheet = E.tarkista(kohtaus)
 	if virheet > 0 then warn(("Elokuva: %d virhettä, virheelliset rivit ohitetaan"):format(virheet)) end
 	for _, f in ipairs(HOOK.aloita) do
 		local ok, err = pcall(f, kohtaus, as)
 		if not ok then warn("Elokuva (aloita): " .. tostring(err)) end
 	end
-	local lista = laajenna(kohtaus.tapahtumat or {})
+	local lista = {}
+	for _, x in ipairs(kaikkiRivit(kohtaus)) do
+		-- virheellinen t (merkkijono, jota ei voi tulkita) ohitetaan; tarkistus varoitti jo
+		if x.ev.t == nil or type(x.ev.t) == "number" then table.insert(lista, x) end
+	end
 	table.sort(lista, function(a, b)
 		local ta, tb = a.ev.t or 0, b.ev.t or 0
 		if ta == tb then return a.n < b.n end
@@ -691,12 +838,23 @@ function E.aja(kohtaus)
 	C.kaynnissa = true
 	C.pysahtynyt = false
 	-- testaus: asetukset.alku = aloita kohdasta (pikakelaus hiljaa), asetukset.pysahdy = pysäytä kuva kohdassa
-	if as.alku and as.alku > 0 then
+	C.alku = (opt and opt.alku) or as.alku
+	if C.alku and C.alku > 0 then
 		C.esikelaus = true
 		C.asetaSkaala(as.kelausnopeus or 10)
 	else
 		C.esikelaus = false
 	end
+end
+
+-- kansikuvan esikatselu: kelaa kohtauksen kansikuvaan asti (Ohjaaja: K tai attribuutti ElokuvaKansikuva)
+function E.kansikuva(kohtaus)
+	local t = C.Kansikuva and C.Kansikuva.aika(kohtaus)
+	if not t then
+		warn("Elokuva: kohtauksessa ei ole kansikuvaa (asetukset.kansikuva tai kansikuva-rivi)")
+		return
+	end
+	E.aja(kohtaus, { alku = math.max(0.01, t - 0.05) })
 end
 
 -- pysäyttää kohtauksen (kello jatkuu, tapahtumat eivät)
@@ -706,7 +864,7 @@ function E.seis()
 end
 
 ---------------------------------------------------------------- moduulit
-local JARJESTYS = { "Kirjasto", "Ruutu", "Kamera", "Keho", "Ilmaisu", "Efektit", "Aani", "Lavaste" }
+local JARJESTYS = { "Kirjasto", "Ruutu", "Kamera", "Keho", "Ilmaisu", "Efektit", "Aani", "Lavaste", "Kansikuva" }
 for _, n in ipairs(JARJESTYS) do
 	local ms = script:FindFirstChild(n)
 	if not ms then
