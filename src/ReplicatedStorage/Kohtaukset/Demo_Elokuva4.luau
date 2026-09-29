@@ -1,5 +1,7 @@
 -- Demo: Elokuva v4 -ominaisuudet (testikohtaus LastLoop-lavasteella). Toimii myös esimerkkinä uusista komennoista.
 local t = {}
+-- Kameraosan aiotut hahmot: { t = 4, kamera = "K_Kaksi", kuvakohteet = { "Max", "Commuter" } },
+-- Client-attribuutit: ElokuvaKuvasarja=true + ElokuvaUudelleen; seuraava otos: ElokuvaKuvasarjaSeuraava=true.
 -- Ääneen sidottu osio: asetukset.merkit = { Locked = 14.53 }
 -- { osio = "Takauma", t = "@Locked", tapahtumat = {
 --     { t = 0, kamera = { kohde = "Max", rajaus = "lahi" } },

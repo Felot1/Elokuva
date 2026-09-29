@@ -125,18 +125,64 @@ local function esteParams()
 end
 
 -- este suoralla välillä a -> b polven ja rinnan korkeudella (jalat = jalkojen taso); palauttaa osan
-local function este(a, b, jalat, params)
+local function este(a, b, jalat, params, puoliLeveys)
+	local suunta = Vector3.new(b.X-a.X,0,b.Z-a.Z)
+	local sivu = suunta.Magnitude > 0.1 and suunta.Unit:Cross(Vector3.yAxis) or Vector3.zero
 	for _, h in ipairs({ 1.2, 3.2 }) do
-		local p0 = Vector3.new(a.X, jalat + h, a.Z)
-		local d = Vector3.new(b.X, jalat + h, b.Z) - p0
-		if d.Magnitude > 0.1 then
-			local r = workspace:Raycast(p0, d, params)
-			if r and r.Instance.Transparency < 0.95 then return r.Instance end
+		for _, offset in ipairs(puoliLeveys and { -puoliLeveys, 0, puoliLeveys } or { 0 }) do
+			local p0 = Vector3.new(a.X, jalat + h, a.Z)
+			local d = Vector3.new(b.X, jalat + h, b.Z) - p0
+			if d.Magnitude > 0.1 then
+				local r = workspace:Raycast(p0+sivu*offset, d, params)
+				if r and r.Instance.Transparency < 0.95 then return r.Instance end
+			end
 		end
 	end
 	return nil
 end
 M.este = este
+
+-- Ennakkoarvio seuraa myös aiempia siirtoja. Ei muuta reittiä tai lavastetta.
+function M.tarkistaReitit(lista, varoita)
+	local sijainnit, params = {}, esteParams()
+	for _, x in ipairs(lista) do
+		local ev=x.ev
+		local kohde=ev.siirra or ev.kavele or ev.juokse
+		if x.ohita or not kohde or not ev.hahmo then continue end
+		for _,m in ipairs(C.hahmot(ev.hahmo)) do
+			local r=C.juuri(m)
+			if not r then continue end
+			local _,jalat=C.hahmonMitat(m)
+			local prev=sijainnit[m] or r.Position
+			local torso=m:FindFirstChild("UpperTorso")
+			local kasi=m:FindFirstChild("RightUpperArm")
+			local leveys=(torso and torso.Size.X/2 or 1)+(kasi and kasi.Size.X or 0.5)
+			for _,k in ipairs(type(kohde)=="table" and kohde or {kohde}) do
+				local p=C.paikka(k)
+				if not p then continue end
+				local y=C.lattia(prev+Vector3.new(0,2,0),ohitettavat()) or jalat
+				if not ev.siirra then
+					local osa=este(prev,p,y,params,leveys)
+					if osa then
+						local d=Vector3.new(p.X-prev.X,0,p.Z-prev.Z)
+						local sivu=d.Magnitude>0.1 and d.Unit:Cross(Vector3.yAxis) or Vector3.xAxis
+						local ehdotus
+						for _,merkki in ipairs({1,-1}) do
+							local e=Vector3.new(osa.Position.X,y,osa.Position.Z)+sivu*merkki*(osa.Size.Magnitude/2+leveys+0.5)
+							local lattia=C.lattia(e+Vector3.new(0,4,0),ohitettavat())
+							if lattia and not este(prev,e,y,params,leveys) and not este(e,p,lattia,params,leveys) then ehdotus=e break end
+						end
+						local ohje=ehdotus and ("; kokeile välipistettä Vector3.new(%.2f, %.2f, %.2f)"):format(ehdotus.X,ehdotus.Y,ehdotus.Z)
+							or "; yhdelle kiertopisteelle ei löytynyt vapaata reittiä, lisää useampi välipiste"
+						varoita(("t=%.2f %s: reitti hahmon leveydellä leikkaa osan %s%s"):format(ev.t or 0,m.Name,osa:GetFullName(),ohje))
+					end
+				end
+				prev=p
+			end
+			sijainnit[m]=prev
+		end
+	end
+end
 
 -- korvaa esteen läpi kulkevat välit kiertoreitillä (PathfindingService); varoittaa, jos kiertoa ei löydy
 local function kierra(m, lista, y)

@@ -1,0 +1,147 @@
+-- Otoksen tarkistus renderöidystä kamerasta ja attribuuteilla ohjattava kuvasarja.
+local M = {}
+local C
+local nykyinen, raportti, ilmeet, numero = nil, {}, {}, 0
+
+function M.projisoi(piste, cf, fov)
+	local p = cf:PointToObjectSpace(piste)
+	if p.Z >= -0.1 then return nil end
+	local h = -p.Z * math.tan(math.rad(fov) / 2)
+	return p.X / (h * 9 / 16), p.Y / h
+end
+
+function M.paaKuvassa(head, cf, fov)
+	local reunassa = false
+	for _, x in ipairs({ -0.5, 0.5 }) do
+		for _, y in ipairs({ -0.5, 0.5 }) do
+			for _, z in ipairs({ -0.5, 0.5 }) do
+				local p = head.CFrame * Vector3.new(x * head.Size.X, y * head.Size.Y, z * head.Size.Z)
+				local nx, ny = M.projisoi(p, cf, fov)
+				if not nx or math.abs(nx) > 1 or math.abs(ny) > 1 then return false, true end
+				if math.abs(nx) > 0.9 or math.abs(ny) > 0.9 then reunassa = true end
+			end
+		end
+	end
+	return true, reunassa
+end
+
+local function kohteet(ev)
+	local k = type(ev.kamera) == "table" and ev.kamera or {}
+	local nimet = ev.kuvakohteet or k.kohde or ev.seuraa or ev.kiertaa or ev.katso
+	local lista = nimet and C.hahmot(nimet) or {}
+	if #lista > 0 then return lista, false end
+	-- Nimetty kamera ei kerro tarkoitettua kohdetta. Ehdota kahta lähintä kuvasuunnan hahmoa.
+	local ehdokkaat = {}
+	local fo = C.kansio("Hahmot")
+	for _, m in ipairs(fo and fo:GetChildren() or {}) do
+		local head = m:FindFirstChild("Head")
+		if head and head.Transparency < 0.5 and head.LocalTransparencyModifier < 0.5 then
+			local p = C.cam.CFrame:PointToObjectSpace(head.Position)
+			if p.Z < -0.1 and p.Magnitude < 60 then
+				table.insert(ehdokkaat, { m=m, pisteet=math.abs(p.X/-p.Z) + math.abs(p.Y/-p.Z) + p.Magnitude*0.01 })
+			end
+		end
+	end
+	table.sort(ehdokkaat, function(a,b) return a.pisteet < b.pisteet end)
+	for i=1, math.min(2,#ehdokkaat) do table.insert(lista,ehdokkaat[i].m) end
+	return lista, true
+end
+
+function M.tarkista(ev)
+	local rivit, nimet = {}, {}
+	local lista, arvio = kohteet(ev)
+	for _, m in ipairs(lista) do
+		table.insert(nimet,m.Name)
+		local head = m:FindFirstChild("Head")
+		if not head then table.insert(rivit,m.Name .. ": pää puuttuu") continue end
+		local sisalla, reuna = M.paaKuvassa(head,C.cam.CFrame,C.cam.FieldOfView)
+		if not sisalla then table.insert(rivit,m.Name .. ": pää rajautuu 9:16-kuvan ulkopuolelle")
+		elseif reuna then table.insert(rivit,m.Name .. ": pää on 9:16-kuvan reunassa") end
+		local suunta = head.Position-C.cam.CFrame.Position
+		local osuma = C.Kamera.nakyvaOsuma(C.cam.CFrame.Position,suunta,{m})
+		if osuma then table.insert(rivit,m.Name .. ": päätä peittää " .. osuma.Instance:GetFullName()) end
+		if ilmeet[m] and suunta.Magnitude > 0.01 and head.CFrame.LookVector:Dot(-suunta.Unit) < 0.2 then
+			table.insert(rivit,m.Name .. ": ilme ei näy, kasvot ovat poispäin kamerasta")
+		end
+	end
+	if #lista == 0 then table.insert(rivit,"päähahmoa ei voitu päätellä; anna kuvakohteet") end
+	return rivit, nimet, arvio
+end
+
+local function julkaise(otos, lyhyt)
+	if otos.tehty then return end
+	otos.tehty = true
+	local rivit, nimet, arvio = M.tarkista(otos.ev)
+	if lyhyt then table.insert(rivit,"seuraava leikkaus tuli ennen 0.3 s tarkistushetkeä") end
+	local nimi = type(otos.ev.kamera)=="string" and otos.ev.kamera or "suhteutettu/seuranta"
+	local huomio = #rivit > 0 and table.concat(rivit,"; ") or "OK"
+	local rivi = ("| %d | %.2f | %.2f | %s | %s%s | %s |"):format(otos.n,otos.alku,C.aika(),nimi,
+		table.concat(nimet,", "),arvio and " (päätelty)" or "",huomio):gsub("[\r\n]"," ")
+	table.insert(raportti,rivi)
+	local txt = "# Kamerakuvaraportti\n\n| Kuva | Leikkaus | Tarkistus | Kamera | Hahmot | Tulos |\n|---|---|---|---|---|---|\n"
+		.. table.concat(raportti,"\n")
+	workspace:SetAttribute("ElokuvaKuvaraportti",txt)
+	workspace:SetAttribute("ElokuvaKuvaNumero",otos.n)
+	workspace:SetAttribute("ElokuvaKuvaAika",C.aika())
+	if #rivit > 0 then warn("Elokuva VAROITUS kuva " .. otos.n .. ": " .. huomio) end
+end
+
+function M.estaaRivin(ev)
+	return C.kaynnissa and workspace:GetAttribute("ElokuvaKuvasarja") == true and nykyinen and not nykyinen.vapaa and C.onKameranvaihto(ev)
+end
+
+function M.rajaaAskel(dts)
+	if C.kaynnissa and workspace:GetAttribute("ElokuvaKuvasarja") == true and nykyinen and not nykyinen.vapaa then
+		return math.min(dts,math.max(0,nykyinen.alku+0.3-C.aika()))
+	end
+	return dts
+end
+
+function M.init(c)
+	C=c
+	C.parametrit({"kuvakohteet"})
+	C.tarkistaja(function(ev,v)
+		if ev.kuvakohteet ~= nil then
+			for _,nimi in ipairs(type(ev.kuvakohteet)=="table" and ev.kuvakohteet or {ev.kuvakohteet}) do
+				if not C.hahmo(nimi) then v("kuvakohteet: hahmoa '" .. tostring(nimi) .. "' ei löydy") end
+			end
+		end
+	end)
+	C.kun("rivi",function(ev)
+		if ev.ilme ~= nil and ev.hahmo then
+			for _,m in ipairs(C.hahmot(ev.hahmo)) do ilmeet[m] = ev.ilme ~= false and ev.ilme or nil end
+		end
+	end)
+	C.kun("leikkaus",function(ev)
+		if nykyinen and not nykyinen.tehty and C.asetukset.kuvatarkastus ~= false then julkaise(nykyinen,true) end
+		numero+=1
+		nykyinen={ev=ev,alku=C.aika(),n=numero}
+	end)
+	C.kun("kuvanJalkeen",function()
+		local sarja = workspace:GetAttribute("ElokuvaKuvasarja") == true
+		if workspace:GetAttribute("ElokuvaKuvasarjaSeuraava") then
+			workspace:SetAttribute("ElokuvaKuvasarjaSeuraava",nil)
+			if nykyinen and nykyinen.odottaa then
+				nykyinen.vapaa,nykyinen.odottaa=true,false
+				C.sulata()
+			end
+		end
+		if nykyinen and nykyinen.odottaa and not sarja then nykyinen.vapaa,nykyinen.odottaa=true,false C.sulata() end
+		if nykyinen and not nykyinen.tehty and C.aika()+1e-6 >= nykyinen.alku+0.3 then
+			if C.asetukset.kuvatarkastus ~= false or sarja then julkaise(nykyinen,false) else nykyinen.tehty=true end
+			if sarja then
+				nykyinen.odottaa=true
+				C.jaadyta()
+				workspace:SetAttribute("ElokuvaKuvasarjaValmis",C.seuraavaKameranvaihto()==nil)
+			end
+		end
+	end)
+	C.kun("palauta",function()
+		nykyinen,raportti,ilmeet,numero=nil,{},{},0
+		for _,n in ipairs({"ElokuvaKuvaraportti","ElokuvaKuvaNumero","ElokuvaKuvaAika","ElokuvaKuvasarjaSeuraava","ElokuvaKuvasarjaValmis"}) do
+			workspace:SetAttribute(n,nil)
+		end
+	end)
+end
+
+return M

@@ -165,3 +165,13 @@ Ajoitus käyttää myös Elokuva.Ajoitus-moduulia. Lisää asetuksiin `merkit = 
 Edit-apuri `local merkit, nimet = T.tuoMerkit(teksti)` lukee Audacity Label-viennin (alku TAB loppu TAB teksti), säilyttää tekstit ja aikavälit ja palauttaa lisäksi nimien alkuperäisen järjestyksen. Välilyönnit vaihtuvat nimissä alaviivoiksi, toistuvat nimet saavat _2 jne. Virheellinen aikaväli keskeyttää tuonnin rivinumerolla.
 
 `T.runko(merkit, { hahmo = "Kettu" })` palauttaa muokattavan Luau-lähteen: repliikkikommentti ja kamera joka merkille. Tunteikas sana ehdottaa lähikuvaa, toiminta laajaa, muu repliikki puolikuvaa. Sanalistat ovat Kirjasto.AJOITUSSANAT-taulukossa. Tunteen ehdotus voittaa, jos sama repliikki sisältää kumpaakin. Oletushahmo on Kettu. Kirjoita kohtaus `T.kohtaus("Uusi", T.runko(merkit))`; runko ei tuota puheääntä tai muuta lavastetta. Esimerkit ja testiajat: docs/A_AJOITUS_TESTIT.md.
+
+## Kuvantarkistus ja kuvasarja
+
+Elokuva.Kuvatarkastus kirjoittaa joka otoksesta tarkistuksen 0.3 s todellisen leikkauksen jälkeen attribuuttiin `ElokuvaKuvaraportti` (markdown). Tarkistus huomaa pään rajautumisen 9:16-kuvasta, reunaan osumisen, kameran ja pään välisen esteen sekä poispäin olevat kasvot, kun hahmolle on annettu ilme. Ryhmäkuvasta tarkistetaan jokaisen kohteen pää. `asetukset.kuvatarkastus=false` poistaa normaalin otosraportoinnin.
+
+Kameraosariville voi antaa `kuvakohteet={"Kettu","Vartija"}`. Ilman sitä kohteet päätellään kahdesta lähimmästä kuvasuunnan hahmosta ja merkitään raporttiin päätellyiksi. Täysin kuvan ulkopuolella olevan tarkoitetun kohteen luotettava tarkistus vaatii kuvakohteet-listan. Suhteutettu kamera käyttää kohde-listaansa.
+
+`workspace:SetAttribute("ElokuvaKuvasarja", true)` ennen uudelleenkäynnistystä pysäyttää joka otoksen +0.3 s kohdalla. Testaaja lukee ElokuvaKuvaNumero/ElokuvaKuvaAika, ottaa kuvan ja asettaa `ElokuvaKuvasarjaSeuraava=true`. Seuraava leikkaus odottaa kuittausta myös alle 0.3 s otoksissa; tarkistustilan aikataulu pitenee tällöin. Normaalin tallennuksen aikataulu ei muutu. Viimeinen otos asettaa ElokuvaKuvasarjaValmis=true. Tilan poisto jatkaa ajoa, R tyhjentää raportin.
+
+Ennakkotarkistus kokeilee kävely-/juoksureitin keskilinjan lisäksi hahmon molempia reunoja polven ja rinnan korkeudelta. Esteestä tulee VAROITUS ja kahdelta sivulta etsitään kiertopiste, jonka molemmat välit tarkistetaan. Jos yksittäistä vapaata pistettä ei löydy, raportti pyytää useampaa. Arvio ei simuloi samanaikaisia liikkeitä tai tulevaa liikkuvaa lavastetta. Tarkat Studio-testit: docs/B_KUVATARKASTUS_TESTIT.md.

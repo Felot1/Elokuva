@@ -40,6 +40,11 @@ local ajoitus = (function()
 -- AJOITUS
 end)()
 local modules = { Kirjasto = kirjasto, Ajoitus = ajoitus }
+modules.Kuvatarkastus = (function()
+-- KUVATARKASTUS
+end)()
+-- Tässä testataan ajastus aidolla ytimellä; projektiomatematiikka katetaan turvarajojen testeissä.
+modules.Kuvatarkastus.tarkista = function() return {}, { "Kettu" }, false end
 for _, name in ipairs({ "Ruutu", "Kamera", "Keho", "Ilmaisu", "Efektit", "Aani", "Lavaste", "Kansikuva" }) do modules[name] = {} end
 modules.Kamera.init = function(C)
 	C.rekisteroi("kamera", function(ev)
@@ -226,4 +231,29 @@ eq(generated.tapahtumat[2].t, "@I_ran", "runko seuraa merkkiä")
 eq(generated.tapahtumat[1].kamera.kohde, "Kettu", "runko käyttää Kettua")
 local markerCombo = C.kaikkiRivit({asetukset={merkit=marks},tapahtumat={{t="@Locked",hahmo="Kettu",kombo="vineboom",ilme="shokki"}}})
 eq(markerCombo[#markerCombo].ev.t,14.53,"kombo ja nimetty merkki toimivat yhdessä")
+
+attrs.ElokuvaKuvasarja = true
+run({ {t=0,kamera="K1"}, {t=0.1,kamera="K2"}, {t=0.1,hahmo="Kettu",ilme="shokki"}, {t=0.4,kamera="K3"} })
+signals.render(0.01)
+signals.render(0.5)
+eq(occurrences("kamera:K1"),1,"kuvasarja näyttää ensimmäisen otoksen")
+eq(occurrences("kamera:K2"),0,"lyhyt seuraava otos odottaa kuittausta")
+eq(attrs.ElokuvaKuvaAika,0.31,"kuvasarja pysähtyy 0.3 s leikkauksen jälkeen")
+eq(attrs.ElokuvaKuvaNumero,1,"kuvan numero")
+signals.render(1)
+eq(C.aika(),0.31,"odottava kuvasarja ei etene")
+attrs.ElokuvaKuvasarjaSeuraava=true
+signals.render(0)
+signals.render(0.01)
+eq(occurrences("kamera:K2"),1,"seuraava-attribuutti vapauttaa yhden otoksen")
+eq(occurrences("ilme:shokki"),1,"otoksen hahmorivit suoritetaan")
+signals.render(1)
+eq(attrs.ElokuvaKuvaNumero,2,"toinen kuva raportoidaan")
+eq(occurrences("kamera:K3"),0,"kolmas otos ei karkaa toisen ohi")
+attrs.ElokuvaKuvasarja=false
+signals.render(0)
+signals.render(0.01)
+eq(occurrences("kamera:K3"),1,"tilan poisto jatkaa ajoa")
+run({})
+eq(attrs.ElokuvaKuvaraportti,nil,"R tyhjentää raportin")
 print("Ajoitustestit OK (" .. count .. " tarkistusta)")
