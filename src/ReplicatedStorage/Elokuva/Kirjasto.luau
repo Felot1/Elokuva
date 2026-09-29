@@ -183,6 +183,9 @@ P.makaa_kylki = { koko = true, maahan = true, lantio = { 0, 0, 90 }, paa = { 0, 
 	oLonkka = { 25, 0, 0 }, oPolvi = { -40, 0, 0 }, vLonkka = { 10, 0, 0 }, vPolvi = { -20, 0, 0 } }
 P.istuu_nojaa = { koko = true, lantio = { 0, 0, 0, dy = -0.75 }, vartalo = { 14, 0, 0 }, paa = { 6, 0, 0 }, oLonkka = { 80, 0, 6 }, oPolvi = { -75, 0, 0 },
 	vLonkka = { 80, 0, -6 }, vPolvi = { -75, 0, 0 }, oKasi = { kohde = "paa", siirto = V3(0.4, 0.1, 0.45) }, vKasi = { kohde = "paa", siirto = V3(-0.4, 0.1, 0.45) } }
+P.lepotuoli = { koko = true, lantio = { 0, 0, 0, dy = 0.45 }, vartalo = { 20, 0, 0 }, paa = { 4, 0, 0 },
+	oLonkka = { 84, 0, 6 }, oPolvi = { -26, 0, 0 }, vLonkka = { 84, 0, -6 }, vPolvi = { -26, 0, 0 },
+	oKasi = { kohde = "paa", siirto = V3(0.4, 0.1, 0.45) }, vKasi = { kohde = "paa", siirto = V3(-0.4, 0.1, 0.45) } }
 P.istuu_surullinen = { koko = true, lantio = { 0, 0, 0, dy = -0.75 }, vartalo = { -25, 0, 0 }, paa = { -30, 0, 0 }, oLonkka = { 90, 0, 4 }, oPolvi = { -90, 0, 0 },
 	vLonkka = { 90, 0, -4 }, vPolvi = { -90, 0, 0 }, oKasi = { kohde = "lantio", siirto = V3(0.45, -0.1, -1.1) }, vKasi = { kohde = "lantio", siirto = V3(-0.45, -0.1, -1.1) }, ilme = "suru" }
 P.puhuu_kasilla = { oKasi = { kohde = "rinta", siirto = V3(0.7, -0.4, -1.15) }, vKasi = { kohde = "rinta", siirto = V3(-0.7, -0.4, -1.15) }, vartalo = { -4, 0, 0 } }

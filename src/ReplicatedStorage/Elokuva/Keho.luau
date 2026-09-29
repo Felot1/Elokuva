@@ -52,6 +52,8 @@ M.nakyvyys = nakyvyys
 ---------------------------------------------------------------- liike
 local function pysayta(m)
 	local d = C.data(m)
+	C.peru(d.asentoTw)
+	d.asentoTw = nil
 	d.liike = nil
 	d.vierella = nil
 	d.vaellus = nil
@@ -385,7 +387,34 @@ local TAVAT = {
 	istu = { avain = "istu", asento = "istuu_rento", sivu = 1.8, kesto = 0.45 },
 	makaa = { avain = "makaa", asento = "makaa_selallaan", sivu = 3.4, kesto = 0.6, sanky = true },
 }
+-- Istuinosan -Z-reuna on etureuna. Mitat lasketaan hahmon omasta rigistä.
+local function istuinPaikka(m, osa, asento, look)
+	local rigi = C.Ilmaisu.rigi(m)
+	local pose = C.Ilmaisu.laske(m, asento)
+	local cf = C.Ilmaisu.fk(rigi, pose.T)
+	assert(cf.lantio and cf.oLonkka and cf.vLonkka and rigi.a0.oPolvi and rigi.a0.vPolvi, "istu: R15-jalat puuttuvat")
+	local polvet = ((cf.oLonkka * rigi.a0.oPolvi).Position + (cf.vLonkka * rigi.a0.vPolvi).Position) / 2
+	local rot = CFrame.lookAt(Vector3.zero, look)
+	local reuna = osa.CFrame * Vector3.new(0, 0, -osa.Size.Z / 2)
+	local paikka = reuna - rot:VectorToWorldSpace(polvet)
+	local lantio = rot * cf.lantio
+	local koko = rigi.koko.lantio
+	local puolikas = (math.abs(lantio.RightVector.Y) * koko.X + math.abs(lantio.UpVector.Y) * koko.Y
+		+ math.abs(lantio.LookVector.Y) * koko.Z) / 2
+	local param = RaycastParams.new()
+	param.FilterType = Enum.RaycastFilterType.Include
+	param.FilterDescendantsInstances = { osa }
+	local lantioXZ = paikka + lantio.Position
+	local korkeus = osa.Size.Magnitude + 1
+	local osuma = workspace:Raycast(Vector3.new(lantioXZ.X, osa.Position.Y + korkeus, lantioXZ.Z),
+		Vector3.new(0, -2 * korkeus, 0), param)
+	assert(osuma and osuma.Normal.Y > 0.2, "istu: lantion alta ei löydy istuinosan yläpintaa; tarkista osan suunta ja koko")
+	return Vector3.new(paikka.X, osuma.Position.Y - lantio.Position.Y + puolikas + 0.03, paikka.Z)
+end
+M.istuinPaikka = istuinPaikka
+
 local function asetu(m, ev, i, n, T)
+	pysayta(m)
 	local r = C.juuri(m)
 	local d = C.data(m)
 	local arvo = ev[T.avain]
@@ -408,6 +437,9 @@ local function asetu(m, ev, i, n, T)
 	local paikka = Vector3.new(p.X, y, p.Z)
 	local katse = look
 	local nousu = 0
+	local pisteet = C.kansio("Pisteet")
+	local istuinosa = T.avain == "istu" and o and o:IsA("BasePart") and not (pisteet and o:IsDescendantOf(pisteet))
+	if istuinosa then paikka = istuinPaikka(m, o, asento, look) end
 	if T.sanky then
 		-- tyyny = pisteen katsetta vastapäätä; lantio hieman tyynyn puolelle, kasvot asennon mukaan
 		local tyyny = -look
@@ -423,16 +455,17 @@ local function asetu(m, ev, i, n, T)
 	end
 	local sivu = ((r.Position - paikka):Dot(oikea) >= 0) and 1 or -1
 	local vierus = Vector3.new(p.X, y, p.Z) + oikea * (sivu * T.sivu)
-	d.istuin = { vierus = vierus, y = y }
+	local istuin = { vierus = vierus, y = y }
+	d.istuin = istuin
 	local function laskeudu()
-		if oma ~= C.ajoId then return end
+		if oma ~= C.ajoId or d.istuin ~= istuin then return end
 		local rr = C.juuri(m)
 		if not rr then return end
 		local alkuPos, alkuRot = rr.Position, rr.CFrame.Rotation
 		local loppuRot = CFrame.lookAt(Vector3.zero, katse)
-		local loppuPos = Vector3.new(paikka.X, alkuPos.Y + nousu, paikka.Z)
+		local loppuPos = Vector3.new(paikka.X, istuinosa and paikka.Y or (alkuPos.Y + nousu), paikka.Z)
 		local kesto = ev.kesto or T.kesto
-		C.tween(function(e)
+		d.asentoTw = C.tween(function(e)
 			local x = C.juuri(m)
 			if x then x.CFrame = alkuRot:Lerp(loppuRot, math.min(1, e * 1.5)) + alkuPos:Lerp(loppuPos, e) end
 		end, 0, 1, kesto, "Sine", Enum.EasingDirection.InOut)
@@ -453,6 +486,7 @@ local function makaa(m, ev, i, n) asetu(m, ev, i, n, TAVAT.makaa) end
 
 local function nouse(m, ev)
 	local d = C.data(m)
+	pysayta(m)
 	local r = C.juuri(m)
 	if C.Ilmaisu then C.Ilmaisu.poistaPohja(m, ev.kesto or 0.35) end
 	local v = d.istuin and d.istuin.vierus
@@ -461,7 +495,7 @@ local function nouse(m, ev)
 	if r and v and ((Vector3.new(v.X - r.Position.X, 0, v.Z - r.Position.Z)).Magnitude > 0.2 or (y0 and math.abs(y0 - r.Position.Y) > 0.05)) then
 		local alku = r.Position
 		local loppu = Vector3.new(v.X, y0 or alku.Y, v.Z)
-		C.tween(function(e)
+		d.asentoTw = C.tween(function(e)
 			local x = C.juuri(m)
 			if x then x.CFrame = x.CFrame.Rotation + alku:Lerp(loppu, e) end
 		end, 0, 1, (ev.kesto or 0.35) + 0.1, "Sine", Enum.EasingDirection.InOut)

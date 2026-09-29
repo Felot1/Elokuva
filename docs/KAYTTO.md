@@ -69,6 +69,9 @@ return {
 - Kävely 8 nastaa/s, juoksu 16; kävely hahmoon pysähtyy 3 nastan päähän.
 
 ## Ruutu ja teksti
+### Istuminen oikealle istuinosalle
+`{ t = 4, hahmo = "Kettu", istu = "Tuoli_Istuin", asento = "lepotuoli" }` kävelee istuimen viereen ja istuutuu. Anna istuinosan BasePart-nimi (ei koko tuolimallia). Osan LookVector osoittaa eteenpäin. Raycast etsii pinnan lantion alta; lantion alapinta asettuu sen päälle ja polvet osan etureunaan. `asento` on oletuksena `istuu_rento`; `lepotuoli` ojentaa jalat jalkatuelle ja nostaa kädet pään taakse. `kesto` säätää istuutumista, `nopeus` lähestymistä, `nouse = true` palauttaa aiemmalle korkeudelle. `istu = true`, Vector3 ja Pisteet-kansion kohteet säilyttävät aiemman toimintansa.
+
 `teksti = "..", kesto, paikka = "ylin|yla|keski|ala|alin"|0.3, koko, tyyli, kirjoitus, pop, vari` (RichText toimii) | `otsikko = ".."` pysyvä yläteksti (`false` poistaa) | `valikortti = "2 HOURS LATER...", kesto, vari` | `emoji = "😐", paikka, koko = 0.35, kesto` | `kuva = id, paikka, koko, kesto` | `vauhtiviivat = true, kesto` | `haivytys = "auki|mustaan|valkoiseen|valahdys", kesto, vari` | `laskuri = "EXIT 1 / 3"|false, vari` | `korosta = "X", teksti, kesto`.
 Tekstityylit: tiktok (oletus) meemi tekstitys iso kauhu kasin sarjakuva konekirjoitus uutinen.
 
