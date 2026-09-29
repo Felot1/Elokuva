@@ -105,6 +105,8 @@ neutraali seisoo neutraali_paa neutraali_kadet | pää: paa_alas paa_ylos paa_ka
 Uusi poosi Kirjastoon: nivelkulmat asteina {x,y,z} (olka x+ eteen/ylös, z+ oikea käsi ulos; kyynär x+ koukkuun; polvi x− koukkuun; vartalo x+ taakse, z+ kallistus vasemmalle, y+ kierto vasemmalle; kaula x+ ylös) tai käsi IK:lla `oKasi/vKasi = { kohde = "paa"|"rinta"|"lantio", siirto = Vector3(x oikealle, y ylös, −z eteen) }`; lisäksi `koko = true`, `maahan = true`, `ilme = "..."`. Tarkista kuvana: `T.esikatselePoosit("Max", {"nimi"})` + `screen_capture`, sitten `T.poistaEsikatselu()`.
 
 ## Eleet, ilmeet, reaktiot
+Katseen vaakakierto rajoittuu noin 110 asteeseen (kaula enintään 70°, vartalo 40°). Yli 120° takana olevasta kohteesta varoitetaan tarkistuksessa nykyisen lavasteasennon perusteella ja ajossa kerran per hahmo. Käännä tarvittaessa hahmo ensin `kaanny = "Kohde"`. Waist/Neck-nivelen yli 100° kokonaiskulma palautetaan turvalliseen pohjaan ja siitä varoitetaan kerran per nivel ja ajo.
+
 Eleet: nyokkaa pudistaa vilkuttaa taputtaa tuulettaa hyppii_ilosta tuplatakki facepalm olankohautus kumartaa lyo lyo_sarja potkaisee paniikki nauraa itkee kaatuu_taakse nousee dab osoittaa ihmettelee selfie.
 Ilmeet: normaali hymy virne naurava karmiva shokki yllattynyt pelko kauhu huuto paniikki vihainen raivo suru itku inho epaily hammentynyt tylsistynyt vasynyt silmat_kiinni iske omahyvainen pusu kieli miettii nolo tyytyvainen posket. (Toimii dynaamisilla päillä; klassisilla kasvoilla käytä `kasvot`.)
 Reaktiot: ! !! ? ?! ... vihainen hiki sydan zzz idea tahdet kallo tuli nuotti raha silmat kauhu (tai mikä tahansa teksti/emoji).

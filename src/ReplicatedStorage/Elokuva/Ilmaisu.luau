@@ -23,7 +23,7 @@ local rad = math.rad
 
 local rigit, laskut, tilat, kasvot = {}, {}, {}, {}
 local puheet = {} -- m -> { tavut, alku, kesto, huuto } (tavutettu puhe)
-local kerrokset, nivelVaroitukset = {}, {}
+local kerrokset, nivelVaroitukset, katseVaroitukset = {}, {}, {}
 
 -- Puretaan kaikki omat kerrokset yhdessä ennen Animatorin seuraavaa laskentaa.
 local function palautaKerrokset()
@@ -401,6 +401,14 @@ function M.ele(m, nimi, ev)
 end
 
 ---------------------------------------------------------------- katse
+function M.katseKulma(m, kohde)
+	local juuri = C.juuri(m)
+	local target = kohde and C.kohdePiste(kohde)
+	if not (juuri and target) then return nil end
+	local d = juuri.CFrame:VectorToObjectSpace(target - C.paa(m))
+	return math.atan2(-d.X, -d.Z), math.atan2(d.Y, math.sqrt(d.X * d.X + d.Z * d.Z))
+end
+
 function M.katse(m, kohde, kesto)
 	local s = tila(m)
 	C.peru(s.kwTw)
@@ -416,31 +424,38 @@ function M.katse(m, kohde, kesto)
 end
 
 local function sovellaKatse(m, s, r, dts)
-	local target = s.katse and C.kohdePiste(s.katse)
-	local lt = m:FindFirstChild("LowerTorso")
-	local head = m:FindFirstChild("Head")
-	if not (lt and head) then return end
-	if target then
-		local d = lt.CFrame:VectorToObjectSpace(target - head.Position)
-		s.tyaw = math.atan2(-d.X, -d.Z)
-		s.tpitch = math.atan2(d.Y, math.sqrt(d.X * d.X + d.Z * d.Z))
+	local tavoiteYaw, tavoitePitch = M.katseKulma(m, s.katse)
+	if tavoiteYaw then
+		if math.abs(tavoiteYaw) > rad(120) and not katseVaroitukset[m] then
+			katseVaroitukset[m] = true
+			warn("Elokuva: " .. m.Name .. " katsoo yli 120 astetta taakse; katse rajataan 110 asteeseen (käytä tarvittaessa kaanny)")
+		end
+		s.tyaw = math.clamp(tavoiteYaw, -rad(110), rad(110))
+		s.tpitch = tavoitePitch
 	end
 	local k = math.min(1, dts * 12)
 	s.yaw += ((s.tyaw or 0) - s.yaw) * k
 	s.pitch += ((s.tpitch or 0) - s.pitch) * k
-	local yaw, vyaw = s.yaw, 0
+	local yaw, vyaw = math.clamp(s.yaw, -rad(110), rad(110)), 0
 	local raja = rad(70)
 	if math.abs(yaw) > raja then
-		vyaw = math.clamp(yaw - raja * math.sign(yaw), -rad(50), rad(50))
+		vyaw = math.clamp(yaw - raja * math.sign(yaw), -rad(40), rad(40))
 		yaw -= vyaw
+	end
+	-- Vartalon aiempi poosikierto sisältyy kokonaisrajaan.
+	if r.nivel.vartalo then
+		local w = r.nivel.vartalo
+		local r0 = r.r0.vartalo or I
+		local keho = r0 * w.Transform * r0:Inverse()
+		local x, y, z = keho:ToEulerAnglesYXZ()
+		local uusiY = math.clamp(y + vyaw, -rad(40), rad(40))
+		local tavoite = CFrame.new(keho.Position) * CFrame.fromEulerAnglesYXZ(x, uusiY, z)
+		w.Transform = w.Transform:Lerp(muunna(r, "vartalo", tavoite), s.kw)
+		yaw = math.clamp(math.clamp(s.yaw, -rad(110), rad(110)) - uusiY, -raja, raja)
 	end
 	local pitch = math.clamp(s.pitch, -rad(45), rad(45))
 	local neck = r.nivel.paa
 	neck.Transform = neck.Transform:Lerp(muunna(r, "paa", CFrame.fromEulerAnglesYXZ(pitch, yaw, 0)), s.kw)
-	if vyaw ~= 0 and r.nivel.vartalo then
-		local w = r.nivel.vartalo
-		w.Transform = muunna(r, "vartalo", CFrame.Angles(0, vyaw * s.kw, 0)) * w.Transform
-	end
 end
 
 -- Kaikki lisät käyttävät saman ruudun pohjaa; purku tehdään PreAnimation-vaiheessa.
@@ -1024,6 +1039,7 @@ function M.init(c)
 	C.kun("palauta", function()
 		palautaKerrokset()
 		table.clear(nivelVaroitukset)
+		table.clear(katseVaroitukset)
 		for m, s in pairs(tilat) do
 			C.peru(s.tw)
 			C.peru(s.kwTw)
@@ -1143,6 +1159,12 @@ function M.init(c)
 		if type(ev.ele) == "string" and not K.ELEET[ev.ele] then v("tuntematon ele '" .. ev.ele .. "'") end
 		if type(ev.ilme) == "string" and not K.ILMEET[ev.ilme] then v("tuntematon ilme '" .. ev.ilme .. "'") end
 		if type(ev.katse) == "string" and ev.katse ~= "kamera" and not C.etsiMika(ev.katse) then v("katse: '" .. ev.katse .. "' ei löydy") end
+		if ev.katse then
+			for _, m in ipairs(C.hahmot(ev.hahmo)) do
+				local kulma = M.katseKulma(m, ev.katse)
+				if kulma and math.abs(kulma) > rad(120) then v("katse: " .. m.Name .. " kohde on nykyisessä lavasteasennossa yli 120 astetta takana; käytä kaanny tai muuta kohdetta") end
+			end
+		end
 	end)
 end
 
