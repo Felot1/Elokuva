@@ -727,4 +727,9 @@ for _, n in ipairs({ "suu_kiinni", "osoita_ylos", "olankohautus", "halaus", "peu
 	end
 end
 
+K.AJOITUSSANAT = {
+	tunne = { "locked", "scared", "terrified", "afraid", "shocked", "panic", "cried", "angry", "happy", "pelko", "vihainen", "shokki" },
+	toiminta = { "ran", "run", "walk", "walked", "chased", "fell", "escaped", "opened", "jumped", "juoksi", "putosi", "avasi" },
+}
+
 return K

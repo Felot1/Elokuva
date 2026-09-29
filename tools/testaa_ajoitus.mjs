@@ -11,6 +11,7 @@ if (!['ajoitus', 'turvarajat'].includes(suite)) throw new Error('Tuntematon test
 let source = read('tools/testaa_' + suite + '.luau');
 source = source.replace('-- KIRJASTO', () => read('src/ReplicatedStorage/Elokuva/Kirjasto.luau'));
 source = source.replace('-- YDIN', () => read('src/ReplicatedStorage/Elokuva/init.luau'));
+source = source.replace('-- AJOITUS', () => read('src/ReplicatedStorage/Elokuva/Ajoitus.luau'));
 source = source.replace('-- KAMERA', () => read('src/ReplicatedStorage/Elokuva/Kamera.luau'));
 source = source.replace('-- ILMAISU', () => read('src/ReplicatedStorage/Elokuva/Ilmaisu.luau'));
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'elokuva-ajoitus-'));

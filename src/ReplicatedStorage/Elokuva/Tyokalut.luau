@@ -1839,6 +1839,12 @@ function T.yhteenveto()
 end
 
 ---------------------------------------------------------------- kohtaukset
+function T.tuoMerkit(teksti) return T.elokuva().C.Ajoitus.tuoMerkit(teksti) end
+function T.runko(merkit, opt)
+	local C = T.elokuva().C
+	return C.Ajoitus.runko(merkit, opt, C.K.AJOITUSSANAT)
+end
+
 function T.kohtaus(nimi, lahde)
 	local f = kansio("Kohtaukset", RS)
 	local ms = f:FindFirstChild(nimi)
@@ -2252,7 +2258,7 @@ local function asettelu(E, kohtaus)
 	local function vv(t, s) table.insert(out, ("VAROITUS t=%.1f: %s"):format(t or 0, s)) end
 	local W, H = RUUTU.X, RUUTU.Y
 	local lista = {}
-	for _, x in ipairs(C.laajenna(kohtaus.tapahtumat or {})) do
+	for _, x in ipairs(C.laajenna(kohtaus.tapahtumat or {}, (kohtaus.asetukset or {}).merkit or {})) do
 		if x.ev.t == nil or type(x.ev.t) == "number" then table.insert(lista, x) end
 	end
 	table.sort(lista, function(a, b) return (a.ev.t or 0) < (b.ev.t or 0) end)
@@ -2453,7 +2459,7 @@ function T.aanilista(nimi)
 	table.insert(tausta, "musiikki: funny background music no copyright / sneaky music / tension music tunnelman mukaan")
 	local hahmo = function(ev) return type(ev.hahmo) == "string" and ev.hahmo or "hahmot" end
 	local puhujat = {}
-	for _, ev in ipairs(E.C.ratkaiseAjat(kohtaus.tapahtumat or {})) do
+	for _, ev in ipairs(E.C.ratkaiseAjat(kohtaus.tapahtumat or {}, (kohtaus.asetukset or {}).merkit or {})) do
 		local t = tonumber(ev.t) or 0
 		local V = AANIVIHJEET
 		if ev.kombo and V.kombo[ev.kombo] then lisaa(t, (ev.hahmo and (ev.hahmo .. ": ") or "") .. ev.kombo, V.kombo[ev.kombo]) end
@@ -2553,7 +2559,7 @@ function T.kansikuva(nimi)
 			break
 		end
 	end
-	local o = Kk.suunnitelma(Kk.normalisoi(spec) or {}, kohtaus.tapahtumat)
+	local o = Kk.suunnitelma(Kk.normalisoi(spec) or {}, kohtaus.tapahtumat, (kohtaus.asetukset or {}).merkit or {})
 	local kam = {}
 	for a, v in pairs(o.kamera or {}) do table.insert(kam, a .. "=" .. tostring(v)) end
 	table.sort(kam)
