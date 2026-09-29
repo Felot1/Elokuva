@@ -1,5 +1,5 @@
 -- Elokuva.Efektit – partikkeliefektit (Kirjasto.PARTIKKELIT), kelluvat emojit (Kirjasto.KELLUJAT), shokkiaalto,
--- räjähdys, salama, kyyneleet, filtterit (Kirjasto.FILTTERIT), sää (sade/lumi), sumu ja vanha rajahdys-avain.
+-- räjähdys, salama, kyyneleet, iskuruutu, filtterit (Kirjasto.FILTTERIT), sää (sade/lumi), sumu ja vanha rajahdys-avain.
 local M = {}
 local C, K
 local Lighting = game:GetService("Lighting")
@@ -361,10 +361,51 @@ ERIKOIS.kyyneleet = function(kohde, ev)
 	end
 end
 
+-- anime-tyylinen iskuruutu: kaksi kontrastista mustavalkoista ruutua (tumma, vaalea); reaaliaikaa, toimii pysäytyksessä
+ERIKOIS.iskuruutu = function(_, ev)
+	local cc = Instance.new("ColorCorrectionEffect")
+	cc.Name = "ElokuvaIskuruutu"
+	cc.Saturation = -1
+	cc.Contrast = 1
+	cc.Brightness = -0.25
+	cc.TintColor = C.vari(ev.vari, Color3.new(1, 1, 1))
+	cc.Parent = Lighting
+	table.insert(luodut, cc)
+	local kesto = ev.kesto or 0.14
+	task.delay(kesto * 0.45, function()
+		if cc.Parent then cc.Brightness = 0.3 end
+	end)
+	task.delay(kesto, function() cc:Destroy() end)
+end
+
 ERIKOIS.valahdys = function(_, ev) C.Ruutu.haivytys("valahdys", ev.kesto or 0.3, ev.vari) end
 ERIKOIS.rewind = function(_, ev) C.Ruutu.rewind(ev.kesto) end
 ERIKOIS.vinjetti = function(_, ev) C.Ruutu.vinjetti(ev.kesto, ev.voima) end
 ERIKOIS.vinjetti_pois = function() C.Ruutu.vinjettiPois() end
+-- iskuruutu (impact frame): 2–3 ruudun mustavalko-/kontrastivälähdys + tärähdys, anime-/taistelushortsien tyyliin
+ERIKOIS.iskuruutu = function(_, ev)
+	if C.esikelaus then return end
+	local cc = Instance.new("ColorCorrectionEffect")
+	cc.Name = "ElokuvaIskuruutu"
+	cc.Saturation, cc.Contrast, cc.Brightness = -1, 2.5, 0.15
+	cc.Parent = Lighting
+	local kesto = ev.kesto or 0.14
+	local vari = ev.vari and C.vari(ev.vari) or nil
+	task.delay(kesto * 0.4, function()
+		if not cc.Parent then return end
+		cc.Brightness, cc.Contrast = -0.35, 3
+		cc.TintColor = vari or Color3.fromRGB(255, 70, 70)
+	end)
+	task.delay(kesto, function() cc:Destroy() end)
+	if C.Kamera and C.Kamera.heilunta then C.Kamera.heilunta(ev.voima or 1.8, 0.3) end
+	if C.Ruutu and C.Ruutu.vauhtiviivat then C.Ruutu.vauhtiviivat({ vauhtiviivat = true, kesto = kesto + 0.12, vari = "musta", voima = 1.2, maara = 36 }) end
+end
+-- glitch: digitaalinen häiriö (siirtyvät kaistaleet, värivälähdykset, tärinä) – anomalia-, kauhu- ja "järjestelmävirhe"-hetkiin
+ERIKOIS.glitch = function(_, ev)
+	if C.esikelaus then return end
+	C.Ruutu.glitch(ev.kesto, ev.voima)
+	if C.Kamera and C.Kamera.heilunta then C.Kamera.heilunta(1.2 * (ev.voima or 1), ev.kesto or 0.45) end
+end
 M.ERIKOIS = ERIKOIS
 
 function M.aja(nimi, kohde, ev)
@@ -422,6 +463,8 @@ local function asetaFiltteri(ev)
 	end
 end
 
+M.asetaFiltteri = asetaFiltteri
+
 ---------------------------------------------------------------- sää ja sumu
 local function asetaSaa(ev)
 	if saa then saa.p:Destroy() saa = nil end
@@ -463,6 +506,155 @@ local function asetaSumu(ev)
 	if ev.vari then atm.Color = C.vari(ev.vari, atm.Color) end
 	TweenService:Create(sumu.atm, TweenInfo.new(ev.kesto or 1.5), { Density = tavoite, Haze = pois and (sumu.Haze or 0) or math.max(sumu.atm.Haze, 1.5) }):Play()
 end
+
+---------------------------------------------------------------- valaistus (tunnelmat) ja kasvovalot
+local valo -- { alkup = { [olio] = { ominaisuus = arvo } }, luodut = {}, tw }
+local VALO_OM = { "ClockTime", "Brightness", "Ambient", "OutdoorAmbient", "ExposureCompensation", "EnvironmentDiffuseScale",
+	"EnvironmentSpecularScale", "ShadowSoftness", "GeographicLatitude" }
+local VALO_OSAT = { atmosfaari = "Atmosphere", bloom = "BloomEffect", auringonsateet = "SunRaysEffect", savy = "ColorCorrectionEffect" }
+
+local function arvoksi(v)
+	if type(v) == "table" then return Color3.fromRGB(v[1], v[2], v[3]) end
+	return v
+end
+
+-- nimi: Kirjasto.VALAISTUKSET-nimi tai taulu. kesto = siirtymä (kohtausaika). pysyva = Edit-tilan käyttö (ei palautusta).
+function M.asetaValaistus(nimi, kesto, pysyva, ohitaKello)
+	local spec = type(nimi) == "table" and nimi or K.VALAISTUKSET[nimi]
+	if not spec then error("tuntematon valaistus: " .. tostring(nimi)) end
+	if not pysyva and not valo then valo = { alkup = {}, luodut = {} } end
+	local muutokset = {}
+	local function muuta(olio, om, arvo)
+		if arvo == nil then return end
+		if valo and not pysyva then
+			valo.alkup[olio] = valo.alkup[olio] or {}
+			if valo.alkup[olio][om] == nil then valo.alkup[olio][om] = olio[om] end
+		end
+		table.insert(muutokset, { olio, om, olio[om], arvoksi(arvo) })
+	end
+	for _, om in ipairs(VALO_OM) do
+		if not (om == "ClockTime" and ohitaKello) then muuta(Lighting, om, spec[om]) end
+	end
+	for avain, luokka in pairs(VALO_OSAT) do
+		local o = spec[avain]
+		if o then
+			local nimiO = (pysyva and "Elokuva_" or "ElokuvaValo_") .. luokka
+			local olio = Lighting:FindFirstChild(nimiO)
+			-- käytä paikan omaa efektiä (esim. käyttäjän Bloom), ettei kaksi bloomia kasaudu ja kuva ylivalotu
+			if not olio then
+				for _, e in ipairs(Lighting:GetChildren()) do
+					if e.ClassName == luokka and not e.Name:find("^ElokuvaFiltteri") then olio = e break end
+				end
+			end
+			if not olio then
+				olio = Instance.new(luokka)
+				olio.Name = nimiO
+				if luokka == "BloomEffect" then olio.Intensity, olio.Size, olio.Threshold = 0, 24, 2 end
+				if luokka == "SunRaysEffect" then olio.Intensity = 0 end
+				if luokka == "Atmosphere" then olio.Density = 0 end
+				olio.Parent = Lighting
+				if valo and not pysyva then table.insert(valo.luodut, olio) end
+			end
+			for om, arvo in pairs(o) do muuta(olio, om, arvo) end
+		end
+	end
+	if valo then C.peru(valo.tw) end
+	-- elokuvamainen reunojen tummennus (vain ajossa)
+	if valo and not pysyva and C.Ruutu and C.ui.ruutu then
+		if valo.vinj and valo.vinj.Parent then valo.vinj:Destroy() end
+		valo.vinj = spec.vinjetti and C.Ruutu.vinjetti(nil, spec.vinjetti) or nil
+	end
+	local function aseta(e)
+		for _, x in ipairs(muutokset) do
+			local olio, om, a, b = x[1], x[2], x[3], x[4]
+			if om == "ClockTime" then
+				local d = ((b - a + 12) % 24) - 12 -- lyhin reitti vuorokauden ympäri
+				olio[om] = (a + d * e) % 24
+			else
+				olio[om] = C.lerp(a, b, e)
+			end
+		end
+	end
+	if not kesto or kesto <= 0 then
+		aseta(1)
+	else
+		local tw = C.tween(aseta, 0, 1, kesto, "Sine")
+		if valo then valo.tw = tw end
+	end
+end
+
+local function palautaValaistus()
+	if not valo then return end
+	C.peru(valo.tw)
+	for olio, arvot in pairs(valo.alkup) do
+		if olio.Parent or olio == Lighting then
+			for om, v in pairs(arvot) do pcall(function() olio[om] = v end) end
+		end
+	end
+	for _, o in ipairs(valo.luodut) do o:Destroy() end
+	if valo.vinj and valo.vinj.Parent then valo.vinj:Destroy() end
+	valo = nil
+end
+
+-- kasvovalo: pehmeä täytevalo kasvojen eteen + viileä reunavalo takaa (hahmo irtoaa taustasta)
+local function kasvovalo(m, v)
+	local head = m:FindFirstChild("Head")
+	if not head then return end
+	for _, n in ipairs({ "ElokuvaKasvovalo", "ElokuvaReunavalo" }) do
+		local o = head:FindFirstChild(n)
+		if o then o:Destroy() end
+	end
+	if v == false then return end
+	local o = type(v) == "table" and v or {}
+	local k = head.Size.Y / 1.2
+	local function tee(nimi, siirto, kirkkaus, kantama, vari)
+		local a = Instance.new("Attachment")
+		a.Name = nimi
+		a.Position = siirto * k
+		local l = Instance.new("PointLight")
+		l.Brightness = kirkkaus
+		l.Range = kantama * k
+		l.Color = vari
+		l.Shadows = false
+		l.Parent = a
+		a.Parent = head
+		table.insert(luodut, a)
+	end
+	tee("ElokuvaKasvovalo", Vector3.new(0.7, 0.5, -3.2), o.kirkkaus or 0.8, o.kantama or 7, C.vari(o.vari, Color3.fromRGB(255, 242, 228)))
+	if o.reuna ~= false then
+		tee("ElokuvaReunavalo", Vector3.new(-0.9, 1.8, 2.8), o.reunakirkkaus or 1.2, 5.5, C.vari(o.reunavari, Color3.fromRGB(185, 212, 255)))
+	end
+end
+
+---------------------------------------------------------------- ääriviivat: sarjakuvamainen reunaviiva hahmoille (Highlight kamerassa, ei kopioidu klooneihin)
+local aariviivat = {} -- m -> Highlight
+local function aariviiva(m, v)
+	local h = aariviivat[m]
+	if v == false then
+		if h then h:Destroy() end
+		aariviivat[m] = nil
+		return
+	end
+	if not (h and h.Parent) then
+		local n = 0
+		for _ in pairs(aariviivat) do n += 1 end
+		if n >= 25 then
+			warn("Elokuva: ääriviivoja voi olla enintään 25 (Robloxin Highlight-raja 31)")
+			return
+		end
+		h = Instance.new("Highlight")
+		h.Name = "ElokuvaAariviiva"
+		h.DepthMode = Enum.HighlightDepthMode.Occluded
+		h.FillTransparency = 1
+		h.Adornee = m
+		h.Parent = C.cam
+		aariviivat[m] = h
+	end
+	local o = type(v) == "table" and v or {}
+	h.OutlineColor = C.vari(type(v) == "table" and o.vari or v, Color3.new(0, 0, 0))
+	h.OutlineTransparency = o.lapinakyvyys or 0
+end
+M.aariviiva = aariviiva
 
 ---------------------------------------------------------------- init
 function M.init(c)
@@ -515,6 +707,12 @@ function M.init(c)
 			end
 			sumu = nil
 		end
+		palautaValaistus()
+		for _, h in pairs(aariviivat) do h:Destroy() end
+		table.clear(aariviivat)
+		for _, d in ipairs(Lighting:GetChildren()) do
+			if d.Name == "ElokuvaIskuruutu" or d.Name == "ElokuvaGlitch" then d:Destroy() end
+		end
 		local f = workspace:FindFirstChild("ElokuvaTilapaiset")
 		if f then f:ClearAllChildren() end
 		local pgui = pg()
@@ -524,6 +722,19 @@ function M.init(c)
 	end)
 
 	C.kun("aloita", function(kohtaus, as)
+		if as.valaistus then M.asetaValaistus(as.valaistus, 0, false, type(as.kellonaika) == "number") end
+		if as.kasvovalot then
+			local fo = C.kansio("Hahmot")
+			for _, m in ipairs(fo and fo:GetChildren() or {}) do
+				if m:IsA("Model") then kasvovalo(m, as.kasvovalot) end
+			end
+		end
+		if as.aariviivat then
+			local fo = C.kansio("Hahmot")
+			for _, m in ipairs(fo and fo:GetChildren() or {}) do
+				if m:IsA("Model") then aariviiva(m, as.aariviivat) end
+			end
+		end
 		if as.filtteri then asetaFiltteri({ filtteri = as.filtteri, kesto = 0 }) end
 		if as.saa then asetaSaa({ saa = as.saa }) end
 		if as.sumu then asetaSumu({ sumu = as.sumu, kesto = 0 }) end
@@ -536,6 +747,9 @@ function M.init(c)
 	C.rekisteroi("filtteri", asetaFiltteri)
 	C.rekisteroi("saa", asetaSaa)
 	C.rekisteroi("sumu", asetaSumu)
+	C.rekisteroi("valaistus", function(ev) M.asetaValaistus(ev.valaistus, ev.kesto or 1.5) end)
+	C.rekisteroiHahmo("kasvovalo", function(m, ev) kasvovalo(m, ev.kasvovalo) end)
+	C.rekisteroiHahmo("aariviiva", function(m, ev) aariviiva(m, ev.aariviiva) end, { lisa = true })
 	C.rekisteroi("rajahdys", function(ev)
 		local pos = sijainti(ev.rajahdys, "keski")
 		if ev.rikas then
@@ -554,6 +768,9 @@ function M.init(c)
 		if type(ev.efekti) == "string" and not M.onEfekti(ev.efekti) then v("tuntematon efekti '" .. ev.efekti .. "'") end
 		if ev.filtteri ~= nil and ev.filtteri ~= false and ev.filtteri ~= "pois" and not K.FILTTERIT[ev.filtteri] then
 			v("tuntematon filtteri '" .. tostring(ev.filtteri) .. "'")
+		end
+		if ev.valaistus ~= nil and not (type(ev.valaistus) == "table" or K.VALAISTUKSET[ev.valaistus]) then
+			v("tuntematon valaistus '" .. tostring(ev.valaistus) .. "'")
 		end
 		if ev.saa ~= nil and not (ev.saa == false or ev.saa == "pois" or ev.saa == "sade" or ev.saa == "lumi") then
 			v("tuntematon sää '" .. tostring(ev.saa) .. "'")
