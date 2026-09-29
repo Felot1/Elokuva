@@ -547,13 +547,16 @@ local function laajenna(tapahtumat)
 			local k = C.K.KOMBOT[ev.kombo]
 			if not k then
 				warn(("Tapahtuma #%d: tuntematon kombo '%s'"):format(n, tostring(ev.kombo)))
+				table.insert(out, { n = n, ev = ev })
 				return
 			end
+			local alku, kaytetyt = #out + 1, {}
 			-- "$nimi" = kombotapahtuman arvo, "$nimi|oletus" = oletusarvolla (myös dt:ssä, esim. dt = "$kesto|1.6")
 			local function arvo(v)
 				if type(v) == "string" and v:sub(1, 1) == "$" then
 					local nimi, oletus = v:match("^%$([%w_]+)|(.*)$")
 					if not nimi then nimi = v:sub(2) end
+					kaytetyt[nimi] = true
 					v = ev[nimi]
 					if v == nil and oletus then v = tonumber(oletus) or oletus end
 				end
@@ -570,6 +573,21 @@ local function laajenna(tapahtumat)
 				if ev.t == nil or type(ev.t) == "number" then uusi.t = (ev.t or 0) + dt else uusi.t = ev.t end
 				lisaa(uusi, n, syvyys + 1)
 			end
+			-- Kombon parametrit eivät ole uusia toimintoja. Rivin omat toiminnot ja lisät säilyvät.
+			local oma = table.clone(ev)
+			oma.kombo = nil
+			local lisat = { ilme = true, katse = true, reaktio = true, aani = true }
+			for a in pairs(kaytetyt) do
+				if toimintoLista(ev.hahmo ~= nil and HAHMO or YLA, a) and not lisat[a] then oma[a] = nil end
+			end
+			for a in pairs(lisat) do
+				for j = alku, #out do
+					local osa = out[j].ev
+					if osa.t == ev.t and osa.hahmo == ev.hahmo and osa[a] == ev[a] then oma[a] = nil break end
+				end
+			end
+			local paa = valitse(ev.hahmo ~= nil and HAHMO or YLA, oma)
+			if paa or oma.ilme ~= nil or oma.katse ~= nil or oma.reaktio ~= nil then table.insert(out, { n = n, ev = oma }) end
 		else
 			table.insert(out, { n = n, ev = ev })
 		end
@@ -662,6 +680,12 @@ function E.tarkista(kohtaus, hiljaa)
 			local s = ("Tapahtuma #%d: %s"):format(i, teksti)
 			table.insert(viestit, s)
 			if not hiljaa then warn(s) end
+		end
+		if ev.kombo ~= nil then v("komboa ei voitu laajentaa (tuntematon nimi tai yli 5 sisäkkäistä komboa)") end
+		if ev.hahmo == nil then
+			for _, a in ipairs({ "ilme", "katse", "reaktio" }) do
+				if ev[a] ~= nil and not toimintoLista(YLA, a) then v(a .. ": lisältä puuttuu hahmo") end
+			end
 		end
 		if ev.t == nil then
 			v("t puuttuu (t = 1.5, t = \"+0.4\" tai jalkeen = 0.3)")

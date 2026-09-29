@@ -18,8 +18,7 @@ L({
 	-- lähikuva, katse kameraan, vine boom
 	{ t = 2.2, kamera = { kohde = "Max", rajaus = "lahi", kulma = "edesta" }, siirtyma = "pyyhkaisy_oikea" },
 	{ t = 2.4, hahmo = "Max", katse = "kamera" },
-	{ t = 2.6, kombo = "vineboom" },
-	{ t = 2.6, hahmo = "Max", ilme = "shokki", reaktio = "!" },
+	{ t = 2.6, hahmo = "Max", kombo = "vineboom", ilme = "shokki", katse = "kamera", reaktio = "!", aani = "ding" },
 	{ t = 2.6, hahmo = "Max", poosi = "kadet_poskille", kesto = 0.15, napakka = true },
 
 	-- olan yli, zombi lähestyy

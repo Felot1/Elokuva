@@ -83,6 +83,8 @@ Tekstityylit: tiktok (oletus) meemi tekstitys iso kauhu kasin sarjakuva konekirj
 Nimet (Robloxin omat, lisenssiturvalliset): ding tomahdys oof hyppy putoaminen loiskis klikkaus napsautus klik kytkin lasi litsahdys isku voitto boom laukaus raketti suhahdus whoosh viuh miekka haamu askeleet askeleet2 nousu uinti laskeutuminen auts paintball. Uusia: `search_asset` (Audio), suosi tekijää "Roblox", lisää Kirjasto.AANET:iin.
 
 ## Aika ja kombot
+Komborivin omat toiminnot ja lisät suoritetaan samalla ajalla: esimerkiksi `{ t = 2.6, hahmo = "Max", kombo = "vineboom", ilme = "shokki", katse = "kamera", reaktio = "!", aani = "ding" }`. Kombon käyttämät parametrit säilyvät sen laajennuksessa; samaa lisää ei ajeta kahdesti, jos kombo jo tuottaa sen samalla hetkellä samalle hahmolle.
+
 `hidastus = 0.3, kesto = 1.2, liuku = 0.2` | `pikakelaus = 2` | `pysayta = 1.5` (pysäytyskuva: kaikki jäätyy, UI jatkuu).
 `kombo = "nimi"` (+ parametrit): vineboom, isku, jumpscare, dramaattinen (kesto), pysaytyskuva (kesto), meemiloppu (emoji, kesto), oof, paljastus, voitto (hahmo), muutos (hahmo), nolo (hahmo), vauhti (kesto), kauhu_paljastus, kaatuminen (hahmo, isku, voima). Uusi kombo = Kirjasto.KOMBOT-lista ({dt=0, ...}, parametri "$nimi|oletus").
 
