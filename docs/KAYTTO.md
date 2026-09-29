@@ -56,10 +56,11 @@ return {
 - Siirtymä kameravaihdon riville: `siirtyma = "pyyhkaisy_oikea|pyyhkaisy_vasen|pyyhkaisy_ylos|pyyhkaisy_alas|zoomi|pyorays|pyorays_vasen|valahdys|musta"`.
 - `zoomi = 1.3, kesto = 0.08, palaa = 0.6` (zoomi-isku; kameravaihto nollaa) | `fov = 40, liuku = 1` | `ajo = 3` tai `Vector3(x, y, eteen), kesto = 2` (dolly) | `kasivara = 0.3` (0 pois) | `kallistus = 12, liuku` | `heilunta = 2, kesto = 0.4` | `pyyhkaisy = "oikea"` (whip ilman leikkausta) | `tarkennus = "Nimi", sumeus = 0.5` / `tarkennus = false`.
 
-## Hahmot (`hahmo = "Nimi"`)
 Tarkistus tutkii kaikki Kamerat-kansion kameraosat: sijainti geometrian sisällä, alle nastan etäisyys ensimmäiseen näkyvään pintaan ja sijainti katon yläpuolella. Katto tunnistetaan osan nimestä (`katto`/`roof`) tai `Katto = true` -attribuutista. Suhteutetun kameran lopullinen paikka tarkistetaan myös sommittelun jälkeen; jos sopivaa paikkaa ei löydy, nykyinen kuva säilyy ja tapahtuma varoittaa. `lapi = true` säilyy tietoisena ohituksena.
 
 Ryhmäkuva `kamera = { kohde = { "Kettu", "Vartija" } }` päivittyy hahmojen liikkuessa ja asettuu lopullisiin paikkoihin. `seuraa = false` lukitsee kuvan. Suhteutettu kuva lasketaan ensimmäisen kerran uudelleen saman ruudun siirtojen jälkeen.
+
+## Hahmot (`hahmo = "Nimi"`)
 
 - Liike: `kavele`/`juokse` = kohde tai {"P1","P2"}, `nopeus` (8/16) tai `kesto`, `animaatio`, `lahelle = 3`, `maasto = true` | `kaanny = "X"|"kamera"|asteet (+ = oikealle)`, `kesto` | `siirra = "Piste"` (kerrosero korjataan) | `hyppaa = 3, kesto = 0.6, kohde = "Piste", poly = true` | `skaala = 2, kesto` | `piilota/nayta = true, kesto` (häivytys).
 - Animaatiot: `anim = nimi|id, looppi, kesto, animnopeus` | `lopeta = "nimi"|"kaikki"`. Nimet: idle kavely juoksu hyppy putoaminen istu vilkutus osoitus hurraus nauru tanssi tanssi2 tanssi3.
@@ -73,9 +74,10 @@ Ryhmäkuva `kamera = { kohde = { "Kettu", "Vartija" } }` päivittyy hahmojen lii
 - Joukko: `{ joukko = "Zombi", maara = 10, paikka = "Piste", sade = 8, muoto = "satunnainen"|"ympyra"|"rivi"|"ruudukko", vali = 3, kohti = "Kettu", hajontakulma = 20, piilotapohja = true, siemen }` → kloonit Zombi_1… (`hahmo = "Zombi_*"`). Pohjan on oltava Hahmot-kansiossa.
 - Kävely 8 nastaa/s, juoksu 16; kävely hahmoon pysähtyy 3 nastan päähän.
 
-## Ruutu ja teksti
 ### Istuminen oikealle istuinosalle
 `{ t = 4, hahmo = "Kettu", istu = "Tuoli_Istuin", asento = "lepotuoli" }` kävelee istuimen viereen ja istuutuu. Anna istuinosan BasePart-nimi (ei koko tuolimallia). Osan LookVector osoittaa eteenpäin. Raycast etsii pinnan lantion alta; lantion alapinta asettuu sen päälle ja polvet osan etureunaan. `asento` on oletuksena `istuu_rento`; `lepotuoli` ojentaa jalat jalkatuelle ja nostaa kädet pään taakse. `kesto` säätää istuutumista, `nopeus` lähestymistä, `nouse = true` palauttaa aiemmalle korkeudelle. `istu = true`, Vector3 ja Pisteet-kansion kohteet säilyttävät aiemman toimintansa.
+
+## Ruutu ja teksti
 
 `teksti = "..", kesto, paikka = "ylin|yla|keski|ala|alin"|0.3, koko, tyyli, kirjoitus, pop, vari` (RichText toimii) | `otsikko = ".."` pysyvä yläteksti (`false` poistaa) | `valikortti = "2 HOURS LATER...", kesto, vari` | `emoji = "😐", paikka, koko = 0.35, kesto` | `kuva = id, paikka, koko, kesto` | `vauhtiviivat = true, kesto` | `haivytys = "auki|mustaan|valkoiseen|valahdys", kesto, vari` | `laskuri = "EXIT 1 / 3"|false, vari` | `korosta = "X", teksti, kesto`.
 Tekstityylit: tiktok (oletus) meemi tekstitys iso kauhu kasin sarjakuva konekirjoitus uutinen.
