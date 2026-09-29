@@ -5,6 +5,7 @@
 -- räpäytys ilmeen/katseen vaihtuessa ja ison ilmeen pieni ylilyönti.
 local M = {}
 local C, K
+local decalAlut, decalVaroitukset = {}, {}
 local TweenService = game:GetService("TweenService")
 
 local NIVELET = { lantio = "Root", vartalo = "Waist", paa = "Neck", vOlka = "LeftShoulder", vKyynar = "LeftElbow", vRanne = "LeftWrist",
@@ -709,9 +710,33 @@ local function rapayta(f, todennakoisyys)
 	if C.laatu() >= 2 and math.random() < todennakoisyys then f.rapSeur = math.min(f.rapSeur, C.aika() + 0.02) end
 end
 
+function M.klassinenIlme(m,nimi)
+	local head=m:FindFirstChild("Head")
+	local face=head and head:FindFirstChildOfClass("Decal")
+	local kartta=m:FindFirstChild("ElokuvaIlmeet")
+	local arvo=type(nimi)=="string" and kartta and kartta:FindFirstChild(nimi)
+	local uri=arvo and (arvo:IsA("StringValue") and arvo.Value or arvo:IsA("Decal") and arvo.Texture)
+	if face and uri then
+		if decalAlut[face]==nil then decalAlut[face]=face.Texture end
+		face.Texture=uri
+		return true
+	end
+	local avain=m.Name..":"..tostring(nimi)
+	if not decalVaroitukset[avain] then
+		decalVaroitukset[avain]=true
+		warn("Elokuva VAROITUS: "..m.Name.." ei näytä ilmettä "..tostring(nimi).."; tarvitaan dynaaminen pää tai ElokuvaIlmeet-kartan decal")
+	end
+	return false
+end
+
+function M.palautaKlassiset()
+	for face,uri in pairs(decalAlut) do if face.Parent then face.Texture=uri end end
+	decalAlut,decalVaroitukset={},{}
+end
+
 function M.ilme(m, nimi, kesto)
 	local f = kasvo(m)
-	if not f then return end
+	if not f then M.klassinenIlme(m,nimi) return end
 	local arvot = type(nimi) == "table" and nimi or K.ILMEET[nimi]
 	if not arvot then error("tuntematon ilme: " .. tostring(nimi)) end
 	local uusi = {}
@@ -1078,6 +1103,7 @@ function M.init(c)
 			if f then C.peru(f.tw) end
 		end
 		table.clear(kasvot)
+		M.palautaKlassiset()
 		local fo = C.kansio("Hahmot")
 		for _, m in ipairs(fo and fo:GetChildren() or {}) do
 			local head = m:FindFirstChild("Head")

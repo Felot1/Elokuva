@@ -2527,6 +2527,49 @@ end
 -- rakentaa huoneen, kalusteet, esineet, valot, pisteet ja kamerat; palauttaa nimet (ei tarvita T.yhteenveto)
 function T.valmisLavaste(nimi, opt) return lavasteet().rakenna(T, nimi, opt) end
 function T.lavasteet() return lavasteet().luettelo() end
+function T.lavastepaketti(nimi,opt)
+	return require(RS.Elokuva.Lavastepaketti:Clone()).rakenna(T,nimi,opt)
+end
+
+-- Roolipohjat valmistellaan kerran ServerStorageen; vaatteet ja lisenssit pysyvät omissa pohjissa.
+function T.hahmoLavasteeseen(nimi,rooli)
+	local C=T.elokuva().C
+	rooli=rooli or (nimi=="Kettu" and "paahenkilo" or nimi:lower())
+	if nimi=="Kettu" then rooli="paahenkilo" end
+	if rooli=="äiti" then rooli="aiti" end
+	local spec=assert(C.K.ROOLIT[rooli],"tuntematon rooli: " .. tostring(rooli))
+	local pohjat=assert(SS:FindFirstChild("Hahmopohjat"),"ServerStorage.Hahmopohjat puuttuu")
+	local pohja=assert(pohjat:FindFirstChild(spec.pohja),"Lisää valmis, puettu roolipohja ServerStorage.Hahmopohjat."..spec.pohja)
+	local head=assert(pohja:FindFirstChild("Head"),"roolipohjalta puuttuu Head")
+	local fc=head:FindFirstChildOfClass("FaceControls")
+	assert(fc or spec.klassinen and pohja:FindFirstChild("ElokuvaIlmeet"),
+		"Roolipohja "..spec.pohja.." tarvitsee dynaamisen pään (Head.FaceControls); klassinen rooli tarvitsee ElokuvaIlmeet-kartan")
+	assert(pohja:FindFirstChild("LowerTorso") and pohja:FindFirstChild("HumanoidRootPart"),"Roolipohjan on oltava R15")
+	local paketti=assert(workspace:GetAttribute("ElokuvaLavastepaketti"),"Aja ensin T.lavastepaketti")
+	local paa=spec.pohja=="Kettu"
+	local paikka=assert(kansio("Pisteet"):FindFirstChild(paketti..(paa and "_A" or "_B")),"paketin piste puuttuu")
+	local katso=kansio("Pisteet"):FindFirstChild(paketti..(paa and "_B" or "_A"))
+	local m=T.hahmo(paa and "Kettu" or nimi,spec.pohja,paikka.Position,katso.Position)
+	m:SetAttribute("ElokuvaRooli",rooli)
+	return m
+end
+
+function T.ilmekartta(malli,kartta)
+	local m=typeof(malli)=="Instance" and malli or kansio("Hahmot"):FindFirstChild(malli)
+	assert(m,"ilmekartta: hahmo puuttuu")
+	local f=m:FindFirstChild("ElokuvaIlmeet") or Instance.new("Folder")
+	f.Name="ElokuvaIlmeet"
+	for nimi,uri in pairs(kartta) do
+		assert(T.elokuva().C.K.ILMEET[nimi],"tuntematon ilme: "..nimi)
+		local arvo=tostring(uri)
+		if arvo:match("^%d+$") then arvo="rbxassetid://"..arvo end
+		assert(arvo:match("^rbxassetid://%d+$") or arvo:match("^rbxasset://"),"Anna decal-kuvan Roblox-sisältötunniste")
+		local s=f:FindFirstChild(nimi) or Instance.new("StringValue")
+		s.Name,s.Value,s.Parent=nimi,arvo,f
+	end
+	f.Parent=m
+	return f
+end
 -- valaistus: Kirjasto.VALAISTUKSET-tunnelmat (T.valaistus alempana) ensin, muuten valmiiden lavasteiden valot (paiva, ilta, yo, kauhu)
 local tunnelma = T.valaistus
 function T.valaistus(nimi)
