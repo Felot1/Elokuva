@@ -611,6 +611,57 @@ local function kaikkiRivit(kohtaus)
 end
 C.kaikkiRivit = kaikkiRivit
 
+function C.onKameranvaihto(ev)
+	return ev.hahmo == nil and (ev.kamera ~= nil or ev.katso ~= nil or ev.seuraa ~= nil or ev.kiertaa ~= nil or ev.rata ~= nil)
+end
+
+-- Vakaa järjestys myös kombon osille. Kamera käynnistyy ennen saman ajan siirtoja.
+function C.jarjestaRivit(lista)
+	for i, x in ipairs(lista) do x.jarj = i end
+	table.sort(lista, function(a, b)
+		local ta, tb = tonumber(a.ev.t) or 0, tonumber(b.ev.t) or 0
+		if ta ~= tb then return ta < tb end
+		local ka, kb = C.onKameranvaihto(a.ev), C.onKameranvaihto(b.ev)
+		if not not ka ~= not not kb then return not not ka end
+		return a.jarj < b.jarj
+	end)
+	return lista
+end
+
+function C.ajoitaSiirrot(lista)
+	C.jarjestaRivit(lista)
+	for _, x in ipairs(lista) do
+		if x.ev.siirra ~= nil and x.ev.leikkauksessa then
+			for _, kamera in ipairs(lista) do
+				if C.onKameranvaihto(kamera.ev) and (kamera.ev.t or 0) >= (x.ev.t or 0) then
+					x.odotaKamera = kamera.ev
+					break
+				end
+			end
+			if x.odotaKamera then
+				x.ev = table.clone(x.ev)
+				x.ev.t = x.odotaKamera.t
+			else
+				x.ohita = true -- tarkistus kertoo puuttuvasta leikkauksesta
+			end
+		end
+	end
+	return C.jarjestaRivit(lista)
+end
+
+local leikkausJonot, tehdytLeikkaukset = {}, {}
+function C.kameraVaihtui(ev)
+	tehdytLeikkaukset[ev] = true
+	local jono = leikkausJonot[ev]
+	leikkausJonot[ev] = nil
+	for _, fn in ipairs(jono or {}) do fn() end
+end
+C.kun("palauta", function()
+	table.clear(leikkausJonot)
+	table.clear(tehdytLeikkaukset)
+end)
+C.parametrit({ "leikkauksessa" })
+
 ---------------------------------------------------------------- ajan hallinta
 local skaalaTw
 local jaa = nil -- jäädytys: { ennen = skaala }; hidastukset päivittävät vain muistettua arvoa
@@ -673,6 +724,7 @@ function E.tarkista(kohtaus, hiljaa)
 	local virheet = 0
 	local viestit = {}
 	local lista = kaikkiRivit(kohtaus)
+	C.jarjestaRivit(lista)
 	for _, x in ipairs(lista) do
 		local ev, i = x.ev, x.n
 		local function v(teksti)
@@ -685,6 +737,17 @@ function E.tarkista(kohtaus, hiljaa)
 		if ev.hahmo == nil then
 			for _, a in ipairs({ "ilme", "katse", "reaktio" }) do
 				if ev[a] ~= nil and not toimintoLista(YLA, a) then v(a .. ": lisältä puuttuu hahmo") end
+			end
+		end
+		if ev.siirra ~= nil and type(ev.t) == "number" then
+			local seuraava
+			for _, y in ipairs(lista) do
+				if C.onKameranvaihto(y.ev) and type(y.ev.t) == "number" and y.ev.t >= ev.t then seuraava = y.ev.t break end
+			end
+			if ev.leikkauksessa and not seuraava then
+				v("leikkauksessa: seuraavaa kameranvaihtoa ei ole; siirtorivi ohitetaan")
+			elseif not ev.leikkauksessa and seuraava and seuraava > ev.t and seuraava - ev.t < 0.3 then
+				v(("siirra on %.2f s ennen kameranvaihtoa; tarkista näkyvyys tai käytä leikkauksessa = true"):format(seuraava - ev.t))
 			end
 		end
 		if ev.t == nil then
@@ -731,6 +794,13 @@ end
 local jono, jonoI = {}, 1
 local yhteydet = {}
 
+function C.seuraavaKameranvaihto()
+	for i = jonoI, #jono do
+		if C.onKameranvaihto(jono[i].ev) then return jono[i].ev.t end
+	end
+	return nil
+end
+
 local function suorita(ev, n, id)
 	if id ~= C.ajoId then return end
 	local ok, err = pcall(kasittele, ev, id)
@@ -765,7 +835,16 @@ local function kaynnista()
 		while jonoI <= #jono and (jono[jonoI].ev.t or 0) <= kello.aika do
 			local x = jono[jonoI]
 			jonoI += 1
-			task.spawn(suorita, x.ev, x.n, C.ajoId)
+			if x.ohita then continue end
+			local id = C.ajoId
+			local function aja() task.spawn(suorita, x.ev, x.n, id) end
+			if x.odotaKamera and not tehdytLeikkaukset[x.odotaKamera] then
+				local odottaa = leikkausJonot[x.odotaKamera] or {}
+				leikkausJonot[x.odotaKamera] = odottaa
+				table.insert(odottaa, aja)
+			else
+				aja()
+			end
 		end
 		paivitaViiveet(dts, dt)
 		paivitaTweenit(dts, dt)
@@ -855,11 +934,7 @@ function E.aja(kohtaus, opt)
 		-- virheellinen t (merkkijono, jota ei voi tulkita) ohitetaan; tarkistus varoitti jo
 		if x.ev.t == nil or type(x.ev.t) == "number" then table.insert(lista, x) end
 	end
-	table.sort(lista, function(a, b)
-		local ta, tb = a.ev.t or 0, b.ev.t or 0
-		if ta == tb then return a.n < b.n end
-		return ta < tb
-	end)
+	C.ajoitaSiirrot(lista)
 	kello.aika = 0
 	jono, jonoI = lista, 1
 	C.kaynnissa = true

@@ -359,6 +359,9 @@ local function kaanny(m, kohde, kesto, tyyli)
 end
 
 local function siirra(m, kohde, ev)
+	local seuraava = C.seuraavaKameranvaihto()
+	local varoita = not ev.leikkauksessa and seuraava and seuraava > C.aika() and seuraava - C.aika() < 0.3
+	local nakyi = varoita and C.Kamera.nakyy(m)
 	pysayta(m)
 	local r = C.juuri(m)
 	local o = typeof(kohde) == "Instance" and kohde or (type(kohde) == "string" and (C.etsi(kohde) or C.etsiOsa(kohde))) or nil
@@ -375,6 +378,9 @@ local function siirra(m, kohde, ev)
 	end
 	local pos = Vector3.new(p.X, y, p.Z)
 	r.CFrame = CFrame.lookAt(pos, pos + look.Unit)
+	if varoita and (nakyi or C.Kamera.nakyy(m)) then
+		warn(("Elokuva: %.2f s / %s teleporttaa kuvassa alle 0,3 s ennen leikkausta; käytä leikkauksessa = true"):format(C.aika(), m.Name))
+	end
 end
 
 ---------------------------------------------------------------- istuminen ja makaaminen

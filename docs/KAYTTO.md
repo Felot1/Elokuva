@@ -45,6 +45,7 @@ return {
 - UI-kestot (tekstit, kuplat, zoomin palaa, filtterin pois, pysayta, hidastuksen kesto) ovat reaaliaikaa.
 
 ## Kamera
+- Piilota teleportti leikkaukseen: `{ t = 15.2, hahmo = "Kettu", siirra = "Piste", leikkauksessa = true }`. Rivi lisineen siirtyy seuraavan kameranvaihdon ajalle; siirtymäefektissä se odottaa varsinaista leikkausta. Saman ajan kamerarivit käsitellään ensin. Jos seuraavaa kameranvaihtoa ei ole, tarkistus varoittaa ja siirtorivi ohitetaan. Alle 0,3 s ennen leikkausta olevasta tavallisesta siirrosta tulee ennakkovaroitus (Edit-tilassa hahmojen tulevaa näkyvyyttä ei vielä tunneta).
 - Osat: `kamera = "K1"`, `liuku`, `tyyli` (Sine/Linear/Quad/Back/Bounce) | `katso = "X"` | `seuraa = "X", etaisyys = Vector3.new(0,3,10)` (−Z = edessä) | `kiertaa = "X", sade, korkeus, kierrokset, kesto`.
 - Hahmoon suhteutettu (ei tarvitse kameraosia): `kamera = { kohde = "Kettu", rajaus = "lahi", kulma = "vino", seuraa = true, sommittelu = "vasen"|"oikea", suunta = 30, korkeus = 10, etaisyys = 4, vali = 1.2, pehmeys, tarkka = true, lapi = true }`
   - rajaus: erlahi (kasvot) | lahi | puoli | amerikkalainen | koko | laaja | erlaaja (sovitettu pystykuvan leveyteen).

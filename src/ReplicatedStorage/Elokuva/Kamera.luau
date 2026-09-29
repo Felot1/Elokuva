@@ -66,6 +66,54 @@ local function piilotaPov(m)
 end
 
 ---------------------------------------------------------------- seinät: kamera ei mene seinän taakse
+local function kyselyOhitukset(ohita)
+	local lista = table.clone(ohita or {})
+	for _, n in ipairs({ "Kamerat", "Pisteet", "ElokuvaTilapaiset" }) do
+		local f = C.kansio(n)
+		if f then table.insert(lista, f) end
+	end
+	if C.player and C.player.Character then table.insert(lista, C.player.Character) end
+	return lista
+end
+
+-- Ohitetaan näkymättömät apuosat myös Edit-tilassa.
+function M.nakyvaOsuma(alku, suunta, ohita)
+	local p = RaycastParams.new()
+	p.FilterType = Enum.RaycastFilterType.Exclude
+	local lista = kyselyOhitukset(ohita)
+	for _ = 1, 24 do
+		p.FilterDescendantsInstances = lista
+		local osuma = workspace:Raycast(alku, suunta, p)
+		if not osuma then return nil end
+		local osa = osuma.Instance
+		if not osa:IsA("BasePart") or (osa.Transparency < 0.95 and osa.LocalTransparencyModifier < 0.95) then return osuma end
+		table.insert(lista, osa)
+	end
+	return { Instance = workspace, Position = alku, Distance = 0 } -- epäselvä säde ei ole varmasti vapaa
+end
+
+function M.nakyy(m)
+	local cam = C.cam
+	local tan = math.tan(math.rad(cam.FieldOfView) / 2)
+	local suhde = kuvasuhde()
+	for _, osa in ipairs(m:GetDescendants()) do
+		if not osa:IsA("BasePart") or osa.Transparency >= 0.95 or osa.LocalTransparencyModifier >= 0.95 then continue end
+		local pisteet = { osa.Position }
+		for _, x in ipairs({ -0.5, 0.5 }) do
+			for _, y in ipairs({ -0.5, 0.5 }) do
+				for _, z in ipairs({ -0.5, 0.5 }) do table.insert(pisteet, osa.CFrame * Vector3.new(x * osa.Size.X, y * osa.Size.Y, z * osa.Size.Z)) end
+			end
+		end
+		for _, piste in ipairs(pisteet) do
+			local p = cam.CFrame:PointToObjectSpace(piste)
+			if -p.Z > 0.1 and math.abs(p.X) <= -p.Z * tan * suhde and math.abs(p.Y) <= -p.Z * tan then
+				if not M.nakyvaOsuma(cam.CFrame.Position, piste - cam.CFrame.Position, { m }) then return true end
+			end
+		end
+	end
+	return false
+end
+
 -- palauttaa vapaan kohdan aim -> pos -suoralla ja vapaan osuuden (0..1). ohita = kohdehahmo tms.
 -- sade = pallon säde (Spherecast): kamera pysyy näin kaukana kaikesta (myös seinästä ulkonevista listoista).
 local function esteeton(aim, pos, ohita, sade)
@@ -510,6 +558,7 @@ local function leikkaus(ev)
 			S.fov, S.vertigoFov = S.vertigoFov, nil
 		end
 	end
+	C.kameraVaihtui(ev) -- myös siirtymän keskellä tehtävä leikkaus vapauttaa odottavat siirrot
 end
 
 ---------------------------------------------------------------- siirtymät

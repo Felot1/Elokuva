@@ -83,7 +83,7 @@ L({
 
 	-- v4.1: tavutettu puhe + siansaksa, kuuntelija, reaktiokombot, valaistuksen vaihto, kasvovalo
 	{ t = 17.8, valaistus = "ilta", kesto = 0 },
-	{ t = 17.8, hahmo = "Max", siirra = "Alku" },
+	{ t = 17.7, hahmo = "Max", siirra = "Alku", leikkauksessa = true },
 	{ t = 17.8, hahmo = "Max", poosi = false, kesto = 0 },
 	{ t = 17.8, hahmo = "Max", ilme = "normaali" },
 	{ t = 17.8, hahmo = "Max", kasvovalo = true },
