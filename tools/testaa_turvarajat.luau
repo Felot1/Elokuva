@@ -1,0 +1,132 @@
+-- Oikeat Kamera- ja Ilmaisu-moduulit; matemaattiset tyypit ja kyselypalvelu ovat testituplia.
+-- Tämä varmistaa rajapäätökset, ei Robloxin törmäysgeometriaa tai visuaalista animaatiota.
+local V = {}
+V.__index = function(v, k)
+	if k == "Magnitude" then return math.sqrt(v.X*v.X + v.Y*v.Y + v.Z*v.Z) end
+	if k == "Unit" then return v / v.Magnitude end
+	return V[k]
+end
+local function vec(x, y, z) return setmetatable({ X=x or 0, Y=y or 0, Z=z or 0 }, V) end
+function V.__add(a,b) return vec(a.X+b.X,a.Y+b.Y,a.Z+b.Z) end
+function V.__sub(a,b) return vec(a.X-b.X,a.Y-b.Y,a.Z-b.Z) end
+function V.__unm(a) return vec(-a.X,-a.Y,-a.Z) end
+function V.__mul(a,b) if type(a)=="number" then a,b=b,a end return vec(a.X*b,a.Y*b,a.Z*b) end
+function V.__div(a,b) return a*(1/b) end
+function V:Dot(b) return self.X*b.X+self.Y*b.Y+self.Z*b.Z end
+function V:Cross(b) return vec(self.Y*b.Z-self.Z*b.Y,self.Z*b.X-self.X*b.Z,self.X*b.Y-self.Y*b.X) end
+local Vector3 = { new=vec, zero=vec(), yAxis=vec(0,1,0) }
+local CF = {}; CF.__index = CF
+local function frame(p, axis, angle)
+	return setmetatable({ Position=p or vec(), axis=axis or vec(0,1,0), angle=angle or 0,
+		LookVector=vec(0,0,-1), RightVector=vec(1,0,0), UpVector=vec(0,1,0) }, CF)
+end
+function CF:ToAxisAngle() return self.axis,self.angle end
+function CF.__mul(a,b) return frame(a.Position+b.Position,b.axis,a.angle+b.angle) end
+function CF.__add(a,b) return frame(a.Position+b,a.axis,a.angle) end
+local CFrame = { new=function(x,y,z) return frame(type(x)=="table" and x or vec(x,y,z)) end,
+	fromAxisAngle=function(axis,angle) return frame(vec(),axis,angle) end,
+	lookAt=function(p,target) local cf=frame(p) cf.LookVector=(target-p).Unit return cf end }
+CFrame.identity=frame()
+local running, live, count = false, 0, 0
+local function eq(a,b,label) assert(a==b,label..": "..tostring(a).." ~= "..tostring(b)) count+=1 end
+local function near(a,b,label) assert(math.abs(a-b)<1e-6,label) count+=1 end
+local Enum = { RaycastFilterType={ Include=1, Exclude=2 }, PartType={ Ball=1 } }
+local OverlapParams = { new=function() return {} end }
+local RaycastParams = { new=function() return {} end }
+local Instance = { new=function()
+	live+=1
+	return { Destroy=function(self) self.Parent=nil live-=1 end }
+end }
+local function part(name,trans,pos)
+	return { Name=name, Transparency=trans or 0, LocalTransparencyModifier=0, Position=pos or vec(), CFrame=frame(pos),
+		IsA=function(_,name) return name=="BasePart" end, GetFullName=function() return name end,
+		GetAttribute=function() return nil end }
+end
+local floor=part("Lattia")
+local solid=part("Betoni")
+local glass=part("Lasi",0.7)
+local overlaps, allBlocked = {}, false
+local cam={ CFrame=frame(vec(0,1005,-5)), FindFirstChild=function() return nil end }
+local markerA,markerB=part("Kaytetty",0,vec(20,1005,0)),part("EiKaytossa",0,vec(30,1005,0))
+local folders={ Kamerat={ FindFirstChild=function(_,n) return n=="Kaytetty" and markerA or n=="EiKaytossa" and markerB or nil end } }
+local workspace = {
+	GetPartBoundsInRadius=function(_,pos) return allBlocked and {solid} or overlaps end,
+	GetPartsInPart=function(_,query,op) return op.FilterDescendantsInstances end,
+	Raycast=function(_,p,d)
+		if d.Y<0 and p.Y>=1000 and p.Y+d.Y<=1000 then
+			local t=(1000-p.Y)/d.Y
+			return { Instance=floor, Position=p+d*t, Normal=vec(0,1,0), Distance=d.Magnitude*t }
+		end
+	end,
+	FindFirstChild=function(_,n) return folders[n] end,
+}
+local game={ GetService=function(_,name)
+	return name=="RunService" and { IsRunning=function() return running end } or {}
+end }
+local function warn() end
+local K = (function()
+-- KAMERA
+end)()
+local I = (function()
+-- ILMAISU
+end)()
+local actors={}
+local C={ cam=cam, asetukset={}, kansio=function(n) return folders[n] end, kun=function() end,
+	parametrit=function() end, rekisteroi=function() end, tarkistaja=function() end,
+	hahmo=function(n) return actors[n] end, juuri=function(m) return m.root end,
+	hahmonMitat=function() return 6,1000 end }
+K.init(C)
+
+local axis=vec(0.2,0.8,0.4)
+local pose=frame(vec(1,2,3),axis,math.rad(150))
+local limited,changed=I.rajaaKierto(pose,math.rad(100))
+near(math.deg(limited.angle),100,"150 astetta rajautuu 100:aan")
+eq(limited.axis,axis,"kiertoakseli säilyy")
+eq(changed,true,"ylitys tunnistetaan")
+near(limited.Position.Y,2,"nivelen sijainti säilyy")
+local small=frame(vec(),axis,math.rad(70))
+eq(I.rajaaKierto(small,math.rad(100)),small,"sallittu poosi säilyy")
+
+overlaps={solid}
+eq(K.sisalla(vec()),solid,"kiinteä este havaitaan")
+eq(live,0,"Edit-tarkistus poistaa apuosan")
+overlaps={glass}
+local hit,transparent=K.sisalla(vec())
+eq(hit,nil,"lasi ei ole kiinteä este")
+eq(transparent,glass,"lasi ilmoitetaan erikseen")
+running=true
+K.sisalla(vec())
+eq(live,1,"ajossa apuosaa käytetään uudelleen")
+K.sisalla(vec())
+eq(live,1,"apukysely ei monistu")
+running=false
+K.sisalla(vec())
+eq(live,0,"Edit-tilaan ei jää kyselyosaa")
+overlaps={}
+near(K.lattiaraja(vec(0,1003,0)),1000.5,"kohteen lattiaraja")
+local good=frame(vec(-6,1005,-5))
+eq(K.turvallinen(good,1000.5),good,"toimiva kuva muistetaan")
+eq(K.turvallinen(frame(vec(-0.1,998.7,1.4)),1000.5),good,"lattianalainen tyhjä tila käyttää edellistä kuvaa")
+
+local originalInside=K.sisalla
+K.sisalla=function(p) return p.X==10 and solid or nil end
+eq(K.turvallinen(frame(vec(10,1005,0)),1000.5),good,"kiinteä este käyttää edellistä kuvaa")
+K.sisalla=originalInside
+for i,n in ipairs({"A","B"}) do
+	local p=vec(i==1 and -6 or 2,1003,0)
+	local head={Position=p+vec(0,2,0)}
+	actors[n]={root={Position=p,CFrame=frame(p)},FindFirstChild=function(_,name) return name=="Head" and head or nil end}
+end
+local group=K.laske({kohde={"A","B"}})
+assert(group and group.Position.Y>=1000.5,"ryhmäkuva pysyy lattian yläpuolella") count+=1
+allBlocked=true
+eq(K.laske({kohde={"A","B"}}),nil,"umpinainen geometria palauttaa nil ilman assertia")
+allBlocked=false
+local visited={}
+K.sisalla=function(p) visited[p.X]=true return solid end
+local warnings={}
+K.tarkistaKamerat({{ev={kamera="Kaytetty"}},{ev={rata={"Kaytetty"}}}},function(s) table.insert(warnings,s) end)
+eq(visited[20],true,"käytetty kamera tarkistetaan")
+eq(visited[30],nil,"käyttämätöntä kameraa ei tarkisteta")
+eq(#warnings,1,"rata ja kamera eivät monista tarkistusta")
+print("Turvarajat OK ("..count.." tarkistusta)")

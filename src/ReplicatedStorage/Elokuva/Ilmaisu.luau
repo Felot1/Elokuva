@@ -25,6 +25,12 @@ local rigit, laskut, tilat, kasvot = {}, {}, {}, {}
 local puheet = {} -- m -> { tavut, alku, kesto, huuto } (tavutettu puhe)
 local kerrokset, nivelVaroitukset, katseVaroitukset = {}, {}, {}
 
+function M.rajaaKierto(cf, raja)
+	local akseli, kulma = cf:ToAxisAngle()
+	if math.abs(kulma) <= raja then return cf, false end
+	return CFrame.new(cf.Position) * CFrame.fromAxisAngle(akseli, math.sign(kulma) * raja), true
+end
+
 -- Puretaan kaikki omat kerrokset yhdessä ennen Animatorin seuraavaa laskentaa.
 local function palautaKerrokset()
 	for j, ed in pairs(kerrokset) do
@@ -317,6 +323,7 @@ function M.poosi(m, nimi, kesto, tyyli, voima, suunta, lomitus, pohjaksi)
 		end
 	end
 	s.A, s.wA, s.B, s.wB, s.e = A, wA, B, wB, 0
+	s.valmisAika = C.aika() + (kesto or 0.2) + 0.35
 	s.jatko = C.asetukset.jatkoliike ~= false and (kesto or 0.2) >= 0.08
 	C.peru(s.tw)
 	s.tw = C.tween(function(x) s.e = x end, 0, 1, kesto or 0.2, tyyli or "Quad", suunta or Enum.EasingDirection.Out)
@@ -348,6 +355,13 @@ function M.poosiNimi(m)
 	return s and type(s.nimi) == "string" and s.nimi or nil
 end
 
+-- Valvonta odottaa poosin lomituksen/jatkoliikkeen asettumista ja tunnistaa myös nimettömän pohjan.
+function M.valvontaTila(m)
+	local s = tilat[m]
+	if not s then return false, true end
+	return s.pohja ~= nil, (s.e or 0) >= 1 and C.aika() >= (s.valmisAika or 0)
+end
+
 function M.vapauta(m, kesto)
 	local s = tilat[m]
 	if not s then return end
@@ -360,6 +374,7 @@ function M.vapauta(m, kesto)
 		end
 	end
 	s.A, s.wA, s.B, s.wB, s.e = A, wA, B, wB, 0
+	s.valmisAika = C.aika() + (kesto or 0.25) + 0.35
 	s.jatko = C.asetukset.jatkoliike ~= false
 	C.peru(s.tw)
 	s.tw = C.tween(function(x) s.e = x end, 0, 1, kesto or 0.25, "Quad", Enum.EasingDirection.Out)
@@ -415,6 +430,7 @@ function M.katse(m, kohde, kesto)
 	if kohde == false or kohde == nil then
 		s.kwTw = C.tween(function(v) s.kw = v end, s.kw, 0, kesto or 0.3, "Sine")
 	else
+		if s.kw <= 0.001 then s.katseJuuri = nil end
 		s.katse = kohde
 		s.kwTw = C.tween(function(v) s.kw = v end, s.kw, 1, kesto or 0.25, "Sine")
 	end
@@ -424,6 +440,14 @@ function M.katse(m, kohde, kesto)
 end
 
 local function sovellaKatse(m, s, r, dts)
+	local juuri = C.juuri(m)
+	if juuri and s.katseJuuri then
+		-- Säilytä katseen maailmansuunta vartalon kääntyessä; siloitus jatkuu uudessa juurikehyksessä.
+		local suunta = Vector3.new(-math.sin(s.yaw), 0, -math.cos(s.yaw))
+		local uusi = juuri.CFrame:VectorToObjectSpace(s.katseJuuri:VectorToWorldSpace(suunta))
+		s.yaw = math.clamp(math.atan2(-uusi.X, -uusi.Z), -rad(110), rad(110))
+	end
+	s.katseJuuri = juuri and juuri.CFrame.Rotation
 	local tavoiteYaw, tavoitePitch = M.katseKulma(m, s.katse)
 	if tavoiteYaw then
 		if math.abs(tavoiteYaw) > rad(120) and not katseVaroitukset[m] then
@@ -1019,14 +1043,14 @@ function M.init(c)
 				local ed = kerrokset[j]
 				if not ed then continue end
 				if key == "vartalo" or key == "paa" then
-					local _, kulma = j.Transform:ToAxisAngle()
-					if math.abs(kulma) > rad(100) then
-						local _, pohjaKulma = ed.pohja:ToAxisAngle()
-						if math.abs(pohjaKulma) > rad(100) then ed.pohja = I end
-						j.Transform = ed.pohja
-						if not nivelVaroitukset[j] then
+					local rajattu, yli = M.rajaaKierto(j.Transform, rad(100))
+					if yli then
+						j.Transform = rajattu
+						local s = tilat[m]
+						local katse = key == "paa" and s and s.kw > 0.001
+						if not katse and not nivelVaroitukset[j] then
 							nivelVaroitukset[j] = true
-							warn(("Elokuva: %s / %s ylitti 100 astetta; nivel palautettiin"):format(m.Name, NIVELET[key]))
+							warn(("Elokuva VAROITUS: %s / %s ylitti 100 astetta; kulma rajattiin suunta säilyttäen"):format(m.Name, NIVELET[key]))
 						end
 					end
 				end
@@ -1159,12 +1183,6 @@ function M.init(c)
 		if type(ev.ele) == "string" and not K.ELEET[ev.ele] then v("tuntematon ele '" .. ev.ele .. "'") end
 		if type(ev.ilme) == "string" and not K.ILMEET[ev.ilme] then v("tuntematon ilme '" .. ev.ilme .. "'") end
 		if type(ev.katse) == "string" and ev.katse ~= "kamera" and not C.etsiMika(ev.katse) then v("katse: '" .. ev.katse .. "' ei löydy") end
-		if ev.katse then
-			for _, m in ipairs(C.hahmot(ev.hahmo)) do
-				local kulma = M.katseKulma(m, ev.katse)
-				if kulma and math.abs(kulma) > rad(120) then v("katse: " .. m.Name .. " kohde on nykyisessä lavasteasennossa yli 120 astetta takana; käytä kaanny tai muuta kohdetta") end
-			end
-		end
 	end)
 end
 

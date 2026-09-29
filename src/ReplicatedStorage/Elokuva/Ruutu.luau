@@ -565,6 +565,7 @@ end
 function M.haivytys(tapa, kesto, vari)
 	local peite = C.ui.peite
 	kesto = kesto or 1
+	C.peiteAsti = os.clock() + kesto
 	if tapa == "auki" then
 		peite.BackgroundTransparency = 0
 		TweenService:Create(peite, TweenInfo.new(kesto), { BackgroundTransparency = 1 }):Play()

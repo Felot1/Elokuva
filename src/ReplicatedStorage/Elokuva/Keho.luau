@@ -70,6 +70,7 @@ local function poisPohjasta(m)
 		r.CFrame = r.CFrame.Rotation + Vector3.new(r.Position.X, d.istuin.y, r.Position.Z)
 	end
 	d.istuin = nil
+	d.valvontaIstuin = nil
 end
 
 local function reitti(m, kohteet, ev, i, n)
@@ -360,7 +361,7 @@ end
 
 local function siirra(m, kohde, ev)
 	local seuraava = C.seuraavaKameranvaihto()
-	local varoita = not ev.leikkauksessa and seuraava and seuraava > C.aika() and seuraava - C.aika() < 0.3
+	local varoita = not ev.leikkauksessa and not C.ruutuPeitetty() and seuraava and seuraava > C.aika() and seuraava - C.aika() < 0.3
 	local nakyi = varoita and C.Kamera.nakyy(m)
 	pysayta(m)
 	local r = C.juuri(m)
@@ -431,7 +432,7 @@ local function asetu(m, ev, i, n, T)
 		if C.Ilmaisu then C.Ilmaisu.asetaPohja(m, asento, ev.kesto or 0.4) end
 		return
 	end
-	local o = type(arvo) == "string" and (C.etsi(arvo) or C.etsiOsa(arvo)) or nil
+	local o = C.etsi(arvo) or C.etsiOsa(arvo)
 	local p = (typeof(arvo) == "Vector3" and arvo) or C.paikka(o)
 	if not p then error(T.avain .. ": '" .. tostring(arvo) .. "' ei löydy") end
 	local look = (o and o:IsA("BasePart")) and o.CFrame.LookVector or r.CFrame.LookVector
@@ -461,7 +462,7 @@ local function asetu(m, ev, i, n, T)
 	end
 	local sivu = ((r.Position - paikka):Dot(oikea) >= 0) and 1 or -1
 	local vierus = Vector3.new(p.X, y, p.Z) + oikea * (sivu * T.sivu)
-	local istuin = { vierus = vierus, y = y }
+	local istuin = { vierus = vierus, y = y, osa = istuinosa and o or nil }
 	d.istuin = istuin
 	local function laskeudu()
 		if oma ~= C.ajoId or d.istuin ~= istuin then return end
@@ -1128,14 +1129,41 @@ local function valvo()
 		local r = m:IsA("Model") and C.juuri(m)
 		local head = r and m:FindFirstChild("Head")
 		local poosi = C.Ilmaisu and C.Ilmaisu.poosiNimi and C.Ilmaisu.poosiNimi(m) or ""
+		local pohja, valmis = false, true
+		if C.Ilmaisu and C.Ilmaisu.valvontaTila then pohja, valmis = C.Ilmaisu.valvontaTila(m) end
+		local d = r and C.data(m)
+		local istuin = d and d.istuin
 		if head and not ragdollit[m] and head.LocalTransparencyModifier < 0.9 and head.Transparency < 0.9
-			and not (poosi:find("istu") or poosi:find("makaa") or poosi:find("kyykky") or poosi:find("polvi")) then
+			and valmis and not (d.asentoTw and not d.asentoTw.ohi) then
 			table.insert(nakyvat, { m, r })
 			local h, jalat = C.hahmonMitat(m)
 			local sk = r.Size.Y / 2
 			local korkeus = math.max(0.5, h - 1.1)
 			local cf = CFrame.new(r.Position.X, jalat + 0.7 + korkeus / 2, r.Position.Z) * r.CFrame.Rotation
-			for _, p in ipairs(osatSisalla(cf, Vector3.new(1.3 * sk, korkeus, 0.7 * sk))) do
+			local osumat = osatSisalla(cf, Vector3.new(1.3 * sk, korkeus, 0.7 * sk))
+			local istuva = pohja or poosi:find("istu") or poosi == "lepotuoli"
+			local tuki = istuva and ((istuin and istuin.osa) or d.valvontaIstuin)
+			if istuva and not tuki then
+				-- Vanha pohja=true / LEPO ei nimeä tuolia. Tunnista vain lantion alla oleva tukiosa.
+				local lantio = m:FindFirstChild("LowerTorso")
+				if lantio then
+					local pinta = workspace:Raycast(lantio.Position + Vector3.new(0, 1, 0), Vector3.new(0, -3, 0), esteParams())
+					if pinta and pinta.Normal.Y > 0.5 then tuki = pinta.Instance d.valvontaIstuin = tuki end
+				end
+			elseif not istuva then d.valvontaIstuin = nil end
+			if istuva then
+				-- Seisovan hahmon laatikko ulottuisi tuoliin myös täysin kelvollisessa istumapoosissa.
+				osumat = {}
+				for _, nimi in ipairs({ "LowerTorso", "UpperTorso" }) do
+					local osa = m:FindFirstChild(nimi)
+					if osa then
+						for _, p in ipairs(osatSisalla(osa.CFrame, osa.Size * 0.65)) do table.insert(osumat, p) end
+					end
+				end
+			end
+			for _, p in ipairs(osumat) do
+				if p == tuki then continue end
+				if poosi:find("makaa") or poosi:find("kyykky") or poosi:find("polvi") then continue end
 				ilmoita(m.Name .. "|" .. p:GetFullName(), m.Name .. " on osan " .. p:GetFullName() .. " sisällä (menee läpi?)")
 			end
 		end
@@ -1149,9 +1177,11 @@ local function valvo()
 			end
 		end
 	end
-	for _, p in ipairs(osatSisalla(CFrame.new(C.cam.CFrame.Position), Vector3.new(0.5, 0.5, 0.5), Enum.PartType.Ball)) do
+	local p, lasi = C.Kamera.sisalla(C.cam.CFrame.Position)
+	if p then
 		ilmoita("kamera|" .. p:GetFullName(), "kamera on osan " .. p:GetFullName() .. " sisällä")
 	end
+	if lasi then ilmoita("kameralasi|" .. lasi:GetFullName(), "kamera leikkaa läpinäkyvää osaa " .. lasi:GetFullName() .. " (lievä huomio)") end
 end
 
 function M.init(c)
@@ -1217,6 +1247,7 @@ function M.init(c)
 				if not alkuCF[m] then alkuCF[m] = r.CFrame end
 				r.CFrame = alkuCF[m]
 				d.istuin = nil
+				d.valvontaIstuin = nil
 				C.lopetaAnim(m, "kaikki", 0)
 				nakyvyys(m, 0)
 			end

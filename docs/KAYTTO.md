@@ -45,18 +45,18 @@ return {
 - UI-kestot (tekstit, kuplat, zoomin palaa, filtterin pois, pysayta, hidastuksen kesto) ovat reaaliaikaa.
 
 ## Kamera
-- Piilota teleportti leikkaukseen: `{ t = 15.2, hahmo = "Kettu", siirra = "Piste", leikkauksessa = true }`. Rivi lisineen siirtyy seuraavan kameranvaihdon ajalle; siirtymäefektissä se odottaa varsinaista leikkausta. Saman ajan kamerarivit käsitellään ensin. Jos seuraavaa kameranvaihtoa ei ole, tarkistus varoittaa ja siirtorivi ohitetaan. Alle 0,3 s ennen leikkausta olevasta tavallisesta siirrosta tulee ennakkovaroitus (Edit-tilassa hahmojen tulevaa näkyvyyttä ei vielä tunneta).
+- Piilota teleportti leikkaukseen: `{ t = 15.2, hahmo = "Kettu", siirra = "Piste", leikkauksessa = true }`. Rivi lisineen siirtyy seuraavan kameranvaihdon ajalle; siirtymäefektissä se odottaa varsinaista leikkausta. Saman ajan kamerarivit käsitellään ensin. Jos seuraavaa kameranvaihtoa ei ole, tarkistus ilmoittaa VIRHEEN ja siirtorivi ohitetaan. Alle 0,3 s ennen leikkausta olevasta tavallisesta siirrosta tulee ennakkovaroitus (Edit-tilassa hahmojen tulevaa näkyvyyttä ei vielä tunneta). Varoitus jätetään pois peittävän häivytyksen tai käynnissä olevan musta/valahdys-siirtymän aikana. Tuleva siirtymä ei peitä sitä edeltävää siirtoa.
 - Osat: `kamera = "K1"`, `liuku`, `tyyli` (Sine/Linear/Quad/Back/Bounce) | `katso = "X"` | `seuraa = "X", etaisyys = Vector3.new(0,3,10)` (−Z = edessä) | `kiertaa = "X", sade, korkeus, kierrokset, kesto`.
 - Hahmoon suhteutettu (ei tarvitse kameraosia): `kamera = { kohde = "Kettu", rajaus = "lahi", kulma = "vino", seuraa = true, sommittelu = "vasen"|"oikea", suunta = 30, korkeus = 10, etaisyys = 4, vali = 1.2, pehmeys, tarkka = true, lapi = true }`
   - rajaus: erlahi (kasvot) | lahi | puoli | amerikkalainen | koko | laaja | erlaaja (sovitettu pystykuvan leveyteen).
   - kulma: edesta takaa oikea vasen sivulta vino vino_oikea vino_vasen takavino takavino_vasen yla/ylhaalta ala/alhaalta lintu sammakko; `suunta`/`korkeus` asteina ohittavat.
-  - Kamera väistää seiniä ja muita hahmoja automaattisesti (kokeilee viereisiä kulmia). `tarkka = true` pitää kulman, `lapi = true` ohittaa seinät.
+  - Kamera väistää seiniä ja muita hahmoja automaattisesti (kokeilee viereisiä kulmia). `tarkka = true` pitää kulman, `lapi = true` sallii esteet kuvauslinjalla; lattiaraja ja osan sisään jäämisen esto säilyvät.
   - Olan yli: `kamera = { yli = "A", kohde = "B", puoli = "vasen" }`. POV: `kamera = { pov = "A", kohde = "B" }` (A:n pää piilotetaan).
   - Lähikuvat saavat syväterävyyden automaattisesti (`tarkennus = false` estää).
 - Siirtymä kameravaihdon riville: `siirtyma = "pyyhkaisy_oikea|pyyhkaisy_vasen|pyyhkaisy_ylos|pyyhkaisy_alas|zoomi|pyorays|pyorays_vasen|valahdys|musta"`.
 - `zoomi = 1.3, kesto = 0.08, palaa = 0.6` (zoomi-isku; kameravaihto nollaa) | `fov = 40, liuku = 1` | `ajo = 3` tai `Vector3(x, y, eteen), kesto = 2` (dolly) | `kasivara = 0.3` (0 pois) | `kallistus = 12, liuku` | `heilunta = 2, kesto = 0.4` | `pyyhkaisy = "oikea"` (whip ilman leikkausta) | `tarkennus = "Nimi", sumeus = 0.5` / `tarkennus = false`.
 
-Tarkistus tutkii kaikki Kamerat-kansion kameraosat: sijainti geometrian sisällä, alle nastan etäisyys ensimmäiseen näkyvään pintaan ja sijainti katon yläpuolella. Katto tunnistetaan osan nimestä (`katto`/`roof`) tai `Katto = true` -attribuutista. Suhteutetun kameran lopullinen paikka tarkistetaan myös sommittelun jälkeen; jos sopivaa paikkaa ei löydy, nykyinen kuva säilyy ja tapahtuma varoittaa. `lapi = true` säilyy tietoisena ohituksena.
+Tarkistus tutkii vain kohtauksessa kamera- tai rata-rivillä käytetyt kameraosat: sijainti geometrian sisällä, alle nastan etäisyys ensimmäiseen näkyvään pintaan ja sijainti katon yläpuolella. Katto tunnistetaan osan nimestä (`katto`/`roof`) tai `Katto = true` -attribuutista. Suhteutetun kameran lopullinen paikka tarkistetaan myös sommittelun jälkeen; jos sopivaa paikkaa ei löydy, nykyinen kuva säilyy ja tapahtuma varoittaa. Kameran paikka pysyy vähintään kohteen alta raycastatun lattian + 0.5 nastan korkeudella. Jos paikka on osan sisällä tai lattian alla, viimeinen tarkistettu toimiva CFrame säilyy myös liu'uissa ja kameraefekteissä. Transparency > 0.5 on läpinäkyvä osa: se ei estä sijoitusta, mutta sen leikkaamisesta annetaan lievä varoitus. Edit-tarkistus poistaa apuosansa heti.
 
 Ryhmäkuva `kamera = { kohde = { "Kettu", "Vartija" } }` päivittyy hahmojen liikkuessa ja asettuu lopullisiin paikkoihin. `seuraa = false` lukitsee kuvan. Suhteutettu kuva lasketaan ensimmäisen kerran uudelleen saman ruudun siirtojen jälkeen.
 
@@ -75,7 +75,7 @@ Ryhmäkuva `kamera = { kohde = { "Kettu", "Vartija" } }` päivittyy hahmojen lii
 - Kävely 8 nastaa/s, juoksu 16; kävely hahmoon pysähtyy 3 nastan päähän.
 
 ### Istuminen oikealle istuinosalle
-`{ t = 4, hahmo = "Kettu", istu = "Tuoli_Istuin", asento = "lepotuoli" }` kävelee istuimen viereen ja istuutuu. Anna istuinosan BasePart-nimi (ei koko tuolimallia). Osan LookVector osoittaa eteenpäin. Raycast etsii pinnan lantion alta; lantion alapinta asettuu sen päälle ja polvet osan etureunaan. `asento` on oletuksena `istuu_rento`; `lepotuoli` ojentaa jalat jalkatuelle ja nostaa kädet pään taakse. `kesto` säätää istuutumista, `nopeus` lähestymistä, `nouse = true` palauttaa aiemmalle korkeudelle. `istu = true`, Vector3 ja Pisteet-kansion kohteet säilyttävät aiemman toimintansa.
+`{ t = 4, hahmo = "Kettu", istu = "Tuoli_K/Istuin", asento = "lepotuoli" }` kävelee istuimen viereen ja istuutuu. Anna istuinosan BasePart-nimi tai polku: `Tuoli_K/Istuin`, `Lavaste_Mall/Tuoli_K/Istuin` tai `workspace/Lavaste_Mall/Tuoli_K/Istuin`. Lyhyen polun ensimmäinen nimi haetaan kuten vanha osanimi; loput kuljetaan suoraan lapsiin. Näin eri tuoleissa voi olla samanniminen Istuin. Osan LookVector osoittaa eteenpäin. Raycast etsii pinnan lantion alta; lantion alapinta asettuu sen päälle ja polvet osan etureunaan. `asento` on oletuksena `istuu_rento`; `lepotuoli` ojentaa jalat jalkatuelle ja nostaa kädet pään taakse. `kesto` säätää istuutumista, `nopeus` lähestymistä, `nouse = true` palauttaa aiemmalle korkeudelle. `istu = true`, Vector3 ja Pisteet-kansion kohteet säilyttävät aiemman toimintansa.
 
 ## Ruutu ja teksti
 
@@ -109,7 +109,7 @@ neutraali seisoo neutraali_paa neutraali_kadet | pää: paa_alas paa_ylos paa_ka
 Uusi poosi Kirjastoon: nivelkulmat asteina {x,y,z} (olka x+ eteen/ylös, z+ oikea käsi ulos; kyynär x+ koukkuun; polvi x− koukkuun; vartalo x+ taakse, z+ kallistus vasemmalle, y+ kierto vasemmalle; kaula x+ ylös) tai käsi IK:lla `oKasi/vKasi = { kohde = "paa"|"rinta"|"lantio", siirto = Vector3(x oikealle, y ylös, −z eteen) }`; lisäksi `koko = true`, `maahan = true`, `ilme = "..."`. Tarkista kuvana: `T.esikatselePoosit("Max", {"nimi"})` + `screen_capture`, sitten `T.poistaEsikatselu()`.
 
 ## Eleet, ilmeet, reaktiot
-Katseen vaakakierto rajoittuu noin 110 asteeseen (kaula enintään 70°, vartalo 40°). Yli 120° takana olevasta kohteesta varoitetaan tarkistuksessa nykyisen lavasteasennon perusteella ja ajossa kerran per hahmo. Käännä tarvittaessa hahmo ensin `kaanny = "Kohde"`. Waist/Neck-nivelen yli 100° kokonaiskulma palautetaan turvalliseen pohjaan ja siitä varoitetaan kerran per nivel ja ajo.
+Katseen vaakakierto rajoittuu noin 110 asteeseen (kaula enintään 70°, vartalo 40°). Yli 120° takana olevasta kohteesta varoitetaan vain ajossa kerran per hahmo. Edit-tilan alkuasentoa ei käytetä tulevan katseen arviointiin. Käännä tarvittaessa hahmo ensin `kaanny = "Kohde"`. Waist/Neck-nivelen yli 100° kokonaiskulma rajataan 100 asteeseen kiertoakseli ja sijainti säilyttäen. Poosin rajauksesta varoitetaan kerran per nivel ja ajo; aktiivinen katse rajataan pehmeästi ilman nivelen nollausta. `kaanny` + `katse` samalla rivillä huomioi hahmon juuren kääntymisen.
 
 Eleet: nyokkaa pudistaa vilkuttaa taputtaa tuulettaa hyppii_ilosta tuplatakki facepalm olankohautus kumartaa lyo lyo_sarja potkaisee paniikki nauraa itkee kaatuu_taakse nousee dab osoittaa ihmettelee selfie.
 Ilmeet: normaali hymy virne naurava karmiva shokki yllattynyt pelko kauhu huuto paniikki vihainen raivo suru itku inho epaily hammentynyt tylsistynyt vasynyt silmat_kiinni iske omahyvainen pusu kieli miettii nolo tyytyvainen posket. (Toimii dynaamisilla päillä; klassisilla kasvoilla käytä `kasvot`.)
@@ -149,3 +149,9 @@ return T.yhteenveto()
 - Aja aina `T.tarkista` ennen testausta. Kuvakaappauksia vain kun visuaalinen tarkistus on oikeasti tarpeen (uusi poosi, kuvakulma) tai käyttäjä pyytää.
 - Pienet muutokset: muuta vain tarvittavat rivit.
 - Ehdota uutta keskustelua jokaiselle uudelle videolle.
+
+## Tarkistuksen tulokset
+
+`E.tarkista` palauttaa virhemäärän, viestit ja varoitusmäärän. `T.tarkista` säilyttää vanhat kolme paluuarvoaan (virheet, viestit, pituus) ja lisää neljänneksi varoitusmäärän. VIRHE tarkoittaa ohitettavaa riviä (esimerkiksi puuttuva t, tuntematon avain tai puuttuva kohde). VAROITUS on arvioitava havainto, joka ei estä rivin ajoa. Kamerageometria, ajoitusheuristiikka ja alun musta kuva ovat varoituksia.
+
+Ajonaikainen läpikulkutarkistus odottaa poosin asettumista. Istumapohjan aikana se tarkistaa vartalon todelliset osat ja ohittaa nimetyn istuinosan; vanhalla pohja=true-poosilla tukiosa tunnistetaan lantion alta. Muut esteet tarkistetaan edelleen.

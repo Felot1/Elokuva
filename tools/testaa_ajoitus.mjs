@@ -6,9 +6,13 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 const root = path.resolve(import.meta.dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
-let source = read('tools/testaa_ajoitus.luau');
+const suite = process.argv[3] || 'ajoitus';
+if (!['ajoitus', 'turvarajat'].includes(suite)) throw new Error('Tuntematon testi: ' + suite);
+let source = read('tools/testaa_' + suite + '.luau');
 source = source.replace('-- KIRJASTO', () => read('src/ReplicatedStorage/Elokuva/Kirjasto.luau'));
 source = source.replace('-- YDIN', () => read('src/ReplicatedStorage/Elokuva/init.luau'));
+source = source.replace('-- KAMERA', () => read('src/ReplicatedStorage/Elokuva/Kamera.luau'));
+source = source.replace('-- ILMAISU', () => read('src/ReplicatedStorage/Elokuva/Ilmaisu.luau'));
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'elokuva-ajoitus-'));
 const file = path.join(dir, 'ajoitus.luau');
 try {

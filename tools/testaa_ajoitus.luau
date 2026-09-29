@@ -140,4 +140,47 @@ eq(occurrences("siirra:Vanha"), 0, "uudelleenkäynnistys peruu odottavan siirron
 
 local relative = rows({ { t = 2, kamera = "K1" }, { t = "+0.1", hahmo = "Kettu", kombo = "vineboom", ilme = "shokki" } })
 eq(relative[#relative].ev.t, 2.1, "suhteellinen aika säilyy kombolla")
+
+local function check(events)
+	return E.tarkista({ asetukset = { aloitaMustasta = false }, tapahtumat = events }, true)
+end
+local move = { t = 1, hahmo = "Kettu", siirra = "P1" }
+local cut = { t = 1.2, kamera = "K1" }
+local errors, messages, warns = check({ move, cut })
+eq(errors, 0, "siirron heuristiikka ei ole virhe")
+eq(warns, 1, "näkyvän ajan siirrosta varoitus")
+eq(messages[1]:sub(1, 8), "VAROITUS", "varoituksen luokka")
+for _, fade in ipairs({ "mustaan", "valkoiseen", "valahdys" }) do
+	local _, _, n = check({ { t = 0.9, haivytys = fade, kesto = 0.3 }, move, cut })
+	eq(n, 0, "häivytys poistaa siirtovaroituksen: " .. fade)
+end
+for _, transition in ipairs({ "musta", "valahdys" }) do
+	local _, _, n = check({ { t = 0.9, kamera = "K0", siirtyma = transition }, move, cut })
+	eq(n, 0, "käynnissä oleva siirtymä: " .. transition)
+end
+local _, _, future = check({ move, { t = 1.2, kamera = "K1", siirtyma = "musta" } })
+eq(future, 1, "tuleva siirtymä ei peitä nykyhetken siirtoa")
+local _, _, opened = check({ { t = 0, haivytys = "mustaan", kesto = 0.1 },
+	{ t = 0.2, haivytys = "auki", kesto = 0.1 }, move, cut })
+eq(opened, 1, "avattu kuva ei jää peitetyksi tarkistuksessa")
+run({ { t = 0, kamera = "Virhe", kirjoitusvirhe = true }, { kamera = "AikaPuuttuu" }, { t = 0, kamera = "Hyva" } })
+signals.render(0.1)
+eq(occurrences("kamera:Virhe"), 0, "tuntematon avain ohittaa rivin")
+eq(occurrences("kamera:AikaPuuttuu"), 0, "puuttuva t ohittaa rivin")
+eq(occurrences("kamera:Hyva"), 1, "kelvollinen rivi suoritetaan")
+run({ move, cut })
+signals.render(1.3)
+eq(occurrences("siirra:P1"), 1, "varoitus ei ohita siirtoriviä")
+
+local oldFind = workspace.FindFirstChild
+local seatA, seatB = {}, {}
+local chairs = {
+	Tuoli_A = { FindFirstChild = function(_, n) return n == "Istuin" and seatA or nil end },
+	Tuoli_B = { FindFirstChild = function(_, n) return n == "Istuin" and seatB or nil end },
+}
+workspace.FindFirstChild = function(_, n) return chairs[n] end
+eq(C.etsiOsa("Tuoli_A/Istuin"), seatA, "polku erottaa samannimiset istuimet A")
+eq(C.etsiOsa("workspace/Tuoli_B/Istuin"), seatB, "workspace-polku erottaa istuimen B")
+eq(C.etsiOsa("Tuoli_B/Puuttuu"), nil, "puuttuva polku ei osu toisen mallin osaan")
+workspace.FindFirstChild = oldFind
 print("Ajoitustestit OK (" .. count .. " tarkistusta)")

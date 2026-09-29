@@ -1,7 +1,7 @@
 -- Demo: Elokuva v4 -ominaisuudet (testikohtaus LastLoop-lavasteella). Toimii myös esimerkkinä uusista komennoista.
 local t = {}
 -- Oikean tuolin esimerkki (vaihda istuinosan nimi oman lavasteesi nimeksi):
--- { t = 4, hahmo = "Max", istu = "Tuoli_Istuin", asento = "lepotuoli", kesto = 0.5 },
+-- { t = 4, hahmo = "Max", istu = "Tuoli_K/Istuin", asento = "lepotuoli", kesto = 0.5 },
 -- { t = 6, hahmo = "Max", ele = "haukottelee" }, -- jalat säilyvät istumapohjassa
 -- { t = 8, hahmo = "Max", poosi = false }, -- takaisin lepotuolipohjaan
 -- { t = 9, hahmo = "Max", nouse = true },

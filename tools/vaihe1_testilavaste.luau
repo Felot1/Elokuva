@@ -10,9 +10,9 @@ if not pohja then
 	end
 end
 assert(pohja, "Tarvitaan yksi R15-hahmo (mielellään dynaaminen pää)")
-assert(not workspace:FindFirstChild("V1_Lavaste"), "Testilavaste on jo luotu; käytä olemassa olevaa Vaihe1_Koe-kohtausta")
+-- Uudelleenajo päivittää tämän testilavasteen ja testikohtaukset (V1_*); tuotantokohtaukset säilyvät.
 for i, nimi in ipairs({ "V1_A", "V1_B" }) do
-	assert(not hahmot:FindFirstChild(nimi), nimi .. " on jo olemassa")
+	if hahmot:FindFirstChild(nimi) then continue end
 	local archivable = pohja.Archivable
 	pohja.Archivable = true
 	local m = pohja:Clone()
@@ -39,10 +39,18 @@ T.piste("V1_Takana", Vector3.new(0, 1005, 12), nil, 1004.9)
 T.piste("V1_Tuolille", Vector3.new(8, 1000.1, 0), nil, 1000)
 T.piste("V1_Siirto", Vector3.new(-6, 1000.1, 0), nil, 1000)
 T.piste("V1_Reitti", Vector3.new(2, 1000.1, 4), nil, 1000)
-T.kamera("V1_Leikkaus", Vector3.new(-6, 1005, -9), Vector3.new(-6, 1003, 0))
+T.kamera("V1_Leikkaus", Vector3.new(-6, 1005, -5), Vector3.new(-6, 1003, 0))
 T.kamera("V1_Sisalla", Vector3.new(18, 1005, 0), Vector3.new(18, 1005, 4))
 T.kamera("V1_Lahella", Vector3.new(18, 1005, -1), Vector3.new(18, 1005, 4))
 T.kamera("V1_KatonYlla", Vector3.new(18, 1011, 4), Vector3.new(18, 1000, 0))
+L:osa("V1_Lasi", Vector3.new(2, 4, 1), CFrame.new(14, 1005, 0), "#88ccff", nil, { lapinakyvyys = 0.7 })
+T.kamera("V1_Lasissa", Vector3.new(14, 1005, 0), Vector3.new(14, 1005, 4))
+T.kohtaus("Vaihe1_Kamerat", [==[
+return { asetukset = { aloitaMustasta = false }, tapahtumat = {
+	{ t = 0, kamera = "V1_Sisalla" }, { t = 1, kamera = "V1_Lahella" },
+	{ t = 2, kamera = "V1_KatonYlla" }, { t = 3, kamera = "V1_Lasissa" },
+} }
+]==])
 T.kohtaus("Vaihe1_Koe", [==[
 return {
 	asetukset = { automaattinen = 1, aloitaMustasta = false, idle = false, laatu = 2,
@@ -59,7 +67,7 @@ return {
 		{ t = 8, hahmo = "V1_A", poosi = false },
 		{ t = 8.5, hahmo = "V1_A", pohja = false },
 		{ t = 9, hahmo = "V1_A", siirra = "V1_Tuolille" },
-		{ t = 9.1, hahmo = "V1_A", istu = "V1_Istuin", asento = "lepotuoli", kesto = 0.4 },
+		{ t = 9.1, hahmo = "V1_A", istu = "V1_Lavaste/V1_Istuin", asento = "lepotuoli", kesto = 0.4 },
 		{ t = 9.1, kamera = { kohde = "V1_A", rajaus = "koko", kulma = "sivulta", seuraa = true } },
 		{ t = 10, hahmo = "V1_A", ele = "haukottelee" },
 		{ t = 11, hahmo = "V1_A", nouse = true },
@@ -71,6 +79,7 @@ return {
 		{ t = 16.1, hahmo = "V1_B", kavele = "V1_Reitti", kesto = 1, pehmea = false },
 		{ t = 19, hahmo = "V1_A", poosi = { vartalo = { 0, 150, 0 } }, kesto = 0 },
 		{ t = 20, hahmo = "V1_A", poosi = false },
+		{ t = 21, hahmo = "V1_A", kaanny = "V1_B", katse = "V1_B", kesto = 0.7 },
 	},
 }
 ]==])

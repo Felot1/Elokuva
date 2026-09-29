@@ -38,6 +38,12 @@ end
 function C.etsiOsa(nimi) -- Anomaliat, Lavaste, Rekvisiitta, lopuksi koko workspace
 	if typeof(nimi) == "Instance" then return nimi end
 	if type(nimi) ~= "string" then return nil end
+	if nimi:find("/", 1, true) then
+		local osat = string.split(nimi, "/")
+		local o = (osat[1] == "workspace" or osat[1] == "Workspace") and workspace or C.etsiOsa(osat[1])
+		for i = 2, #osat do o = o and o:FindFirstChild(osat[i]) end
+		return o
+	end
 	for _, k in ipairs({ "Anomaliat", "Lavaste", "Rekvisiitta" }) do
 		local f = C.kansio(k)
 		if f then
@@ -718,20 +724,49 @@ C.rekisteroi("pysayta", function(ev, id)
 end)
 
 ---------------------------------------------------------------- tarkistus (toimii myös Edit-tilassa)
-function E.tarkista(kohtaus, hiljaa)
+-- Häivytykset ovat reaaliaikaa; Edit-tarkistus käyttää ilmoitettuja kestoja (normaalinopeus).
+function C.peitettyAikana(lista, t, as)
+	local suljettu, asti = (as or {}).aloitaMustasta ~= false, -math.huge
+	for _, x in ipairs(lista) do
+		local ev = x.ev
+		if type(ev.t) ~= "number" or ev.t > t then continue end
+		if ev.haivytys then
+			suljettu = ev.haivytys == "mustaan" or ev.haivytys == "valkoiseen"
+			asti = ev.t + (ev.kesto or 1)
+		elseif C.onKameranvaihto(ev) and (ev.siirtyma == "musta" or ev.siirtyma == "valahdys") then
+			suljettu, asti = false, ev.t + (ev.siirtyma == "musta" and 0.25 or 0.3)
+		end
+	end
+	return suljettu or t <= asti
+end
+
+function C.ruutuPeitetty()
+	local peite = C.ui.peite
+	return (C.peiteAsti and os.clock() <= C.peiteAsti) or (peite and peite.BackgroundTransparency <= 0.02) or false
+end
+C.kun("palauta", function() C.peiteAsti = nil end)
+
+function E.tarkista(kohtaus, hiljaa, tarkistettavat)
 	-- asetukset vaikuttavat ajoitukseen (esim. TTS-puheen pituus), myös Edit-tilan tarkistuksessa
 	if kohtaus and kohtaus.asetukset then C.asetukset = kohtaus.asetukset end
-	local virheet = 0
+	local virheet, varoitukset = 0, 0
 	local viestit = {}
-	local lista = kaikkiRivit(kohtaus)
+	local lista = tarkistettavat or kaikkiRivit(kohtaus)
 	C.jarjestaRivit(lista)
+	local function kirjaa(teksti, virhe)
+		if virhe then virheet += 1 else varoitukset += 1 end
+		local s = (virhe and "VIRHE: " or "VAROITUS: ") .. teksti
+		table.insert(viestit, s)
+		if not hiljaa then warn(s) end
+	end
 	for _, x in ipairs(lista) do
 		local ev, i = x.ev, x.n
 		local function v(teksti)
-			virheet += 1
-			local s = ("Tapahtuma #%d: %s"):format(i, teksti)
-			table.insert(viestit, s)
-			if not hiljaa then warn(s) end
+			x.ohita = true
+			kirjaa(("Tapahtuma #%d: %s; rivi ohitetaan"):format(i, teksti), true)
+		end
+		local function w(teksti)
+			kirjaa(("Tapahtuma #%d: %s"):format(i, teksti), false)
 		end
 		if ev.kombo ~= nil then v("komboa ei voitu laajentaa (tuntematon nimi tai yli 5 sisäkkäistä komboa)") end
 		if ev.hahmo == nil then
@@ -746,8 +781,9 @@ function E.tarkista(kohtaus, hiljaa)
 			end
 			if ev.leikkauksessa and not seuraava then
 				v("leikkauksessa: seuraavaa kameranvaihtoa ei ole; siirtorivi ohitetaan")
-			elseif not ev.leikkauksessa and seuraava and seuraava > ev.t and seuraava - ev.t < 0.3 then
-				v(("siirra on %.2f s ennen kameranvaihtoa; tarkista näkyvyys tai käytä leikkauksessa = true"):format(seuraava - ev.t))
+			elseif not ev.leikkauksessa and seuraava and seuraava > ev.t and seuraava - ev.t < 0.3
+				and not C.peitettyAikana(lista, ev.t, C.asetukset) then
+				w(("siirra on %.2f s ennen kameranvaihtoa; tarkista näkyvyys tai käytä leikkauksessa = true"):format(seuraava - ev.t))
 			end
 		end
 		if ev.t == nil then
@@ -766,18 +802,15 @@ function E.tarkista(kohtaus, hiljaa)
 				end
 			end
 		end
-		for _, teksti in ipairs(ohitetutToiminnot(ev)) do v(teksti) end
+		for _, teksti in ipairs(ohitetutToiminnot(ev)) do w(teksti) end
 		for _, f in ipairs(TARKISTAJAT) do
-			local ok, err = pcall(f, ev, v)
-			if not ok then v("tarkistusvirhe: " .. tostring(err)) end
+			local ok, err = pcall(f, ev, v, w)
+			if not ok then w("tarkistus epäonnistui: " .. tostring(err)) end
 		end
 	end
 	if C.Kamera and C.Kamera.tarkistaKamerat then
-		C.Kamera.tarkistaKamerat(function(s)
-			virheet += 1
-			table.insert(viestit, s)
-			if not hiljaa then warn(s) end
-		end)
+		local ok, err = pcall(C.Kamera.tarkistaKamerat, lista, function(s) kirjaa(s, false) end)
+		if not ok then kirjaa("kameratarkistus epäonnistui: " .. tostring(err), false) end
 	end
 	-- aloitaMustasta (oletus päällä): kuva pysyy mustana, kunnes häivytys avaa sen
 	local as = kohtaus and kohtaus.asetukset
@@ -788,13 +821,11 @@ function E.tarkista(kohtaus, hiljaa)
 			if (h == "auki" or h == "valahdys") and type(x.ev.t) == "number" and x.ev.t <= 1.5 then avattu = true break end
 		end
 		if not avattu then
-			virheet += 1
 			local s = "Kuva alkaa mustana (asetukset.aloitaMustasta), mutta mikään rivi ei avaa sitä alussa: lisää { t = 0, haivytys = \"auki\", kesto = 0.5 } tai aseta aloitaMustasta = false"
-			table.insert(viestit, s)
-			if not hiljaa then warn(s) end
+			kirjaa(s, false)
 		end
 	end
-	return virheet, viestit
+	return virheet, viestit, varoitukset
 end
 
 ---------------------------------------------------------------- pääsilmukka
@@ -930,16 +961,18 @@ function E.aja(kohtaus, opt)
 		if not ok then warn("Elokuva (esilataa): " .. tostring(err)) end
 		if oma ~= C.ajoId then return end
 	end
-	local virheet = E.tarkista(kohtaus)
-	if virheet > 0 then warn(("Elokuva: %d virhettä, virheelliset rivit ohitetaan"):format(virheet)) end
+	local tarkistettavat = kaikkiRivit(kohtaus)
+	local virheet, _, varoitukset = E.tarkista(kohtaus, false, tarkistettavat)
+	if virheet + varoitukset > 0 then
+		warn(("Elokuva: %d VIRHETTÄ (merkityt rivit ohitetaan), %d VAROITUSTA (rivit suoritetaan)"):format(virheet, varoitukset))
+	end
 	for _, f in ipairs(HOOK.aloita) do
 		local ok, err = pcall(f, kohtaus, as)
 		if not ok then warn("Elokuva (aloita): " .. tostring(err)) end
 	end
 	local lista = {}
-	for _, x in ipairs(kaikkiRivit(kohtaus)) do
-		-- virheellinen t (merkkijono, jota ei voi tulkita) ohitetaan; tarkistus varoitti jo
-		if x.ev.t == nil or type(x.ev.t) == "number" then table.insert(lista, x) end
+	for _, x in ipairs(tarkistettavat) do
+		if not x.ohita then table.insert(lista, x) end
 	end
 	C.ajoitaSiirrot(lista)
 	kello.aika = 0

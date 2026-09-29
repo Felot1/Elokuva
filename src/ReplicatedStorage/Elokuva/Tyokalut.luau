@@ -2302,7 +2302,6 @@ local function asettelu(E, kohtaus)
 		end
 		return nil
 	end
-	local kamerat = workspace:FindFirstChild("Kamerat")
 	for _, x in ipairs(lista) do
 		local ev, t = x.ev, x.ev.t or 0
 		if type(ev.teksti) == "string" and ev.hahmo == nil and not (ev.korosta or ev.kyltti or ev.osa) then
@@ -2319,14 +2318,6 @@ local function asettelu(E, kohtaus)
 			if h > H * 0.3 then vv(t, "puhekupla \"" .. tostring(ev.puhu):sub(1, 30) .. "\" on liian pitkä: jaa kahteen repliikkiin") end
 		elseif ev.puhu and tekstitys then
 			tarkistaTeksti(t, ev.puhu, "tekstitys", nil, nil, "tekstitys")
-		end
-		if type(ev.kamera) == "string" and kamerat and kamerat:FindFirstChild(ev.kamera) then
-			local k = kamerat[ev.kamera]
-			if k:IsA("BasePart") then
-				for _, p in ipairs(workspace:GetPartBoundsInRadius(k.Position, 0.3, op)) do
-					if p.Transparency < 0.95 then vv(t, "kamera " .. ev.kamera .. " on osan " .. p:GetFullName() .. " sisällä") break end
-				end
-			end
 		end
 		if type(ev.hahmo) == "string" and ev.hahmo:sub(-1) ~= "*" then
 			local hp = hahmoPos(ev.hahmo)
@@ -2505,9 +2496,12 @@ function T.tarkista(nimi)
 	if not ms then error("kohtausta '" .. tostring(nimi) .. "' ei löydy") end
 	local ok, kohtaus = pcall(require, ms:Clone())
 	if not ok then return 1, { "kohtaustiedosto ei käänny: " .. tostring(kohtaus) } end
-	local n, viestit = E.tarkista(kohtaus, true)
+	local n, viestit, varoitusMaara = E.tarkista(kohtaus, true)
 	local ok2, varoitukset = pcall(asettelu, E, kohtaus)
-	for _, v in ipairs(ok2 and varoitukset or { "VAROITUS: asettelun tarkistus epäonnistui: " .. tostring(varoitukset) }) do table.insert(viestit, v) end
+	for _, v in ipairs(ok2 and varoitukset or { "VAROITUS: asettelun tarkistus epäonnistui: " .. tostring(varoitukset) }) do
+		table.insert(viestit, v)
+		varoitusMaara += 1
+	end
 	local pituus = 0
 	local rivit = E.C.kaikkiRivit and E.C.kaikkiRivit(kohtaus) or E.C.laajenna(kohtaus.tapahtumat or {})
 	for _, x in ipairs(rivit) do
@@ -2521,7 +2515,7 @@ function T.tarkista(nimi)
 			pituus = math.max(pituus, ev.t + d)
 		end
 	end
-	return n, viestit, pituus
+	return n, viestit, pituus, varoitusMaara
 end
 
 ---------------------------------------------------------------- valmiit lavasteet (Elokuva.Lavasteet)

@@ -7,6 +7,7 @@ local M = {}
 local C
 local Lighting = game:GetService("Lighting")
 local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
 
 local S = { base = CFrame.new(), fov = 70, zoomi = 1, ajo = CFrame.new(), kasivara = 0, kallistus = 0,
 	heilunta = { voima = 0, loppu = 0, kesto = 1 }, whip = { yaw = 0, pitch = 0, roll = 0, zoom = 1 }, tw = {}, piilotetut = {} }
@@ -86,7 +87,7 @@ function M.nakyvaOsuma(alku, suunta, ohita)
 		local osuma = workspace:Raycast(alku, suunta, p)
 		if not osuma then return nil end
 		local osa = osuma.Instance
-		if not osa:IsA("BasePart") or (osa.Transparency < 0.95 and osa.LocalTransparencyModifier < 0.95) then return osuma end
+		if not osa:IsA("BasePart") or (osa.Transparency <= 0.5 and osa.LocalTransparencyModifier <= 0.5) then return osuma end
 		table.insert(lista, osa)
 	end
 	return { Instance = workspace, Position = alku, Distance = 0 } -- epäselvä säde ei ole varmasti vapaa
@@ -113,15 +114,33 @@ function M.sisalla(pos, ohita)
 	sisaOsa.CFrame = CFrame.new(pos)
 	op.FilterType = Enum.RaycastFilterType.Include
 	op.FilterDescendantsInstances = ehdokkaat
-	return workspace:GetPartsInPart(sisaOsa, op)[1]
+	local ok, osat = pcall(workspace.GetPartsInPart, workspace, sisaOsa, op)
+	-- Edit-tarkistus ei jätä tallennettavaa apuosaa placeen, myöskään virhetilanteessa.
+	if not RunService:IsRunning() then sisaOsa:Destroy() sisaOsa = nil end
+	if not ok then error(osat) end
+	local kiintea, lasi
+	for _, osa in ipairs(osat) do
+		if osa.Transparency <= 0.5 and osa.LocalTransparencyModifier <= 0.5 then kiintea = osa else lasi = osa end
+	end
+	return kiintea, lasi
 end
 
-function M.tarkistaKamerat(v)
+function M.tarkistaKamerat(lista, v)
 	local kamerat = C.kansio("Kamerat")
-	for _, osa in ipairs(kamerat and kamerat:GetDescendants() or {}) do
+	local kaytetyt = {}
+	local function lisaa(nimi)
+		local osa = type(nimi) == "string" and kamerat and kamerat:FindFirstChild(nimi)
+		if osa then kaytetyt[osa] = true end
+	end
+	for _, x in ipairs(lista) do
+		lisaa(x.ev.kamera)
+		for _, nimi in ipairs(type(x.ev.rata) == "table" and x.ev.rata or {}) do lisaa(nimi) end
+	end
+	for osa in pairs(kaytetyt) do
 		if not osa:IsA("BasePart") then continue end
-		local sisalla = M.sisalla(osa.Position)
+		local sisalla, lasi = M.sisalla(osa.Position)
 		if sisalla then v(("kamera %s on osan %s sisällä"):format(osa.Name, sisalla:GetFullName())) end
+		if lasi then v(("kamera %s leikkaa läpinäkyvää osaa %s (lievä huomio, ei kiinteä este)"):format(osa.Name, lasi:GetFullName())) end
 		local osuma = M.nakyvaOsuma(osa.Position, osa.CFrame.LookVector * 256)
 		if osuma and osuma.Distance < 1 then v(("kamera %s: ensimmäinen osuma alle nastan päässä (%s)"):format(osa.Name, osuma.Instance.Name)) end
 		local alas = M.nakyvaOsuma(osa.Position, Vector3.new(0, -256, 0))
@@ -130,6 +149,31 @@ function M.tarkistaKamerat(v)
 			v(("kamera %s on katon %s yläpuolella; tarkista kuvakulma"):format(osa.Name, katto:GetFullName()))
 		end
 	end
+end
+
+-- Raycast lähtee kohteen kohdalta, ei rajauksen mahdollisesti lattian alle laskemasta tähtäyspisteestä.
+function M.lattiaraja(kohde, ohita)
+	local lista = table.clone(ohita or {})
+	local hahmot = C.kansio("Hahmot")
+	if hahmot then table.insert(lista, hahmot) end
+	local osuma = M.nakyvaOsuma(kohde + Vector3.new(0, 0.1, 0), Vector3.new(0, -512, 0), lista)
+	return osuma and osuma.Normal and osuma.Normal.Y > 0.4 and osuma.Position.Y + 0.5 or nil
+end
+
+local function nostaLattialta(pos, minY)
+	return minY and pos.Y < minY and Vector3.new(pos.X, minY, pos.Z) or pos
+end
+
+-- Vain tarkistettu, oikeasti renderöity kuva kelpaa varakuvaksi.
+function M.turvallinen(cf, minY, ohita)
+	local function kelpaa(v, raja)
+		return v and (not raja or v.Position.Y >= raja - 0.001) and not M.sisalla(v.Position, ohita)
+	end
+	if kelpaa(cf, minY) then S.viimeHyva = cf return cf end
+	if kelpaa(S.viimeHyva, minY) then return S.viimeHyva end
+	local nostettu = cf.Rotation + nostaLattialta(cf.Position, minY)
+	if kelpaa(nostettu, minY) then S.viimeHyva = nostettu return nostettu end
+	return nil
 end
 
 function M.nakyy(m)
@@ -173,7 +217,7 @@ local function esteeton(aim, pos, ohita, sade)
 		local r = pallo and workspace:Spherecast(aim, sade, d, p) or (not pallo and workspace:Raycast(aim, d, p)) or nil
 		if not r then return pos, 1 end
 		local i = r.Instance
-		if i.Transparency < 0.95 and i.LocalTransparencyModifier < 0.95 and not i:FindFirstAncestorOfClass("Accessory") then
+		if i.Transparency <= 0.5 and i.LocalTransparencyModifier <= 0.5 and not i:FindFirstAncestorOfClass("Accessory") then
 			local matka
 			if pallo then
 				matka = math.max(0, r.Distance - 0.05)
@@ -192,12 +236,13 @@ M.esteeton = esteeton
 
 -- etsii lähimmän esteettömän kulman (kiertää kohdetta sivuttain)
 local KOKEILUT = { 0, 20, -20, 40, -40, 65, -65, 90, -90, 130, -130, 180 }
-local function vapaaSuunta(aim, eteen, oikea, yaw, pitch, dist, ohita, tarkka)
+local function vapaaSuunta(aim, eteen, oikea, yaw, pitch, dist, ohita, tarkka, minY)
 	local paras, parasOsuus
 	for _, lisa in ipairs(tarkka and { 0 } or KOKEILUT) do
 		local y = yaw + math.rad(lisa)
 		local dir = (eteen * math.cos(y) + oikea * math.sin(y)) * math.cos(pitch) + Vector3.yAxis * math.sin(pitch)
 		local pos, osuus = esteeton(aim, aim + dir * dist, ohita)
+		pos = nostaLattialta(pos, minY)
 		if M.sisalla(pos, ohita) then continue end
 		if osuus >= 0.9 then return pos end
 		if not parasOsuus or osuus > parasOsuus + 0.15 then
@@ -234,7 +279,7 @@ function M.laske(spec)
 		raj.yla = yla
 	end
 	local suhde = kuvasuhde()
-	local h, aim, eteen, frameH, ylinPaa
+	local h, aim, eteen, frameH, ylinPaa, lattiaKohta
 	local ohita = { m }
 	if ryhma then
 		-- ryhmäkuva: kaikki hahmot kuvaan. Kamera on kohtisuorassa hahmojen väliseen linjaan sillä puolella, jonne hahmot
@@ -256,6 +301,7 @@ function M.laske(spec)
 		if #mallit == 0 then error("kamera: kohde-lista on tyhjä") end
 		m, ohita = mallit[1], mallit
 		local keski = summa / #mallit
+		lattiaKohta = keski
 		local a, b = C.juuri(mallit[1]).Position, C.juuri(mallit[#mallit]).Position
 		local akseli = Vector3.new(b.X - a.X, 0, b.Z - a.Z)
 		if akseli.Magnitude < 0.2 then akseli = C.juuri(mallit[1]).CFrame.RightVector end
@@ -277,6 +323,7 @@ function M.laske(spec)
 		frameH = math.max(h * raj.h, leveys / suhde) * (spec.vali or 1)
 		aim = keski - Vector3.new(0, raj.kohta == "paa" and frameH * (raj.yla or 0) or 0, 0)
 	elseif m then
+		lattiaKohta = C.juuri(m).Position
 		h = C.hahmonMitat(m)
 		frameH = math.max(h * raj.h, hahmonLeveys(m) * raj.w / suhde) * (spec.vali or 1)
 		aim = ankkuri(m, raj, frameH)
@@ -286,12 +333,15 @@ function M.laske(spec)
 		local o = C.etsiMika(kohde)
 		local p = C.paikka(o or kohde)
 		if not p then error("kamera: kohdetta '" .. tostring(kohde) .. "' ei löydy") end
+		lattiaKohta = p
 		h = 5.5
 		frameH = math.max(h * raj.h, 4 * raj.w / suhde) * (spec.vali or 1)
 		aim = p + Vector3.new(0, raj.kohta == "paa" and (PISTEKORKEUS.paa - frameH * (raj.yla or 0)) or PISTEKORKEUS.keski, 0)
 		local look = (typeof(o) == "Instance" and o:IsA("BasePart")) and o.CFrame.LookVector or Vector3.new(0, 0, -1)
 		eteen = Vector3.new(look.X, 0, look.Z)
 	end
+	local minY = M.lattiaraja(lattiaKohta, ohita)
+	aim = nostaLattialta(aim, minY)
 	if eteen.Magnitude < 0.01 then eteen = Vector3.new(0, 0, -1) end
 	eteen = eteen.Unit
 	local oikea = eteen:Cross(Vector3.yAxis)
@@ -310,10 +360,10 @@ function M.laske(spec)
 		end
 	end
 	local dir = (eteen * math.cos(yaw) + oikea * math.sin(yaw)) * math.cos(pitch) + Vector3.yAxis * math.sin(pitch)
-	local pos = aim + dir * dist
+	local pos = nostaLattialta(aim + dir * dist, minY)
 	if not spec.lapi then
-		pos = vapaaSuunta(aim, eteen, oikea, yaw, pitch, dist, ohita, spec.tarkka or spec.suunta ~= nil)
-		assert(pos, "kamera: vapaata paikkaa ei löydy; vaihda kulmaa tai rajausta")
+		pos = vapaaSuunta(aim, eteen, oikea, yaw, pitch, dist, ohita, spec.tarkka or spec.suunta ~= nil, minY)
+		if not pos then return nil, m, raj, nil, ohita, minY end
 		dir = (pos - aim).Magnitude > 0.01 and (pos - aim).Unit or dir
 	end
 	-- ryhmäkuva: päät pysyvät kuvan yläosassa myös, kun este tuo kameran lähemmäs (katse nousee tarvittaessa)
@@ -333,11 +383,12 @@ function M.laske(spec)
 			aim += right.Unit * sivu
 		end
 	end
-	if not spec.lapi and M.sisalla(pos, ohita) then
-		pos = vapaaSuunta(aim, eteen, oikea, yaw, pitch, dist, ohita, false)
-		assert(pos, "kamera: sommittelun jälkeen ei löydy vapaata paikkaa")
+	pos = nostaLattialta(pos, minY)
+	if M.sisalla(pos, ohita) then
+		pos = vapaaSuunta(aim, eteen, oikea, yaw, pitch, dist, ohita, false, minY)
+		if not pos then return nil, m, raj, nil, ohita, minY end
 	end
-	return CFrame.lookAt(pos, aim), m, raj, (aim - pos).Magnitude, (not spec.lapi) and ohita or nil
+	return CFrame.lookAt(pos, aim), m, raj, (aim - pos).Magnitude, ohita, minY
 end
 
 ---------------------------------------------------------------- yleiskuva tilasta (establishing shot)
@@ -499,6 +550,7 @@ local function leikkaus(ev)
 	local oliLeikkaus = true
 	S.kohde, S.lahikuva = nil, false
 	S.fokus = nil
+	S.turvaKohde = type(k) == "table" and (k.kohde or k.pov or k.yli) or ev.seuraa or ev.kiertaa or ev.katso
 	palautaPov()
 	if type(k) == "string" then
 		local kf = C.kansio("Kamerat")
@@ -547,9 +599,17 @@ local function leikkaus(ev)
 				end
 				if muuttui then
 					-- Renderissä saman ruudun siirrot ovat jo valmistuneet.
-					local cf2, _, _, d2, oh2 = M.laske(k)
+					local cf2, _, _, d2, oh2, minY = M.laske(k)
+					if S.fokus then S.fokus.d, S.fokus.ohita, S.fokus.minY = d2, oh2, minY end
+					if not cf2 then
+						if not S.paikkaVaroitus then
+							warn("Elokuva VAROITUS: kameralle ei löydy vapaata paikkaa; säilytetään viimeinen toimiva kuva")
+							S.paikkaVaroitus = true
+						end
+						eka = true -- yritetään uudelleen, kun geometria tai hahmot liikkuvat
+						return S.viimeHyva or viimeCF
+					end
 					viimeCF, eka = cf2, false
-					if S.fokus then S.fokus.d, S.fokus.ohita = d2, oh2 end
 				end
 				return viimeCF
 			end, liuku, tyyli, (k.seuraa or ryhma) and (k.pehmeys or 7) or 0)
@@ -931,10 +991,22 @@ local function render(dts, dt)
 	local fovEff = math.deg(2 * math.atan(math.tan(math.rad(S.fov) / 2) / zoom))
 	local cam = C.cam
 	cam.CameraType = Enum.CameraType.Scriptable
-	if S.fokus and not S.fokus.lapi and M.sisalla(cf.Position, S.fokus.ohita) then
-		cf = not M.sisalla(S.base.Position, S.fokus.ohita) and S.base or cam.CFrame
+	local ohita = S.fokus and S.fokus.ohita or {}
+	local minY = S.fokus and S.fokus.minY
+	local kohteet = type(S.turvaKohde) == "table" and S.turvaKohde or { S.turvaKohde }
+	for _, kohde in ipairs(kohteet) do
+		local p = C.kohdePiste(kohde)
+		local y = p and M.lattiaraja(p, ohita)
+		if y then minY = math.max(minY or y, y) end
 	end
-	cam.CFrame = cf
+	if not minY then
+		local p = cf.Position
+		local y = math.max(p.Y, S.viimeHyva and S.viimeHyva.Position.Y or p.Y)
+		minY = M.lattiaraja(Vector3.new(p.X, y, p.Z), ohita)
+	end
+	-- Koskee myös kameraosia, ratoja, liukuja ja kuvan päälle lisättyjä liikkeitä.
+	local turvallinen = M.turvallinen(cf, minY, ohita)
+	if turvallinen then cf = turvallinen cam.CFrame = cf else cf = cam.CFrame end
 	cam.FieldOfView = math.clamp(fovEff, 1, 120)
 	if dof then
 		local t = S.tarkennus
@@ -962,10 +1034,15 @@ end
 ---------------------------------------------------------------- init
 function M.init(c)
 	C = c
+	if not RunService:IsRunning() then
+		local vanha = C.cam and C.cam:FindFirstChild("ElokuvaKamerakysely")
+		if vanha then vanha:Destroy() end
+	end
 	C.kun("palauta", function()
 		auto = { n = 0 }
 		reakt.jono = {}
 		S.viimeLeikkaus = nil
+		S.paikkaVaroitus = nil
 		S.kohde, S.lahikuva = nil, false
 	end)
 
@@ -989,6 +1066,7 @@ function M.init(c)
 			dof.Parent = Lighting
 		end
 		S.fov = as.fov or 70
+		S.base = S.viimeHyva or C.cam.CFrame
 		local eka
 		for _, ev in ipairs((kohtaus and kohtaus.tapahtumat) or {}) do
 			if ev.kamera then eka = ev break end
@@ -1001,12 +1079,14 @@ function M.init(c)
 				elseif type(eka.kamera) == "table" then
 					if eka.kamera.pov then S.base = (M.pov(eka.kamera))
 					elseif eka.kamera.yli then S.base = M.olanYli(eka.kamera)
-					else S.base = (M.laske(eka.kamera)) end
+					else S.base = (M.laske(eka.kamera)) or S.base end
 				end
 			end)
 		end
 		C.cam.CameraType = Enum.CameraType.Scriptable
-		C.cam.CFrame = S.base
+		local minY = M.lattiaraja(S.base.Position)
+		local turvallinen = M.turvallinen(S.base, minY)
+		if turvallinen then S.base = turvallinen C.cam.CFrame = turvallinen end
 		C.cam.FieldOfView = S.fov
 	end)
 
@@ -1022,6 +1102,7 @@ function M.init(c)
 		S.vertigoFov = nil
 		S.liike = nil
 		S.fokus = nil
+		S.turvaKohde = nil
 		if blur then blur.Size = 0 end
 		palautaPov()
 	end)
