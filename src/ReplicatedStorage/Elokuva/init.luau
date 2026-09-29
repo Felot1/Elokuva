@@ -284,7 +284,7 @@ function C.odota(s, reaali)
 end
 
 ---------------------------------------------------------------- koukut
-local HOOK = { paivitys = {}, kamera = {}, esisim = {}, jalkisim = {}, palauta = {}, valmistele = {}, aloita = {}, skaala = {}, esilataa = {} }
+local HOOK = { paivitys = {}, kamera = {}, ennenAnimaatiota = {}, esisim = {}, jalkisim = {}, palauta = {}, valmistele = {}, aloita = {}, skaala = {}, esilataa = {} }
 function C.kun(tyyppi, fn)
 	assert(HOOK[tyyppi], "tuntematon koukku " .. tostring(tyyppi))
 	table.insert(HOOK[tyyppi], fn)
@@ -747,6 +747,9 @@ local function kaynnista()
 		paivitaTweenit(dts, dt)
 		ajaKoukut(HOOK.paivitys, dts, dt)
 		ajaKoukut(HOOK.kamera, dts, dt)
+	end))
+	table.insert(yhteydet, RunService.PreAnimation:Connect(function()
+		ajaKoukut(HOOK.ennenAnimaatiota)
 	end))
 	table.insert(yhteydet, RunService.PreSimulation:Connect(function(dt)
 		ajaKoukut(HOOK.esisim, dt * kello.skaala, dt)

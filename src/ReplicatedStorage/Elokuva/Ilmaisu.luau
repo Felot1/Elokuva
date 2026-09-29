@@ -23,6 +23,15 @@ local rad = math.rad
 
 local rigit, laskut, tilat, kasvot = {}, {}, {}, {}
 local puheet = {} -- m -> { tavut, alku, kesto, huuto } (tavutettu puhe)
+local kerrokset, nivelVaroitukset = {}, {}
+
+-- Puretaan kaikki omat kerrokset yhdessä ennen Animatorin seuraavaa laskentaa.
+local function palautaKerrokset()
+	for j, ed in pairs(kerrokset) do
+		if j.Parent and j.Transform == ed.tulos then j.Transform = ed.pohja end
+	end
+	table.clear(kerrokset)
+end
 
 ---------------------------------------------------------------- rigi ja laskenta
 local function rigi(m)
@@ -427,21 +436,11 @@ local function sovellaKatse(m, s, r, dts)
 	end
 end
 
--- elävyys (laatu 2): lisäkierto nivelen päälle niin, ettei se kasaannu, vaikka animaatio ei kirjoittaisi niveltä
-local viimeksi = setmetatable({}, { __mode = "k" })
+-- Kaikki lisät käyttävät saman ruudun pohjaa; purku tehdään PreAnimation-vaiheessa.
 local function lisaaNiveleen(r, key, q)
 	local j = r.nivel[key]
 	if not j then return end
-	local v = viimeksi[j]
-	if not v then
-		v = {}
-		viimeksi[j] = v
-	end
-	local pohja = j.Transform
-	if v.cf and pohja == v.cf then pohja = pohja * v.lisa:Inverse() end
-	local lisa = muunna(r, key, q)
-	v.cf, v.lisa = pohja * lisa, lisa
-	j.Transform = v.cf
+	j.Transform *= muunna(r, key, q)
 end
 
 -- hengitys (vartalo, olat, pää vastaliikkeenä) ja hitaat pienet pään/vartalon liikkeet; pysähtyy pysäytyksessä
@@ -585,19 +584,6 @@ end
 
 ---------------------------------------------------------------- elävöitys: hengitys ja puheen pään liike (additiivinen)
 local puheTila
--- lisää muunnoksen nivelen päälle; jos kukaan ei nollannut niveltä edellisen ruudun jälkeen, edellinen lisäys puretaan ensin
-local function lisaaNiveleen(r, key, cf)
-	local j = r.nivel[key]
-	if not j then return end
-	r.lisatty = r.lisatty or {}
-	local ed = r.lisatty[key]
-	local pohja = j.Transform
-	if ed and pohja == ed[1] then pohja = pohja * ed[2]:Inverse() end
-	local tulos = pohja * muunna(r, key, cf)
-	j.Transform = tulos
-	r.lisatty[key] = { tulos, muunna(r, key, cf) }
-end
-
 local function elavoita(dts)
 	local aika = C.aika()
 	local fo = C.kansio("Hahmot")
@@ -992,13 +978,45 @@ function M.init(c)
 	C = c
 	K = C.K
 
+	C.kun("ennenAnimaatiota", palautaKerrokset)
 	C.kun("esisim", function(dts)
+		local fo = C.kansio("Hahmot")
+		for _, m in ipairs(fo and fo:GetChildren() or {}) do
+			if m:IsA("Model") then rigi(m) end
+		end
+		for m, r in pairs(rigit) do
+			if m.Parent then
+				for _, j in pairs(r.nivel) do kerrokset[j] = { pohja = j.Transform } end
+			end
+		end
 		sovella(dts)
 		elavoita(dts)
+		for m, r in pairs(rigit) do
+			if not m.Parent then continue end
+			for key, j in pairs(r.nivel) do
+				local ed = kerrokset[j]
+				if not ed then continue end
+				if key == "vartalo" or key == "paa" then
+					local _, kulma = j.Transform:ToAxisAngle()
+					if math.abs(kulma) > rad(100) then
+						local _, pohjaKulma = ed.pohja:ToAxisAngle()
+						if math.abs(pohjaKulma) > rad(100) then ed.pohja = I end
+						j.Transform = ed.pohja
+						if not nivelVaroitukset[j] then
+							nivelVaroitukset[j] = true
+							warn(("Elokuva: %s / %s ylitti 100 astetta; nivel palautettiin"):format(m.Name, NIVELET[key]))
+						end
+					end
+				end
+				ed.tulos = j.Transform
+			end
+		end
 	end)
 	C.kun("paivitys", function(dts) paivitaKasvot(dts) end)
 
 	C.kun("palauta", function()
+		palautaKerrokset()
+		table.clear(nivelVaroitukset)
 		for m, s in pairs(tilat) do
 			C.peru(s.tw)
 			C.peru(s.kwTw)
