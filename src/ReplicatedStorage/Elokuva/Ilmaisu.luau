@@ -289,11 +289,17 @@ local function nykyinen(s)
 end
 
 -- lomitus = false: nivelet liikkuvat yhtä aikaa (esim. tarkka käsi kasvoille laatu 2:ssa)
-function M.poosi(m, nimi, kesto, tyyli, voima, suunta, lomitus)
+function M.poosi(m, nimi, kesto, tyyli, voima, suunta, lomitus, pohjaksi)
 	local r = rigi(m)
 	if not r.kelpaa then return end
 	local P = laske(m, nimi)
 	local s = tila(m)
+	local kuvaus = type(nimi) == "table" and nimi or K.POOSIT[nimi]
+	if pohjaksi == nil then
+		pohjaksi = (type(nimi) == "string" and nimi:sub(1, 4) == "istu")
+			or (kuvaus.koko and kuvaus.lantio and (kuvaus.lantio.dy or 0) < 0)
+	end
+	if pohjaksi then s.pohja, s.pohjaNimi = P, nimi end
 	local A, wA = nykyinen(s)
 	local B, wB = {}, {}
 	for key, T in pairs(P.T) do
@@ -328,8 +334,9 @@ function M.asetaPohja(m, nimi, kesto)
 	s.pohja, s.pohjaNimi = laske(m, nimi), nimi
 end
 
-function M.poistaPohja(m, kesto)
+function M.poistaPohja(m, kesto, vainPohja)
 	local s = tila(m)
+	if vainPohja and not s.pohja then return end
 	s.eleId = (s.eleId or 0) + 1
 	s.pohja, s.pohjaNimi = nil, nil
 	M.vapauta(m, kesto or 0.35)
@@ -1060,6 +1067,9 @@ function M.init(c)
 	end)
 
 	C.parametrit({ "kerrat", "pida", "napakka", "dy", "voima", "tempo", "looppi", "kesto", "tyyli", "pohja", "ennakko", "kohta", "toinen", "ennakointi", "lomitus" })
+	C.rekisteroiHahmo("pohja", function(m, ev)
+		if ev.pohja == false and ev.poosi == nil and ev.ele == nil then M.poistaPohja(m, ev.kesto, true) end
+	end, { lisa = true })
 
 	C.rekisteroiHahmo("poosi", function(m, ev, id)
 		local s = tila(m)
@@ -1089,7 +1099,7 @@ function M.init(c)
 			if s.eleId ~= oma or id ~= C.ajoId then return end
 		end
 		M.poosi(m, nimi, kesto, ev.tyyli or ((ev.napakka or ev.ennakointi) and "Back") or "Quad", ev.voima,
-			ev.ennakointi and Enum.EasingDirection.InOut or nil, ev.lomitus)
+			ev.ennakointi and Enum.EasingDirection.InOut or nil, ev.lomitus, ev.pohja)
 		if ev.pohja then s.pohja, s.pohjaNimi = laske(m, nimi), nimi end
 		if type(ev.pida) == "number" then
 			local oma = s.eleId
@@ -1097,6 +1107,7 @@ function M.init(c)
 		end
 	end)
 	C.rekisteroiHahmo("ele", function(m, ev)
+		if ev.pohja == false then M.poistaPohja(m, ev.kesto, true) end
 		if ev.ele == false then
 			local s = tila(m)
 			s.eleId = (s.eleId or 0) + 1

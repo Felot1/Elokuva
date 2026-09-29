@@ -59,6 +59,17 @@ local function pysayta(m)
 end
 M.pysayta = pysayta
 
+-- Vain istumapohja poistuu: tavalliset ylävartalon kävelypoosit säilyvät.
+local function poisPohjasta(m)
+	if C.Ilmaisu then C.Ilmaisu.poistaPohja(m, 0.2, true) end
+	local d = C.data(m)
+	local r = C.juuri(m)
+	if d.istuin and r then
+		r.CFrame = r.CFrame.Rotation + Vector3.new(r.Position.X, d.istuin.y, r.Position.Z)
+	end
+	d.istuin = nil
+end
+
 local function reitti(m, kohteet, ev, i, n)
 	local r = C.juuri(m)
 	if type(kohteet) ~= "table" then kohteet = { kohteet } end
@@ -1188,10 +1199,10 @@ function M.init(c)
 		"poly", "isku", "voima", "paikalleen", "kasi", "siirto", "esine", "lapinakyvyys", "valahdys", "maara", "sade", "muoto", "vali",
 		"kohti", "siemen", "piilotapohja", "hajontakulma", "tyyli", "vari", "paikka", "tauko" })
 
-	C.rekisteroiHahmo("kavele", function(m, ev, id, i, n) liiku(m, ev.kavele, 8, ev, "kavely", i, n) end)
-	C.rekisteroiHahmo("juokse", function(m, ev, id, i, n) liiku(m, ev.juokse, 16, ev, "juoksu", i, n) end)
+	C.rekisteroiHahmo("kavele", function(m, ev, id, i, n) poisPohjasta(m) liiku(m, ev.kavele, 8, ev, "kavely", i, n) end)
+	C.rekisteroiHahmo("juokse", function(m, ev, id, i, n) poisPohjasta(m) liiku(m, ev.juokse, 16, ev, "juoksu", i, n) end)
 	C.rekisteroiHahmo("kaanny", function(m, ev) kaanny(m, ev.kaanny, ev.kesto, ev.tyyli) end)
-	C.rekisteroiHahmo("siirra", function(m, ev) siirra(m, ev.siirra, ev) end)
+	C.rekisteroiHahmo("siirra", function(m, ev) poisPohjasta(m) siirra(m, ev.siirra, ev) end)
 	C.rekisteroiHahmo("istu", function(m, ev, id, i, n) istu(m, ev, i, n) end)
 	C.rekisteroiHahmo("nouse", function(m, ev) nouse(m, ev) end)
 	C.rekisteroiHahmo("makaa", function(m, ev, id, i, n) makaa(m, ev, i, n) end)
