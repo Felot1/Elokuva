@@ -6,6 +6,29 @@
 local M = {}
 local C, K
 local decalAlut, decalVaroitukset = {}, {}
+local lasiAlut={}
+
+function M.vaihe(nimi)
+	local h=7
+	for i=1,#nimi do h=(h*31+string.byte(nimi,i))%100003 end
+	return h/100003*math.pi*2
+end
+
+function M.onLasit(o)
+	local n=o.Name:lower()
+	return o:IsA("Accessory") and (o:GetAttribute("ElokuvaLasit")==true or n:find("lasit",1,true)~=nil
+		or n:find("glasses",1,true)~=nil or n:find("shades",1,true)~=nil)
+end
+
+function M.vahvistaIlme(arvot,lasit)
+	local out=table.clone(arvot)
+	if lasit then for n,v in pairs(out) do
+		if n:find("Brow",1,true) or n:find("Lip",1,true) or n=="JawDrop" or n=="Funneler" then
+			out[n]=math.clamp(v*1.4,0,1)
+		end
+	end end
+	return out
+end
 local TweenService = game:GetService("TweenService")
 
 local NIVELET = { lantio = "Root", vartalo = "Waist", paa = "Neck", vOlka = "LeftShoulder", vKyynar = "LeftElbow", vRanne = "LeftWrist",
@@ -297,6 +320,7 @@ end
 
 -- lomitus = false: nivelet liikkuvat yhtä aikaa (esim. tarkka käsi kasvoille laatu 2:ssa)
 function M.poosi(m, nimi, kesto, tyyli, voima, suunta, lomitus, pohjaksi)
+	M.vapautaJahmetys(m)
 	local r = rigi(m)
 	if not r.kelpaa then return end
 	local P = laske(m, nimi)
@@ -364,6 +388,7 @@ function M.valvontaTila(m)
 end
 
 function M.vapauta(m, kesto)
+	M.vapautaJahmetys(m)
 	local s = tilat[m]
 	if not s then return end
 	local A, wA = nykyinen(s)
@@ -383,18 +408,63 @@ function M.vapauta(m, kesto)
 	s.nimi = s.pohja and s.pohjaNimi or nil
 end
 
+function M.vapautaJahmetys(m)
+	local s=tilat[m]
+	if not s or not s.jahmetys then return end
+	for t,n in pairs(s.jahmetys.nopeudet) do if t.Parent then C.animNopeus(m,t,n) end end
+	s.jahmetys=nil
+end
+
+local function jahmeta(m)
+	local s=tila(m)
+	M.vapautaJahmetys(m)
+	s.eleId=(s.eleId or 0)+1
+	C.Keho.pysayta(m)
+	local d=C.data(m)
+	C.peru(d.kaannosTw)
+	d.hyppy=nil
+	local j={nivelet={},nopeudet={}}
+	for key,nivel in pairs(rigi(m).nivel) do j.nivelet[key]=nivel.Transform end
+	for t,n in pairs(d.nopeudet) do if t.IsPlaying then j.nopeudet[t]=n C.animNopeus(m,t,0) end end
+	s.jahmetys=j
+end
+
+function M.lasitAlas(m,kesto)
+	local loytyi=false
+	for _,o in ipairs(m:GetChildren()) do
+		if not M.onLasit(o) then continue end
+		local handle=o:FindFirstChild("Handle")
+		local w=handle and handle:FindFirstChild("AccessoryWeld")
+		if not w or not w:IsA("Weld") then continue end
+		loytyi=true
+		local tilaL=lasiAlut[w]
+		if not tilaL then tilaL={alku=w.C1} lasiAlut[w]=tilaL end
+		C.peru(tilaL.tw)
+		local alku=w.C1
+		local loppu=CFrame.new(0,-0.22,-0.08)*tilaL.alku
+		tilaL.tw=C.tween(function(e) if w.Parent then w.C1=alku:Lerp(loppu,e) end end,0,1,kesto or 0.35,"Sine")
+	end
+	if not loytyi then warn("Elokuva VAROITUS: lasit_alas: "..m.Name.." tarvitsee lasi-Accessoryn ja AccessoryWeldin") end
+end
+
 function M.ele(m, nimi, ev)
 	local E = K.ELEET[nimi]
 	if not E then error("tuntematon ele: " .. tostring(nimi)) end
+	if E.erikois=="jahmettyy" then jahmeta(m) return end
+	M.vapautaJahmetys(m)
+	if E.erikois=="lasit_alas" then M.lasitAlas(m,ev.kesto) return end
+	if nimi=="kompastuu" then C.Keho.pysayta(m) end
+	if E.hyppy then C.Keho.hyppaa(m,{hyppaa=E.hyppy,kesto=E.pituus,ennakointi=false,asento=false}) end
 	local s = tila(m)
 	s.eleId = (s.eleId or 0) + 1
 	local oma = s.eleId
 	local pituus = E.pituus or (((E[#E] and E[#E][1]) or 0) + 0.3)
 	local kerrat = ev.kerrat or (ev.kesto and math.max(1, math.floor(ev.kesto / pituus + 0.5))) or E.kerrat or 1
-	if ev.looppi then kerrat = math.huge end
+	if ev.looppi or (E.looppi and ev.looppi~=false and not ev.kesto and not ev.kerrat) then kerrat = math.huge end
 	local tempo = ev.tempo or 1
 	local function kierros(k)
 		if s.eleId ~= oma then return end
+		if k>1 and E.liikkeessa and not C.data(m).liike then M.vapauta(m,0.2) return end
 		for _, askel in ipairs(E) do
 			C.viive(askel[1] / tempo, function()
 				if s.eleId ~= oma then return end
@@ -640,8 +710,13 @@ local function elavoita(dts)
 				local r = rigi(m)
 				if r.kelpaa then
 					-- hengitys: rintakehä ja olat nousevat hitaasti, pieni painonsiirto ylävartalossa
-					local vaihe = (#m.Name * 1.37) % 6.28
-					local h = math.sin(aika * 1.75 + vaihe)
+					local vaihe=M.vaihe(m.Name)
+					local persoona=K.PERSOONAT[C.data(m).persoona] or {tahti=1,liike=1}
+					local h = math.sin(aika * 1.75 * persoona.tahti + vaihe)*persoona.liike
+					local s=tilat[m]
+					if not C.data(m).liike and not C.data(m).istuin and not (s and s.pohja) then
+						lisaaNiveleen(r,"lantio",CFrame.new(math.sin(aika*0.65*persoona.tahti+vaihe)*0.045*persoona.liike,0,0))
+					end
 					lisaaNiveleen(r, "vartalo", CFrame.Angles(rad(0.9) * h, rad(1.2) * math.noise(aika * 0.35, vaihe), rad(0.8) * math.noise(aika * 0.3, vaihe + 5)))
 					lisaaNiveleen(r, "oOlka", CFrame.Angles(0, 0, rad(0.9) * h))
 					lisaaNiveleen(r, "vOlka", CFrame.Angles(0, 0, rad(-0.9) * h))
@@ -743,7 +818,9 @@ function M.ilme(m, nimi, kesto)
 	for p in pairs(f.from) do uusi[p] = kasvoArvo(f, p) end
 	for p in pairs(f.to) do uusi[p] = kasvoArvo(f, p) end
 	f.from = uusi
-	f.to = table.clone(arvot)
+	local lasit=false
+	for _,o in ipairs(m:GetChildren()) do if M.onLasit(o) then lasit=true break end end
+	f.to = M.vahvistaIlme(arvot,lasit)
 	f.e = 0
 	C.peru(f.tw)
 	kesto = kesto or 0.15
@@ -873,12 +950,13 @@ end
 
 -- (laatu 2) silmät: pienet katseenhypyt, silmät johtavat katsetta (pää kääntyy perässä), kulmat elävät puhuessa
 local function silmat(m, f, arvot, nyt, dts)
+	local persoona=K.PERSOONAT[C.data(m).persoona] or {tahti=1,katse=1}
 	if nyt >= (f.sakSeur or 0) then
-		f.sakSeur = nyt + 0.5 + math.random() * 1.8
+		f.sakSeur = nyt + (0.5 + math.random() * 1.8)/persoona.tahti
 		if math.random() < 0.35 then
 			f.sakX, f.sakY = 0, 0
 		else
-			f.sakX, f.sakY = (math.random() - 0.5) * 0.36, (math.random() - 0.5) * 0.2
+			f.sakX, f.sakY = (math.random() - 0.5) * 0.36*persoona.katse, (math.random() - 0.5) * 0.2*persoona.katse
 		end
 	end
 	local tx, ty = f.sakX or 0, f.sakY or 0
@@ -927,6 +1005,7 @@ local function paivitaKasvot(dts)
 	local rap = C.asetukset.rapytys ~= false and not C.rapytysPois
 	local laatu2 = C.laatu() >= 2
 	for m, f in pairs(kasvot) do
+		if tilat[m] and tilat[m].jahmetys then continue end
 		if f and f.fc.Parent then
 			local arvot = {}
 			for p in pairs(f.from) do arvot[p] = kasvoArvo(f, p) end
@@ -947,9 +1026,10 @@ local function paivitaKasvot(dts)
 			end
 			-- sakkadit: silmät tekevät pieniä satunnaisia hyppyjä (elävöitys); laatu 2:ssa silmat() hoitaa ne
 			if C.asetukset.elavoitys ~= false and not laatu2 then
+				local persoona=K.PERSOONAT[C.data(m).persoona] or {tahti=1,katse=1}
 				if nyt >= (f.sakSeur or 0) then
-					f.sakSeur = nyt + 0.6 + math.random() * 2.2
-					f.sakX, f.sakY = (math.random() * 2 - 1) * 0.18, (math.random() * 2 - 1) * 0.1
+					f.sakSeur = nyt + (0.6 + math.random() * 2.2)/persoona.tahti
+					f.sakX, f.sakY = (math.random() * 2 - 1) * 0.18*persoona.katse, (math.random() * 2 - 1) * 0.1*persoona.katse
 				end
 				local sx, sy = f.sakX or 0, f.sakY or 0
 				if sx > 0 then arvot.EyesLookRight = math.clamp((arvot.EyesLookRight or 0) + sx, 0, 1) else arvot.EyesLookLeft = math.clamp((arvot.EyesLookLeft or 0) - sx, 0, 1) end
@@ -1064,6 +1144,10 @@ function M.init(c)
 		elavoita(dts)
 		for m, r in pairs(rigit) do
 			if not m.Parent then continue end
+			local s=tilat[m]
+			if s and s.jahmetys then
+				for key,cf in pairs(s.jahmetys.nivelet) do if r.nivel[key] then r.nivel[key].Transform=cf end end
+			end
 			for key, j in pairs(r.nivel) do
 				local ed = kerrokset[j]
 				if not ed then continue end
@@ -1104,6 +1188,8 @@ function M.init(c)
 		end
 		table.clear(kasvot)
 		M.palautaKlassiset()
+		for w,d in pairs(lasiAlut) do C.peru(d.tw) if w.Parent then w.C1=d.alku end end
+		lasiAlut={}
 		local fo = C.kansio("Hahmot")
 		for _, m in ipairs(fo and fo:GetChildren() or {}) do
 			local head = m:FindFirstChild("Head")
@@ -1136,6 +1222,12 @@ function M.init(c)
 	C.rekisteroiHahmo("pohja", function(m, ev)
 		if ev.pohja == false and ev.poosi == nil and ev.ele == nil then M.poistaPohja(m, ev.kesto, true) end
 	end, { lisa = true })
+	C.rekisteroiHahmo("persoona",function(m,ev) C.data(m).persoona=ev.persoona or nil end,{lisa=true})
+	C.tarkistaja(function(ev,v)
+		if ev.persoona and not K.PERSOONAT[ev.persoona] then v("tuntematon persoona: "..tostring(ev.persoona)) end
+		if ev.askelNopeus~=nil and (type(ev.askelNopeus)~="number" or ev.askelNopeus<=0) then v("askelNopeus: tarvitaan positiivinen numero") end
+		if type(ev.kaaret)=="number" and ev.kaaret<0 then v("kaaret: säde ei saa olla negatiivinen") end
+	end)
 
 	C.rekisteroiHahmo("poosi", function(m, ev, id)
 		local s = tila(m)

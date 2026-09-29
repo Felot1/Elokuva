@@ -15,6 +15,8 @@ function V.__div(a,b) return a*(1/b) end
 function V:Dot(b) return self.X*b.X+self.Y*b.Y+self.Z*b.Z end
 function V:Cross(b) return vec(self.Y*b.Z-self.Z*b.Y,self.Z*b.X-self.X*b.Z,self.X*b.Y-self.Y*b.X) end
 local Vector3 = { new=vec, zero=vec(), yAxis=vec(0,1,0) }
+local Vector2={new=function(x,y) return {Magnitude=math.sqrt(x*x+y*y)} end}
+local task={defer=function(fn) fn() end,spawn=function(fn) fn() end}
 local CF = {}; CF.__index = CF
 local function frame(p, axis, angle)
 	return setmetatable({ Position=p or vec(), axis=axis or vec(0,1,0), angle=angle or 0,
@@ -27,6 +29,8 @@ function CF.__mul(a,b)
 end
 function CF.__add(a,b) return frame(a.Position+b,a.axis,a.angle) end
 function CF:PointToObjectSpace(p) return p-self.Position end
+function CF:Lerp(b,t) return frame(self.Position+(b.Position-self.Position)*t,self.axis,self.angle+(b.angle-self.angle)*t) end
+CF.__index=function(self,k) if k=="Rotation" then return frame(vec(),self.axis,self.angle) end return CF[k] end
 local CFrame = { new=function(x,y,z) return frame(type(x)=="table" and x or vec(x,y,z)) end,
 	fromAxisAngle=function(axis,angle) return frame(vec(),axis,angle) end,
 	lookAt=function(p,target) local cf=frame(p) cf.LookVector=(target-p).Unit return cf end }
@@ -208,6 +212,7 @@ eq(I.klassinenIlme(classic,"suru"),false,"puuttuva decal-kartta ei esitä toimiv
 I.palautaKlassiset()
 eq(decal.Texture,"alku","uudelleenkäynnistys palauttaa alkuperäisen kasvon")
 local LP=(function()
+	local print=function() end
 -- LAVASTEPAKETTI
 end)()
 local markers={}
@@ -236,4 +241,55 @@ eq(markers.kauppakeskus_K_Laaja,first,"toistuva pakettiluonti käyttää samoja 
 blocked=true
 LP.rakenna(packageT,"kauppakeskus",{paikka=vec(0,1000,0)})
 eq(first.attributes.ElokuvaGeometriaOK,false,"umpikujaa ei merkitä tarkistetuksi kameraksi")
+local curve=Keho.pehmennaReitti(vec(),{vec(0,0,-5),vec(5,0,-5)},1,function() return true end)
+eq(#curve>2,true,"kulmaan syntyy pehmeä kaari")
+near((curve[#curve]-vec(5,0,-5)).Magnitude,0,"kaari säilyttää päätepisteen")
+local stoppedCurve=Keho.pehmennaReitti(vec(),{vec(0,0,-5),vec(5,0,-5)},1,function() return false end)
+eq(#stoppedCurve,2,"esteellinen kaari hylätään")
+near(Keho.matkaOsuus(0),0,"lähtö ei siirry")
+near(Keho.matkaOsuus(1),1,"aikaan sidottu liike päättyy tarkasti")
+near(Keho.matkaOsuus(0.5),0.5,"matkan puoliväli")
+local faceValues={JawDrop=0.5,LeftInnerBrowRaiser=0.9,LeftEyeClosed=0.3}
+local enhanced=I.vahvistaIlme(faceValues,true)
+near(enhanced.JawDrop,0.7,"lasit vahvistavat suuta")
+near(enhanced.LeftInnerBrowRaiser,1,"kulmakarvat rajautuvat arvoon yksi")
+near(enhanced.LeftEyeClosed,0.3,"lasit eivät muuta silmien sulkemista")
+near(faceValues.JawDrop,0.5,"vahvistus ei muuta kirjaston ilmedataa")
+eq(I.vaihe("Anna")~=I.vaihe("Emma"),true,"samanpituiset nimet saavat eri idle-vaiheen")
+
+local moveTime=0
+local root=setmetatable({CFrame=frame(),Size=vec(2,2,1)}, {__index=function(t,k) if k=="Position" then return t.CFrame.Position end end})
+local mover={Name="Kavelytesti",Parent=true,root=root,FindFirstChild=function() return nil end}
+local md={}
+local handlers,hooks={},{}
+local moveC={asetukset={reitinhaku=false},K={KAVELYTYYLIT={}},hahmoData={[mover]=md},
+	kun=function(n,fn) hooks[n]=fn end,parametrit=function() end,rekisteroi=function() end,tarkistaja=function() end,
+	rekisteroiHahmo=function(n,fn) handlers[n]=fn end,juuri=function(m) return m.root end,data=function() return md end,
+	etsi=function() return vec(10,0,0) end,paikka=function(p) return p end,hahmo=function() end,peru=function() end,
+	aika=function() return moveTime end,hahmonMitat=function() return 5.5,0 end,
+	soita=function() return {Stop=function() end} end,animNopeus=function(_,_,v) md.testinopeus=v end}
+Enum.AnimationPriority={Movement=1}
+Keho.init(moveC)
+handlers.kavele(mover,{kavele="Loppu",kesto=2,askelNopeus=10},1,1,1)
+moveTime=0.5 hooks.paivitys(0.5)
+near(root.Position.X,1.5625,"pehmeä lähtö noudattaa kestoa")
+near(md.testinopeus,1.5625/0.5/10,"askeltahti seuraa toteutunutta lähtönopeutta")
+moveTime=1 hooks.paivitys(0.5)
+near(root.Position.X,5,"kävely matkan puolivälissä")
+moveTime=2 hooks.paivitys(1)
+near(root.Position.X,10,"kävely saavuttaa päätepisteen annetussa kestossa")
+eq(md.liike,nil,"valmis kävely vapauttaa liikkeen")
+moveC.tween=function(fn,_,b) fn(b) return {} end
+moveC.kansio=function() return nil end
+I.init(moveC)
+local weld={C1=frame(),Parent=true,IsA=function(_,n) return n=="Weld" end}
+local glasses={Name="Sunglasses",IsA=function(_,n) return n=="Accessory" end,GetAttribute=function() end,
+	FindFirstChild=function() return {FindFirstChild=function() return weld end} end}
+local wearer={Name="Kettu",GetChildren=function() return {glasses} end}
+I.lasitAlas(wearer,0.3)
+near(weld.C1.Position.Y,-0.22,"lasit liukuvat alas")
+I.lasitAlas(wearer,0.3)
+near(weld.C1.Position.Y,-0.22,"lasit_alas ei kumuloi siirtymää")
+hooks.palauta()
+near(weld.C1.Position.Y,0,"R palauttaa lasit")
 print("Turvarajat OK ("..count.." tarkistusta)")

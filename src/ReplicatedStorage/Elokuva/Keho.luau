@@ -55,6 +55,7 @@ local function pysayta(m)
 	C.peru(d.asentoTw)
 	d.asentoTw = nil
 	d.liike = nil
+	d.liikeNopeus = 0
 	d.vierella = nil
 	d.vaellus = nil
 	if d.kavelyAnim then d.kavelyAnim:Stop(0.15) d.kavelyAnim = nil end
@@ -63,6 +64,7 @@ M.pysayta = pysayta
 
 -- Vain istumapohja poistuu: tavalliset ylävartalon kävelypoosit säilyvät.
 local function poisPohjasta(m)
+	if C.Ilmaisu and C.Ilmaisu.vapautaJahmetys then C.Ilmaisu.vapautaJahmetys(m) end
 	if C.Ilmaisu then C.Ilmaisu.poistaPohja(m, 0.2, true) end
 	local d = C.data(m)
 	local r = C.juuri(m)
@@ -218,6 +220,36 @@ local function kierra(m, lista, y)
 end
 
 -- valmis = kutsutaan perillä (ei, jos liike keskeytyy)
+function M.matkaOsuus(s)
+	s=math.clamp(s,0,1)
+	return s*s*(3-2*s)
+end
+
+function M.pehmennaReitti(alku,lista,sade,hyvaksy)
+	local out,prev={},alku
+	for i,p in ipairs(lista) do
+		local seuraava=lista[i+1]
+		local a,b=prev-p,seuraava and seuraava-p
+		if not b or a.Magnitude<0.1 or b.Magnitude<0.1 or a.Unit:Dot(b.Unit)>0.8 then
+			table.insert(out,p)
+		else
+			local r=math.min(sade,a.Magnitude*0.25,b.Magnitude*0.25)
+			local sisaan,ulos=p+a.Unit*r,p+b.Unit*r
+			local kaari={sisaan}
+			for j=1,6 do
+				local t=j/6
+				table.insert(kaari,sisaan*(1-t)^2+p*(2*t*(1-t))+ulos*t*t)
+			end
+			local ok,last=true,out[#out] or alku
+			for _,q in ipairs(kaari) do if hyvaksy and not hyvaksy(last,q) then ok=false break end last=q end
+			if ok and hyvaksy and not hyvaksy(last,seuraava) then ok=false end
+			if ok then for _,q in ipairs(kaari) do table.insert(out,q) end else table.insert(out,p) end
+		end
+		prev=p
+	end
+	return out
+end
+
 local function liiku(m, kohteet, perusnopeus, ev, animNimi, i, n, valmis)
 	local r = C.juuri(m)
 	if not r then error(m.Name .. ": HumanoidRootPart puuttuu") end
@@ -240,17 +272,31 @@ local function liiku(m, kohteet, perusnopeus, ev, animNimi, i, n, valmis)
 		end
 	end
 	local kt = ev.kavelytyyli and C.K.KAVELYTYYLIT[ev.kavelytyyli]
+	if ev.kaaret ~= false and C.asetukset.kaaret ~= false and #lista>1 then
+		local _,jalat=C.hahmonMitat(m)
+		local torso=m:FindFirstChild("UpperTorso")
+		local leveys=(torso and torso.Size.X/2 or 1)+0.5
+		local params=esteParams()
+		lista=M.pehmennaReitti(r.Position,lista,tonumber(ev.kaaret) or 1.2,function(a,b)
+			return not este(a,b,jalat,params,leveys)
+		end)
+		matka=0
+		local prev=r.Position
+		for _,p in ipairs(lista) do matka+=(p-prev).Magnitude prev=p end
+	end
 	if ev.kavelytyyli and not kt then error("tuntematon kävelytyyli: " .. tostring(ev.kavelytyyli)) end
-	local nop = ev.kesto and (matka / ev.kesto) or (ev.nopeus or perusnopeus * (kt and kt[2] or 1))
+	local nop = ev.kesto and (matka / math.max(ev.kesto,0.001)) or (ev.nopeus or perusnopeus * (kt and kt[2] or 1))
 	local d = C.data(m)
 	pysayta(m)
-	local jako = animNimi == "juoksu" and 16 or 10
-	local animKerroin = math.clamp(nop / jako, 0.1, 3)
+	local h=C.hahmonMitat(m)
+	local jako = ev.askelNopeus or ((animNimi == "juoksu" and 16 or 10)*math.clamp(h/5.5,0.4,3))
+	local animKerroin = nop / jako
 	local t = C.soita(m, ev.animaatio or animNimi, true, animKerroin, Enum.AnimationPriority.Movement)
 	d.kavelyAnim = t
 	if kt and C.Ilmaisu then C.Ilmaisu.poosi(m, kt[1], 0.3, "Sine") end
 	d.liike = { pisteet = lista, i = 1, nop = nop, y = y, anim = t, maasto = ev.maasto, alku = C.aika(), tyyliPoosi = kt and kt[1],
-		animNop = math.clamp(nop / jako, 0.1, 3), pehmea = C.asetukset.pehmeakavely ~= false and ev.pehmea ~= false, valmis = valmis }
+		jako=jako,matka=matka,kesto=ev.kesto,kuljettu=0,animNop=animKerroin,
+		pehmea = C.asetukset.pehmeakavely ~= false and ev.pehmea ~= false, valmis = valmis }
 end
 
 local function paivitaLiikkeet(dts)
@@ -272,12 +318,13 @@ local function paivitaLiikkeet(dts)
 						kerroin = math.min(kerroin, 0.35 + jaljelle / 1.2)
 					end
 					kerroin = math.min(1, kerroin)
-					if L.anim and math.abs((L.animK or 1) - kerroin) > 0.05 then
-						L.animK = kerroin
-						C.animNopeus(m, L.anim, L.animNop * math.max(0.4, kerroin))
-					end
 				end
 				local jaljella = L.nop * dts * kerroin
+				if L.kesto then
+					local osuus=math.clamp((C.aika()-L.alku)/math.max(L.kesto,0.001),0,1)
+					jaljella=math.max(0,L.matka*(L.pehmea and M.matkaOsuus(osuus) or osuus)-L.kuljettu)
+				end
+				local budjetti=jaljella
 				while jaljella > 0 and L.i <= #L.pisteet do
 					local kohde = L.pisteet[L.i]
 					local v = Vector3.new(kohde.X - pos.X, 0, kohde.Z - pos.Z)
@@ -292,6 +339,10 @@ local function paivitaLiikkeet(dts)
 						jaljella = 0
 					end
 				end
+				local kulku=budjetti-jaljella
+				L.kuljettu+=kulku
+				if L.anim and dts>0 then C.animNopeus(m,L.anim,kulku/dts/L.jako) end
+				d.liikeNopeus=dts>0 and kulku/dts or 0
 				if L.suunta and dts > 0 then
 					rot = rot:Lerp(CFrame.lookAt(Vector3.zero, L.suunta), math.min(1, dts * 14))
 				end
@@ -304,6 +355,7 @@ local function paivitaLiikkeet(dts)
 					end
 				end
 				if L.i > #L.pisteet then
+					d.liikeNopeus=0
 					d.liike = nil
 					if L.tyyliPoosi and C.Ilmaisu and C.Ilmaisu.poosiNimi(m) == L.tyyliPoosi then C.Ilmaisu.vapauta(m, 0.35) end
 					if L.anim then L.anim:Stop(0.25) end
@@ -376,6 +428,7 @@ local function hyppaa(m, ev)
 end
 
 local function kaanny(m, kohde, kesto, tyyli)
+	if C.Ilmaisu and C.Ilmaisu.vapautaJahmetys then C.Ilmaisu.vapautaJahmetys(m) end
 	local r = C.juuri(m)
 	local pos = r.Position
 	local rot
@@ -1326,6 +1379,7 @@ function M.init(c)
 				pysayta(m)
 				local d = C.data(m)
 				d.hyppy = nil
+				d.persoona = nil
 				C.peru(d.kaannosTw)
 				if not alkuCF[m] then alkuCF[m] = r.CFrame end
 				r.CFrame = alkuCF[m]
@@ -1360,7 +1414,8 @@ function M.init(c)
 		end
 	end)
 
-	C.parametrit({ "nopeus", "kesto", "looppi", "animnopeus", "animaatio", "lahelle", "hajonta", "maasto", "reitinhaku", "pehmea", "kavelytyyli", "taso", "kohde", "asento",
+	M.hyppaa=hyppaa
+	C.parametrit({ "kaaret", "askelNopeus", "nopeus", "kesto", "looppi", "animnopeus", "animaatio", "lahelle", "hajonta", "maasto", "reitinhaku", "pehmea", "kavelytyyli", "taso", "kohde", "asento",
 		"poly", "isku", "voima", "paikalleen", "kasi", "siirto", "esine", "lapinakyvyys", "valahdys", "maara", "sade", "muoto", "vali",
 		"kohti", "siemen", "piilotapohja", "hajontakulma", "tyyli", "vari", "paikka", "tauko" })
 
