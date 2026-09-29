@@ -772,6 +772,13 @@ function E.tarkista(kohtaus, hiljaa)
 			if not ok then v("tarkistusvirhe: " .. tostring(err)) end
 		end
 	end
+	if C.Kamera and C.Kamera.tarkistaKamerat then
+		C.Kamera.tarkistaKamerat(function(s)
+			virheet += 1
+			table.insert(viestit, s)
+			if not hiljaa then warn(s) end
+		end)
+	end
 	-- aloitaMustasta (oletus päällä): kuva pysyy mustana, kunnes häivytys avaa sen
 	local as = kohtaus and kohtaus.asetukset
 	if as and as.aloitaMustasta ~= false and #lista > 0 then
