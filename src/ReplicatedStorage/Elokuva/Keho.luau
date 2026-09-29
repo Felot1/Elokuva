@@ -902,7 +902,18 @@ end
 
 local function irrota(m, ev)
 	for o, p in pairs(pitelyt) do
-		if p.m == m and (ev.irrota == true or o.Name == ev.irrota) then pitelyt[o] = nil end
+		if p.m == m and (ev.irrota == true or o.Name == ev.irrota) then
+			if C.Lavaste then
+				C.Lavaste.snap(o)
+				if ev.piilota then C.Lavaste.nakyvyys(o, false, ev.kesto) end
+			end
+			if ev.valo == false then
+				for _, valo in ipairs(o:GetDescendants()) do
+					if valo:IsA("Light") then valo.Enabled = false end
+				end
+			end
+			pitelyt[o] = nil
+		end
 	end
 end
 
@@ -1269,7 +1280,9 @@ function M.init(c)
 	C.rekisteroiHahmo("ragdoll", function(m, ev) ragdoll(m, ev) end)
 	C.rekisteroiHahmo("pitele", function(m, ev) pitele(m, ev) end)
 	C.rekisteroiHahmo("ota", function(m, ev) ota(m, ev) end)
-	C.rekisteroiHahmo("irrota", function(m, ev) irrota(m, ev) end)
+	-- piilota on tällä rivillä esineen parametri, ei hahmon päätoiminto.
+	C.rekisteroiHahmo("irrota", function(m, ev) irrota(m, ev) end, { prio = 10 })
+	C.parametrit({ "valo", "piilota" })
 	C.rekisteroiHahmo("heita", function(m, ev) heita(m, ev) end)
 	C.rekisteroiHahmo("hohto", function(m, ev) hohto(m, ev) end)
 	C.rekisteroiHahmo("muunnu", function(m, ev) muunnu(m, ev) end)

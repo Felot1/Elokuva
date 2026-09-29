@@ -98,6 +98,8 @@ Komborivin omat toiminnot ja lisät suoritetaan samalla ajalla: esimerkiksi `{ t
 `kombo = "nimi"` (+ parametrit): vineboom, isku, jumpscare, dramaattinen (kesto), pysaytyskuva (kesto), meemiloppu (emoji, kesto), oof, paljastus, voitto (hahmo), muutos (hahmo), nolo (hahmo), vauhti (kesto), kauhu_paljastus, kaatuminen (hahmo, isku, voima). Uusi kombo = Kirjasto.KOMBOT-lista ({dt=0, ...}, parametri "$nimi|oletus").
 
 ## Lavasteosat
+`{ t = 3, hahmo = "Kettu", irrota = true, piilota = true, valo = false }` irrottaa ja piilottaa pidellyt esineet sekä sammuttaa niiden Light-valot. Hahmo jää näkyviin. `irrota = "EsineenNimi"` rajaa toiminnon yhteen esineeseen; `valo = false` toimii myös ilman piilotusta. Pelkkä `irrota = true` säilyttää aiemman käytöksen. Uudelleenkäynnistys palauttaa lavaste-esineet ja valojen alkuperäiset tilat.
+
 `osa = "Nimi"` + `nayta/piilota (kesto)`, `palauta`, `vari, kesto`, `kierra = astetta/s, akseli, kesto`, `skaala (+looppi)`, `liiku = Vector3, kesto`, `kaanna = astetta`, `ravista = s`, `pudota = true`, `heita = kohde|Vector3, voima` | `kyltti = "Nimi", teksti` | `valot = "Nimi"` + `valkkyy = s | sammuta | sytyta | vari | palauta`. Attribuutti Piilossa = true piilottaa osan alussa.
 
 ## Nimetyt poosit (Kirjasto.POOSIT; `_v` = peilattu vasemmalle kädelle)

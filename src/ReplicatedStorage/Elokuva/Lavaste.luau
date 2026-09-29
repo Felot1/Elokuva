@@ -60,8 +60,8 @@ local function palautaOsat()
 			if s.pivot then o:PivotTo(s.pivot) end
 			for p, v in pairs(s.varit) do if p.Parent then p.Color = v[1] p.Material = v[2] end end
 			for l, v in pairs(s.tekstit) do if l.Parent then l.Text = v end end
-			for l, v in pairs(s.valot) do if l.Parent then l.Color = v[1] l.Brightness = v[2] l.Enabled = v[3] end end
 			osaNakyvyys(o, true)
+			for l, v in pairs(s.valot) do if l.Parent then l.Color = v[1] l.Brightness = v[2] l.Enabled = v[3] end end
 		end
 	end
 	for _, d in ipairs(workspace:GetDescendants()) do

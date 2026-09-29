@@ -127,6 +127,8 @@ L({
 	{ t = 39.55, valvonta = false },
 	{ t = 39.55, filtteri = false, kesto = 0 },
 	{ t = 39.6, hahmo = "Max", ota = false },
+	-- Esine pois näkyvistä valoineen (hahmo pysyy näkyvissä):
+	-- { t = 39.6, hahmo = "Max", irrota = true, piilota = true, valo = false },
 	-- elävä kamera (asetuksissa) ja kahden hahmon kosketus
 	{ t = 39.8, hahmo = "Max2_1", kavele = "Max", lahelle = 3 },
 	{ t = 39.8, hahmo = "Max2_1", poosi = false },
