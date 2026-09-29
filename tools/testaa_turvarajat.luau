@@ -164,4 +164,36 @@ eq(#observed,2,"näkyvyyseste ja kasvojen suunta raportoidaan erikseen")
 workspace.Raycast=function(_,p,d) return math.abs(p.X)>1 and {Instance=solid} or nil end
 eq(Keho.este(vec(),vec(0,0,-10),0,{}),nil,"keskisäde mahtuu kasvin ohi")
 eq(Keho.este(vec(),vec(0,0,-10),0,{},1.5),solid,"hahmon leveys paljastaa kasviin osuvan reitin")
+local seat=part("Tuoli_Istuin",0,vec(1.49,1.5,0))
+seat.GetAttribute=function() return nil end
+near(Keho.istuimenEtaisyys(seat,vec(0,3,0)),1.49,"istuin alle 1,5 nastan päässä kelpaa")
+eq(Keho.istuimenEtaisyys(seat,vec(-0.01,3,0)),nil,"tasan 1,5 nastaa ei sovita viereiseen tuoliin")
+eq(Keho.istuimenEtaisyys(seat,vec(0,8,0)),nil,"eri kerroksen istuinta ei valita")
+seat.Name="Betonipalkki"
+eq(Keho.istuimenEtaisyys(seat,vec(0,3,0)),nil,"satunnainen tukiosa ei ole nimetty istuin")
+
+C.aika=function() return 1 end
+C.Kamera.nakyvaOsuma=function() return nil end
+local prop=part("Lamppu",0,vec(0,0,-8))
+prop.Parent=true
+prop.LocalTransparencyModifier=0
+prop.GetPivot=function() return frame(prop.Position) end
+prop.GetDescendants=function() return {{IsA=function(_,n) return n=="Light" end,Enabled=true}} end
+Q.irrotettu(prop,{})
+eq(#Q.jatkuvuus(),0,"irrotuskuva ei ole myöhempi otos")
+callbacks.leikkaus({})
+local continuation=Q.jatkuvuus()
+eq(#continuation,1,"irrotettu esine havaitaan myöhemmässä kuvassa")
+eq(continuation[1]:find("valo on päällä",1,true)~=nil,true,"päälle jäänyt valo nimetään")
+prop.Position=vec(1,0,-8)
+eq(Q.jatkuvuus()[1]:find("eri paikassa",1,true)~=nil,true,"näkyvän rekvisiitan siirtymä havaitaan")
+Q.nostettu(prop)
+eq(#Q.jatkuvuus(),0,"uudelleen käteen otettu esine poistuu irrotusseurannasta")
+Q.irrotettu(prop,{piilota=true})
+eq(#Q.jatkuvuus(),0,"piilotettua irrotusta ei seurata")
+local hidden=part("Piilo_A",1,vec(0,0,-8))
+folders.Pisteet={GetDescendants=function() return {hidden} end}
+eq(#Q.jatkuvuus(),1,"näkyvä piilopiste varoittaa vaikka marker on läpinäkyvä")
+C.Kamera.nakyvaOsuma=function() return {Instance=solid} end
+eq(#Q.jatkuvuus(),0,"seinän takainen piilopiste ei varoita")
 print("Turvarajat OK ("..count.." tarkistusta)")

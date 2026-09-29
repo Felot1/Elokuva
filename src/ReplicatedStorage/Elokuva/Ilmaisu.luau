@@ -1129,6 +1129,9 @@ function M.init(c)
 		end
 		-- ennakointi = true: pieni vastaliike ennen poosia ja ylilyönti perään (Back InOut)
 		local kesto = ev.kesto or (ev.ennakointi and 0.35) or 0.2
+		if type(ev.poosi)=="string" and ev.poosi:sub(1,5)=="istuu" and C.Keho then
+			C.Keho.sovitaIstuminen(m,ev,nimi,kesto)
+		end
 		if ev.pohja then s.pohja, s.pohjaNimi = nil, nil end
 		if ev.ennakko then
 			-- anticipation: lyhyt vastaliike (painuu ja kerää voimaa) ennen varsinaista poosia

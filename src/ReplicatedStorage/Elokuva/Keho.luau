@@ -466,6 +466,41 @@ local function istuinPaikka(m, osa, asento, look)
 end
 M.istuinPaikka = istuinPaikka
 
+function M.istuimenEtaisyys(osa, paikka)
+	if not osa:IsA("BasePart") or osa.Transparency >= 0.95 then return nil end
+	local nimi = osa.Name:lower()
+	if not (osa:IsA("Seat") or osa:IsA("VehicleSeat") or nimi:find("istuin",1,true)
+		or osa:GetAttribute("ElokuvaIstuin") == true) then return nil end
+	local ero = osa.Position - paikka
+	local d = Vector3.new(ero.X,0,ero.Z).Magnitude
+	return d < 1.5 and math.abs(ero.Y) < 4 and d or nil
+end
+
+-- Pelkkä istumapoosi saa lähellä olevan nimetyn istuimen saman FK-sovituksen kuin istu.
+function M.sovitaIstuminen(m, ev, asento, kesto)
+	if ev.automaattiIstuin == false or ev.pohja == false or C.asetukset.automaattiIstuin == false then return end
+	local r = C.juuri(m)
+	if not r then return end
+	local osa, paras = nil, math.huge
+	local pisteet, kamerat = C.kansio("Pisteet"), C.kansio("Kamerat")
+	for _, o in ipairs(workspace:GetDescendants()) do
+		if (pisteet and o:IsDescendantOf(pisteet)) or (kamerat and o:IsDescendantOf(kamerat)) then continue end
+		local d = M.istuimenEtaisyys(o,r.Position)
+		if d and d < paras and not o:IsDescendantOf(m) then osa,paras=o,d end
+	end
+	if not osa then return end
+	local look = osa.CFrame.LookVector * Vector3.new(1,0,1)
+	if look.Magnitude < 0.01 then return end
+	local ok, paikka = pcall(istuinPaikka,m,osa,asento,look.Unit)
+	if not ok then warn("Elokuva VAROITUS: automaattinen istuinsovitus: " .. tostring(paikka)) return end
+	pysayta(m)
+	local d, alku = C.data(m), r.CFrame
+	d.istuin = {vierus=r.Position,y=r.Position.Y,osa=osa}
+	local loppu = CFrame.lookAt(paikka,paikka+look.Unit)
+	d.asentoTw = C.tween(function(e) if r.Parent then r.CFrame=alku:Lerp(loppu,e) end end,
+		0,1,kesto or 0.2,"Sine",Enum.EasingDirection.InOut)
+end
+
 local function asetu(m, ev, i, n, T)
 	pysayta(m)
 	local r = C.juuri(m)
@@ -896,6 +931,7 @@ local function pitele(m, ev)
 	if kahva and kahva:IsA("Attachment") then offset = kahva.WorldCFrame:ToObjectSpace(o:GetPivot()) end
 	if typeof(ev.siirto) == "CFrame" then offset = ev.siirto * offset end
 	pitelyt[o] = { grip = grip, offset = offset, m = m }
+	if C.Kuvatarkastus then C.Kuvatarkastus.nostettu(o) end
 end
 
 -- ota = "muki": luo Kirjasto.ESINEET-esineen käteen (ota = false poistaa hahmon luodut esineet)
@@ -960,6 +996,7 @@ local function irrota(m, ev)
 				end
 			end
 			pitelyt[o] = nil
+			if C.Kuvatarkastus then C.Kuvatarkastus.irrotettu(o,ev) end
 		end
 	end
 end

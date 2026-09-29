@@ -1,5 +1,9 @@
 -- Demo: Elokuva v4 -ominaisuudet (testikohtaus LastLoop-lavasteella). Toimii myös esimerkkinä uusista komennoista.
 local t = {}
+-- Lähellä nimettyä Istuin-osaa pelkkä poosi="istuu_rento" sovittaa lantion istuimeen.
+-- { t = 4, hahmo = "Max", poosi = "istuu_rento", kesto = 0.4 },
+-- { t = 8, hahmo = "Max", irrota = true, valo = false }, -- myöhempien kuvien jatkuvuusraportti
+-- Tarkoituksella taustalle jäävä rekvisiitta: irrota=true, jatkuvuus=false.
 -- Kameraosan aiotut hahmot: { t = 4, kamera = "K_Kaksi", kuvakohteet = { "Max", "Commuter" } },
 -- Client-attribuutit: ElokuvaKuvasarja=true + ElokuvaUudelleen; seuraava otos: ElokuvaKuvasarjaSeuraava=true.
 -- Ääneen sidottu osio: asetukset.merkit = { Locked = 14.53 }

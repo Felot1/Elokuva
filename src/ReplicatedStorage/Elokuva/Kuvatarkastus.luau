@@ -2,6 +2,59 @@
 local M = {}
 local C
 local nykyinen, raportti, ilmeet, numero = nil, {}, {}, 0
+local irrotetut = {}
+
+function M.nostettu(o) irrotetut[o] = nil end
+function M.irrotettu(o,ev)
+	irrotetut[o] = not ev.piilota and ev.jatkuvuus ~= false
+		and {paikka=o:GetPivot().Position,kuva=numero,aika=C.aika()} or nil
+end
+
+function M.nakyvaPiste(p,ohita)
+	local x,y = M.projisoi(p,C.cam.CFrame,C.cam.FieldOfView)
+	return x ~= nil and math.abs(x) <= 1 and math.abs(y) <= 1
+		and not C.Kamera.nakyvaOsuma(C.cam.CFrame.Position,p-C.cam.CFrame.Position,ohita or {})
+end
+
+function M.jatkuvuus()
+	local rivit = {}
+	if C.asetukset.jatkuvuus == false then return rivit end
+	for o,d in pairs(irrotetut) do
+		if not o.Parent then irrotetut[o]=nil continue end
+		if numero <= d.kuva then continue end
+		local osat = o:IsA("BasePart") and {o} or o:GetDescendants()
+		local nakyy, valo = false,false
+		for _,p in ipairs(osat) do
+			if p:IsA("BasePart") and p.Transparency < 0.95 and p.LocalTransparencyModifier < 0.95
+				and M.nakyvaPiste(p.Position,{o}) then nakyy=true end
+		end
+		for _,p in ipairs(o:GetDescendants()) do if p:IsA("Light") and p.Enabled then valo=true end end
+		if nakyy then
+			local ero=(o:GetPivot().Position-d.paikka).Magnitude
+			table.insert(rivit,("irrotettu %s (%.2f s) näkyy myöhemmässä kuvassa%s%s"):format(o.Name,d.aika,
+				ero>0.5 and (" eri paikassa, siirtymä %.2f nastaa"):format(ero) or "",
+				valo and "; valo on päällä" or ""))
+		end
+	end
+	local pisteet=C.kansio("Pisteet")
+	local hahmot=C.kansio("Hahmot")
+	for _,p in ipairs(pisteet and pisteet:GetDescendants() or {}) do
+		if not p:IsA("BasePart") or p.Name:sub(1,5)~="Piilo" then continue end
+		if M.nakyvaPiste(p.Position,{pisteet}) then table.insert(rivit,"piilopiste " .. p.Name .. " on kameran näkyvyydessä") end
+		for _,m in ipairs(hahmot and hahmot:GetChildren() or {}) do
+			local r,head=C.juuri(m),m:FindFirstChild("Head")
+			if r and head then
+				local ero=r.Position-p.Position
+				if Vector3.new(ero.X,0,ero.Z).Magnitude < 1.5 and math.abs(ero.Y)<8
+					and head.Transparency<0.95 and head.LocalTransparencyModifier<0.95
+					and M.nakyvaPiste(head.Position,{m}) then
+					table.insert(rivit,m.Name .. " odottaa pisteessä " .. p.Name .. " mutta näkyy kuvassa")
+				end
+			end
+		end
+	end
+	return rivit
+end
 
 function M.projisoi(piste, cf, fov)
 	local p = cf:PointToObjectSpace(piste)
@@ -72,6 +125,7 @@ local function julkaise(otos, lyhyt)
 	if otos.tehty then return end
 	otos.tehty = true
 	local rivit, nimet, arvio = M.tarkista(otos.ev)
+	for _,s in ipairs(M.jatkuvuus()) do table.insert(rivit,s) end
 	if lyhyt then table.insert(rivit,"seuraava leikkaus tuli ennen 0.3 s tarkistushetkeä") end
 	local nimi = type(otos.ev.kamera)=="string" and otos.ev.kamera or "suhteutettu/seuranta"
 	local huomio = #rivit > 0 and table.concat(rivit,"; ") or "OK"
@@ -99,7 +153,7 @@ end
 
 function M.init(c)
 	C=c
-	C.parametrit({"kuvakohteet"})
+	C.parametrit({"kuvakohteet","jatkuvuus","automaattiIstuin"})
 	C.tarkistaja(function(ev,v)
 		if ev.kuvakohteet ~= nil then
 			for _,nimi in ipairs(type(ev.kuvakohteet)=="table" and ev.kuvakohteet or {ev.kuvakohteet}) do
@@ -138,6 +192,7 @@ function M.init(c)
 	end)
 	C.kun("palauta",function()
 		nykyinen,raportti,ilmeet,numero=nil,{},{},0
+		irrotetut={}
 		for _,n in ipairs({"ElokuvaKuvaraportti","ElokuvaKuvaNumero","ElokuvaKuvaAika","ElokuvaKuvasarjaSeuraava","ElokuvaKuvasarjaValmis"}) do
 			workspace:SetAttribute(n,nil)
 		end
