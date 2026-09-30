@@ -1068,11 +1068,11 @@ function M.init(c)
 				local ed = kerrokset[j]
 				if not ed then continue end
 				if key == "vartalo" or key == "paa" then
-					local rajattu, yli = M.rajaaKierto(j.Transform, rad(100))
+					local s = tilat[m]
+					local katse = key == "paa" and s and s.kw > 0.001
+					local rajattu, yli = M.rajaaKierto(j.Transform, rad(katse and 110 or 100))
 					if yli then
 						j.Transform = rajattu
-						local s = tilat[m]
-						local katse = key == "paa" and s and s.kw > 0.001
 						if not katse and not nivelVaroitukset[j] then
 							nivelVaroitukset[j] = true
 							warn(("Elokuva VAROITUS: %s / %s ylitti 100 astetta; kulma rajattiin suunta säilyttäen"):format(m.Name, NIVELET[key]))
