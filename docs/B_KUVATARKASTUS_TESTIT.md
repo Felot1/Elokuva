@@ -79,4 +79,19 @@ Paikalliset testit kattavat kuvasarjan kellon/jonon, lyhyet otokset, projektion,
 | B_Kuvat-kopio: lisää kamera B_Pari ja kuvakohteet={"V1_A"} t=9; ilme edelleen t=3 | 9.3 s raportissa ei ole vanhan ilmeen suuntavaroitusta. Siirrä ilme t=8: varoitus tulee. Siirrä ilme t=7.9: ei tule. |
 | B_Kuvat 0.3 s | V1_B osittain peitossa; tallenna kuva sekä keskisäteen ja neljän kasvosäteen osumat. Kun seinä peittää kaikki viisi pistettä, tulos on päätä peittää. |
 | B_Kuvat Edit, t=6 reitti | B_Kasvi havaitaan myös keskilinjan ja reunasäteen välissä. Siirrä kasvin keskikohta testissä sivusuunnassa 0.7 nastaan: varoitus säilyy. Näyteväli on enintään 0.2 nastaa, joten tätä ohuempi este voi edelleen jäädä väliin. |
-| Mall Edit-reitit, ajossa 16.27 ja 48.5 s | Reitinhaku=true: suoran reitin havainnot sisältävät tekstin "reitinhaku kiertää todennäköisesti". Reitinhaku=false: tätä varausta ei ole. Mittaa todelliset osumat edelleen GetPartsInPartilla; aiemmat Vartija/Pylvas42- ja Johtaja/Kasvi1_Ruukku-osumat ovat erillisiä ajonaikaisia havaintoja. |
+| Mall Edit-reitit, ajossa 16.27 ja 48.5 s | Tarkistus käyttää ajon samaa PFS-polkua. Esteetön kierto ei varoita; leikkaava polku tai puuttuva polku varoittaa. Mittaa todelliset osumat edelleen GetPartsInPartilla. |
+
+## Kolmas Studio-kierros: tarkista laskettu kiertopolku
+
+Synkronoi Keho. Muutokset kohdistuvat B:hen; F sisältää myös E:n saman suunnittelufunktion kautta tekemän kaarisovituksen. Tuotantokohtausta tai lavastetta ei muuteta.
+
+| Kohtaus / aika | Odotettu mittaus |
+|---|---|
+| Mall Edit, T.tarkista("Mall") | Ei enää yleistä "reitinhaku kiertää todennäköisesti" -tekstiä. Jokainen reittivaroitus koskee laskettua polkua tai epäonnistunutta hakua. |
+| Mall: Ostaja1/Kasvi3_Lehvat; Vartija/Koju_Tiski 15.34; Kettu/Puhelimet_Lasi 32.99; Kettu/Koju_Tiski 36.14 | Aiemmista suorien reittien osumista ei varoiteta, kun sama ajossa käytetty kiertopolku on hahmon leveydellä vapaa. |
+| Mall: Johtaja/Kasvi1_Ruukku, rivi 48.10 s | Leikkaava laskettu polku varoittaa; ilmoitus ei lupaa kiertoa. Vertaa GetPartsInPart-osumaan 48.48–48.58 s. |
+| Mall: Vartija/Pylvas42_-1 16.27 s | Säilytä ajonaikainen yhden ruudun osumamittaus. Vertaa sitä staattisen polun leveystarkistukseen; liikkuvaa lavastetta tarkistus ei ennusta. |
+| B_Kuvat Edit, t=6 | Kapea sivueste löytyy edelleen. Testikopion reitinhaku=false palauttaa suoran reitin tarkistuksen. |
+| Testikopio, päätepiste suljetun seinäringin sisällä | PathfindingServicen epäonnistuminen tuottaa yhden "ei löytänyt polkua" -havainnon samasta osasta. Tarkistus jatkaa muihin riveihin. |
+
+Paikallinen `node tools/testaa_ajoitus.mjs ../luau-bin/luau.exe reitinhaku` ajaa oikean Keho-moduulin rivikäsittelijän ja Edit-tarkistuksen. Se vertaa PFS-agentin parametreja, ComputeAsyncin alku-/loppupisteitä ja polun jokaista välipistettä sekä testaa vapaan, liian kapean ja puuttuvan polun. Palvelutupla ei korvaa Mallin oikean navmeshin uusintatestiä.

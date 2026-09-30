@@ -75,11 +75,12 @@ local function poisPohjasta(m)
 	d.valvontaIstuin = nil
 end
 
-local function reitti(m, kohteet, ev, i, n)
+local function reitti(m, kohteet, ev, i, n, alku)
 	local r = C.juuri(m)
+	alku = alku or r.Position
 	if type(kohteet) ~= "table" then kohteet = { kohteet } end
-	local y = r.Position.Y
-	local lista, prev, matka = {}, r.Position, 0
+	local y = alku.Y
+	local lista, prev, matka = {}, alku, 0
 	for j, k in ipairs(kohteet) do
 		local p = haeKohde(k)
 		if not p then error("reitti: '" .. tostring(k) .. "' ei löydy") end
@@ -157,7 +158,8 @@ function M.tarkistaReitit(lista, varoita)
 		local ev=x.ev
 		local kohde=ev.siirra or ev.kavele or ev.juokse
 		if x.ohita or not kohde or not ev.hahmo then continue end
-		for _,m in ipairs(C.hahmot(ev.hahmo)) do
+		local hahmot=C.hahmot(ev.hahmo)
+		for i,m in ipairs(hahmot) do
 			local r=C.juuri(m)
 			if not r then continue end
 			local _,jalat=C.hahmonMitat(m)
@@ -165,28 +167,39 @@ function M.tarkistaReitit(lista, varoita)
 			local torso=m:FindFirstChild("UpperTorso")
 			local kasi=m:FindFirstChild("RightUpperArm")
 			local leveys=(torso and torso.Size.X/2 or 1)+(kasi and kasi.Size.X or 0.5)
-			for _,k in ipairs(type(kohde)=="table" and kohde or {kohde}) do
-				local p=C.paikka(k)
-				if not p then continue end
-				local y=C.lattia(prev+Vector3.new(0,2,0),ohitettavat()) or jalat
-				if not ev.siirra then
-					local osa=este(prev,p,y,params,leveys)
-					if osa then
-						local d=Vector3.new(p.X-prev.X,0,p.Z-prev.Z)
-						local sivu=d.Magnitude>0.1 and d.Unit:Cross(Vector3.yAxis) or Vector3.xAxis
-						local ehdotus
-						for _,merkki in ipairs({1,-1}) do
-							local e=Vector3.new(osa.Position.X,y,osa.Position.Z)+sivu*merkki*(osa.Size.Magnitude/2+leveys+0.5)
-							local lattia=C.lattia(e+Vector3.new(0,4,0),ohitettavat())
-							if lattia and not este(prev,e,y,params,leveys) and not este(e,p,lattia,params,leveys) then ehdotus=e break end
-						end
-						local ohje=ehdotus and ("; kokeile välipistettä Vector3.new(%.2f, %.2f, %.2f)"):format(ehdotus.X,ehdotus.Y,ehdotus.Z)
-							or "; yhdelle kiertopisteelle ei löytynyt vapaata reittiä, lisää useampi välipiste"
-						local arvio = C.asetukset.reitinhaku ~= false and ev.reitinhaku ~= false
-							and "; reitinhaku kiertää todennäköisesti (suoran reitin ennakkoarvio)" or ""
-						varoita(("t=%.2f %s: suora reitti hahmon leveydellä leikkaa osan %s%s%s"):format(ev.t or 0,m.Name,osa:GetFullName(),arvio,ohje))
-					end
+			if ev.siirra then
+				local p=haeKohde(kohde)
+				if p then
+					local lattia=C.lattia(p+Vector3.new(0,2,0),ohitettavat())
+					sijainnit[m]=Vector3.new(p.X,lattia and lattia+r.Position.Y-jalat or prev.Y,p.Z)
 				end
+				continue
+			end
+			local y=C.lattia(prev+Vector3.new(0,2,0),ohitettavat()) or jalat
+			local kaytaHakua=C.asetukset.reitinhaku ~= false and ev.reitinhaku ~= false
+			local ilmoitetut={}
+			local function havainto(osa,a,b,eiPolkua)
+				if ilmoitetut[osa] then return end
+				ilmoitetut[osa]=true
+				local d=Vector3.new(b.X-a.X,0,b.Z-a.Z)
+				local sivu=d.Magnitude>0.1 and d.Unit:Cross(Vector3.yAxis) or Vector3.xAxis
+				local ehdotus
+				for _,merkki in ipairs({1,-1}) do
+					local e=Vector3.new(osa.Position.X,y,osa.Position.Z)+sivu*merkki*(osa.Size.Magnitude/2+leveys+0.5)
+					local lattia=C.lattia(e+Vector3.new(0,4,0),ohitettavat())
+					if lattia and not este(a,e,y,params,leveys) and not este(e,b,lattia,params,leveys) then ehdotus=e break end
+				end
+				local ohje=ehdotus and ("; kokeile välipistettä Vector3.new(%.2f, %.2f, %.2f)"):format(ehdotus.X,ehdotus.Y,ehdotus.Z)
+					or "; lisää useampi välipiste"
+				local syy=eiPolkua and "reitinhaku ei löytänyt polkua osan ohi: "
+					or (kaytaHakua and "reitinhaun polku" or "suora reitti").." leikkaa hahmon leveydellä osan "
+				varoita(("t=%.2f %s: %s%s%s"):format(ev.t or 0,m.Name,syy,osa:GetFullName(),ohje))
+			end
+			local polku=M.suunnitteleReitti(m,kohde,ev,i,#hahmot,{alku=prev,jalat=y,
+				virhe=function(osa,a,b) havainto(osa,a,b,true) end})
+			for _,p in ipairs(polku) do
+				local osa=este(prev,p,y,params,leveys)
+				if osa then havainto(osa,prev,p,false) end
 				prev=p
 			end
 			sijainnit[m]=prev
@@ -195,10 +208,12 @@ function M.tarkistaReitit(lista, varoita)
 end
 
 -- korvaa esteen läpi kulkevat välit kiertoreitillä (PathfindingService); varoittaa, jos kiertoa ei löydy
-local function kierra(m, lista, y)
+local function kierra(m, lista, y, opt)
+	opt=opt or {}
 	local _, jalat = C.hahmonMitat(m)
+	jalat=opt.jalat or jalat
 	local params = esteParams()
-	local uusi, prev, muutettu = {}, C.juuri(m).Position, false
+	local uusi, prev, muutettu = {}, opt.alku or C.juuri(m).Position, false
 	for _, p in ipairs(lista) do
 		local osa = este(prev, p, jalat, params)
 		if osa then
@@ -215,7 +230,8 @@ local function kierra(m, lista, y)
 				uusi[#uusi] = p
 				muutettu = true
 			else
-				warn(("Elokuva-tarkistus t=%.1f: %s kävelee osan %s läpi eikä kiertoreittiä löytynyt – lisää välipiste"):format(C.aika(), m.Name, osa:GetFullName()))
+				if opt.virhe then opt.virhe(osa,prev,p)
+				else warn(("Elokuva-tarkistus t=%.1f: %s kävelee osan %s läpi eikä kiertoreittiä löytynyt – lisää välipiste"):format(C.aika(), m.Name, osa:GetFullName())) end
 				table.insert(uusi, p)
 			end
 		else
@@ -225,6 +241,21 @@ local function kierra(m, lista, y)
 	end
 	if not muutettu then return lista end
 	return uusi
+end
+
+-- Sama kohteen sovitus, agentti ja välipisteet Edit-tarkistuksessa ja ajossa.
+function M.suunnitteleReitti(m,kohteet,ev,i,n,opt)
+	opt=opt or {}
+	local alku=opt.alku or C.juuri(m).Position
+	local lista,matka,y=reitti(m,kohteet,ev,i,n,alku)
+	if matka<0.05 then return lista,matka,y end
+	if C.asetukset.reitinhaku ~= false and ev.reitinhaku ~= false then lista=kierra(m,lista,y,opt) end
+	-- Liikkeen mahdollinen kaarisovitus kuuluu myös tarkistettavaan lopulliseen polkuun.
+	if M.reitinKaaret then lista=M.reitinKaaret(m,lista,ev,alku,opt.jalat) end
+	matka=0
+	local prev=alku
+	for _,p in ipairs(lista) do matka+=(p-prev).Magnitude prev=p end
+	return lista,matka,y
 end
 
 -- valmis = kutsutaan perillä (ei, jos liike keskeytyy)
@@ -258,40 +289,28 @@ function M.pehmennaReitti(alku,lista,sade,hyvaksy)
 	return out
 end
 
+function M.reitinKaaret(m,lista,ev,alku,jalat)
+	if ev.kaaret == false or C.asetukset.kaaret == false or #lista<=1 then return lista end
+	if jalat==nil then local _,f=C.hahmonMitat(m) jalat=f end
+	local torso=m:FindFirstChild("UpperTorso")
+	local leveys=(torso and torso.Size.X/2 or 1)+0.5
+	local params=esteParams()
+	return M.pehmennaReitti(alku,lista,tonumber(ev.kaaret) or 1.2,function(a,b)
+		return not este(a,b,jalat,params,leveys)
+	end)
+end
+
 local function liiku(m, kohteet, perusnopeus, ev, animNimi, i, n, valmis)
 	local r = C.juuri(m)
 	if not r then error(m.Name .. ": HumanoidRootPart puuttuu") end
-	local lista, matka, y = reitti(m, kohteet, ev, i, n)
+	local oma = C.ajoId
+	local lista, matka, y = M.suunnitteleReitti(m, kohteet, ev, i, n)
+	if oma ~= C.ajoId then return end
 	if matka < 0.05 then
 		if valmis then task.spawn(valmis) end
 		return
 	end
-	if C.asetukset.reitinhaku ~= false and ev.reitinhaku ~= false then
-		local oma = C.ajoId
-		local uusi = kierra(m, lista, y)
-		if oma ~= C.ajoId then return end
-		if uusi ~= lista then
-			lista, matka = uusi, 0
-			local prev = r.Position
-			for _, p in ipairs(lista) do
-				matka += (p - prev).Magnitude
-				prev = p
-			end
-		end
-	end
 	local kt = ev.kavelytyyli and C.K.KAVELYTYYLIT[ev.kavelytyyli]
-	if ev.kaaret ~= false and C.asetukset.kaaret ~= false and #lista>1 then
-		local _,jalat=C.hahmonMitat(m)
-		local torso=m:FindFirstChild("UpperTorso")
-		local leveys=(torso and torso.Size.X/2 or 1)+0.5
-		local params=esteParams()
-		lista=M.pehmennaReitti(r.Position,lista,tonumber(ev.kaaret) or 1.2,function(a,b)
-			return not este(a,b,jalat,params,leveys)
-		end)
-		matka=0
-		local prev=r.Position
-		for _,p in ipairs(lista) do matka+=(p-prev).Magnitude prev=p end
-	end
 	if ev.kavelytyyli and not kt then error("tuntematon kävelytyyli: " .. tostring(ev.kavelytyyli)) end
 	local nop = ev.kesto and (matka / math.max(ev.kesto,0.001)) or (ev.nopeus or perusnopeus * (kt and kt[2] or 1))
 	local d = C.data(m)
@@ -328,8 +347,10 @@ local function paivitaLiikkeet(dts)
 					kerroin = math.min(1, kerroin)
 				end
 				local jaljella = L.nop * dts * kerroin
+				local aikaTaynna=false
 				if L.kesto then
 					local osuus=math.clamp((C.aika()-L.alku)/math.max(L.kesto,0.001),0,1)
+					aikaTaynna=osuus>=1
 					jaljella=math.max(0,L.matka*(L.pehmea and M.matkaOsuus(osuus) or osuus)-L.kuljettu)
 				end
 				local budjetti=jaljella
@@ -349,6 +370,12 @@ local function paivitaLiikkeet(dts)
 				end
 				local kulku=budjetti-jaljella
 				L.kuljettu+=kulku
+				-- Pyöristysjäännös ei saa jättää määräaikaista liikettä ja sen elettä päälle.
+				if aikaTaynna then
+					local loppu=L.pisteet[#L.pisteet]
+					pos=Vector3.new(loppu.X,pos.Y,loppu.Z)
+					L.i=#L.pisteet+1
+				end
 				if L.anim and dts>0 then C.animNopeus(m,L.anim,kulku/dts/L.jako) end
 				d.liikeNopeus=dts>0 and kulku/dts or 0
 				if L.suunta and dts > 0 then

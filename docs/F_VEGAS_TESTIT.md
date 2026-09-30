@@ -54,6 +54,18 @@ VEGAS ei salli kaikkia päällekkäisiä merkkejä samassa kohdassa. Tuonti yhdi
 
 ## Paikallinen tarkistus
 
+## B:n ja E:n korjausten uusintatesti F-haarassa
+
+CSV- ja VEGAS-toteutus säilyvät samoina. Synkronoi uusi Keho ja aja näiden ohjeiden kolmas Studio-kierros myös F-kärjellä:
+
+| Kohtaus / aika | Odotettu mittaus |
+|---|---|
+| [E_Paniikki_Uusinta](E_ILMEET_LIIKKEET_TESTIT.md), 18–21.3 s | Keston 1.5 s jälkeen liike=nil. Testi-LocalScript mittaa molemmat olat <30° liikkeen loppu+0.3 s ja varmistaa, etteivät kädet nouse uudelleen ennen loppu+1.8 s. |
+| [Mall-reitit](B_KUVATARKASTUS_TESTIT.md), Edit; ajossa 16.27 ja 48.48–48.58 s | Tarkistus käyttää ajon PFS-polkua ja E:n kaaria. Esteettömistä kierroista ei varoiteta; leikkaava tai puuttuva polku varoittaa. |
+| F_Aanet 1.125–11.125 s | CSV:n ajat, kestot ja vihjeet vastaavat edelleen tämän ohjeen ensimmäistä taulukkoa. |
+
+## Paikallinen tarkistus
+
 `powershell -File tools/vegas/testaa.ps1` kääntää molemmat skriptit asennettua ScriptPortal.Vegas.dll:ää vasten ja ajaa 21 parseritarkistusta ilman Vegas-projektia. `-VegasDll` vaihtaa asennuspolun. Testit kattavat muun muassa 0.5/0.501-rajan, Unicode-tekstit, CSV-lainaukset, Label-tekstit, alkusiirron ja virheelliset tiedot. Kohtausajan CSV-vienti testataan Luau-ajoitustesteissä.
 
 Tässä ympäristössä käännös ja parserit on ajettu VEGAS Pro 23:n todellista DLL:ää vasten. VEGASin käyttöliittymän tuontia, aikajanamerkkien näyttämistä ja Ctrl+Z:tä ei ole ajettu. Claude testaa Studio-osan; VEGAS-kohdat varmistetaan asennetussa ohjelmassa ennen yhdistämistä.

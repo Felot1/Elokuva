@@ -409,6 +409,56 @@ handlers.ele(mover,{ele="uusi"})
 md.liike=nil
 hooks.paivitys(1/60)
 eq(releaseDuration,nil,"uusi ele ei peruunnu vanhan juoksun päättyessä")
+-- Oikea juoksu ja Ilmaisun päivitys yhdessä: liike-tilaa ei nollata testistä.
+local ilmePaivitys=hooks.paivitys
+Keho.init(moveC)
+local liikePaivitys=hooks.paivitys
+workspace.Raycast=function() return nil end
+moveC.laatu=function() return 2 end
+moveC.tyyli=function(t) return t end
+moveC.suunta=function(s,o) return s or o end
+moveC.viive=function(s,fn) table.insert(queued,{aika=moveTime+s,fn=fn}) end
+local vapautusAika,vapautukset
+I.vapauta=function(m,kesto)
+	vapautusAika=moveTime vapautukset+=1 releaseDuration=kesto originalRelease(m,kesto)
+end
+for _,pehmea in ipairs({true,false}) do
+	for _,delta in ipairs({0.1,0.7,1.234567,3.31,8.713}) do
+		queued={} poseCalls=0 releaseDuration=nil vapautusAika=nil vapautukset=0
+		moveTime=18
+		root.CFrame=frame(vec(1.2345,1003,2.71828))
+		local kohde=vec(-1.5+delta,1003,0.1)
+		moveC.etsi=function() return kohde end
+		handlers.juokse(mover,{juokse="kauppakeskus_A",kesto=1.5,pehmea=pehmea},1,1,1)
+		local tehty=0
+		md.liike.valmis=function() tehty+=1 end
+		moveTime=18.01
+		handlers.ele(mover,{ele="paniikkijuoksu"})
+		local pysahtyneenKutsut
+		for frameN=1,198 do
+			moveTime=18+frameN/60
+			-- Ytimen järjestys: viiveet, Keho, Ilmaisu.
+			local due=queued queued={}
+			for _,job in ipairs(due) do
+				if job.aika<=moveTime then job.fn() else table.insert(queued,job) end
+			end
+			liikePaivitys(1/60) ilmePaivitys(1/60)
+			if frameN==89 then eq(md.liike~=nil,true,"juoksu ei pääty ennen kestoaan") end
+			if frameN==108 then
+				eq(md.liike,nil,"desimaalireitin liike poistuu ilman testin nollausta")
+				near((root.Position-kohde).Magnitude,0,"päätepiste saavutetaan")
+				eq(poseCalls>3,true,"paniikkisilmukka ehti pyöriä juoksun aikana")
+				eq(vapautusAika~=nil and vapautusAika<=19.5+1/60,true,"liikeEle-koukku laukeaa heti")
+				near(releaseDuration,0.2,"laatu 2 vapauttaa eleen 0.2 sekunnissa")
+				pysahtyneenKutsut=poseCalls
+			end
+		end
+		eq(poseCalls,pysahtyneenKutsut,"paniikkipoosit eivät jatku 19.8–21.3 s")
+		eq(vapautukset,1,"ele vapautetaan kerran")
+		eq(tehty,1,"perillä-kutsu tapahtuu kerran")
+		eq(md.liikeNopeus,0,"päättynyt juoksu ei jätä nopeutta päälle")
+	end
+end
 I.poosi,I.vapauta=originalPose,originalRelease
 workspace.Raycast=function(_,p) return math.abs(p.X-0.7)<0.11 and {Instance=solid} or nil end
 eq(Keho.este(vec(),vec(0,0,-10),0,{},1.5),solid,"kapea este vanhojen kolmen säteen välissä havaitaan")
