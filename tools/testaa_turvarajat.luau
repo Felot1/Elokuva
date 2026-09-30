@@ -19,6 +19,8 @@ function V.__div(a,b) return a*(1/b) end
 function V:Dot(b) return self.X*b.X+self.Y*b.Y+self.Z*b.Z end
 function V:Cross(b) return vec(self.Y*b.Z-self.Z*b.Y,self.Z*b.X-self.X*b.Z,self.X*b.Y-self.Y*b.X) end
 local Vector3 = { new=vec, zero=vec(), yAxis=vec(0,1,0) }
+local Vector2={new=function(x,y) return {Magnitude=math.sqrt(x*x+y*y)} end}
+local task={defer=function(fn) fn() end,spawn=function(fn) fn() end}
 local CF = {}; CF.__index = CF
 local function frame(p, axis, angle)
 	return setmetatable({ Position=p or vec(), axis=axis or vec(0,1,0), angle=angle or 0,
@@ -31,6 +33,10 @@ function CF.__mul(a,b)
 end
 function CF.__add(a,b) return frame(a.Position+b,a.axis,a.angle) end
 function CF:PointToObjectSpace(p) return p-self.Position end
+function CF:VectorToObjectSpace(v) return v end
+function CF:VectorToWorldSpace(v) return v end
+function CF:Lerp(b,t) return frame(self.Position+(b.Position-self.Position)*t,self.axis,self.angle+(b.angle-self.angle)*t) end
+CF.__index=function(self,k) if k=="Rotation" then return frame(vec(),self.axis,self.angle) end return CF[k] end
 local CFrame = { new=function(x,y,z) return frame(type(x)=="table" and x or vec(x,y,z)) end,
 	fromAxisAngle=function(axis,angle) return frame(vec(),axis,angle) end,
 	lookAt=function(p,target) local cf=frame(p) cf.LookVector=(target-p).Unit return cf end }
@@ -239,6 +245,7 @@ eq(I.klassinenIlme(classic,"suru"),false,"puuttuva decal-kartta ei esitä toimiv
 I.palautaKlassiset()
 eq(decal.Texture,"alku","uudelleenkäynnistys palauttaa alkuperäisen kasvon")
 local LP=(function()
+	local print=function() end
 -- LAVASTEPAKETTI
 end)()
 local markers={}
@@ -282,6 +289,177 @@ eq(markers.kauppakeskus_K_Laaja,first,"toistuva pakettiluonti käyttää samoja 
 blocked=true
 LP.rakenna(packageT,"kauppakeskus",{paikka=vec(0,1000,0)})
 eq(first.attributes.ElokuvaGeometriaOK,false,"umpikujaa ei merkitä tarkistetuksi kameraksi")
+local curve=Keho.pehmennaReitti(vec(),{vec(0,0,-5),vec(5,0,-5)},1,function() return true end)
+eq(#curve>2,true,"kulmaan syntyy pehmeä kaari")
+near((curve[#curve]-vec(5,0,-5)).Magnitude,0,"kaari säilyttää päätepisteen")
+local stoppedCurve=Keho.pehmennaReitti(vec(),{vec(0,0,-5),vec(5,0,-5)},1,function() return false end)
+eq(#stoppedCurve,2,"esteellinen kaari hylätään")
+near(Keho.matkaOsuus(0),0,"lähtö ei siirry")
+near(Keho.matkaOsuus(1),1,"aikaan sidottu liike päättyy tarkasti")
+near(Keho.matkaOsuus(0.5),0.5,"matkan puoliväli")
+local faceValues={JawDrop=0.5,LeftInnerBrowRaiser=0.9,LeftEyeClosed=0.3}
+local enhanced=I.vahvistaIlme(faceValues,true)
+near(enhanced.JawDrop,0.7,"lasit vahvistavat suuta")
+near(enhanced.LeftInnerBrowRaiser,1,"kulmakarvat rajautuvat arvoon yksi")
+near(enhanced.LeftEyeClosed,0.3,"lasit eivät muuta silmien sulkemista")
+near(faceValues.JawDrop,0.5,"vahvistus ei muuta kirjaston ilmedataa")
+eq(I.vaihe("Anna")~=I.vaihe("Emma"),true,"samanpituiset nimet saavat eri idle-vaiheen")
+
+local moveTime=0
+local root=setmetatable({CFrame=frame(),Size=vec(2,2,1)}, {__index=function(t,k) if k=="Position" then return t.CFrame.Position end end})
+local mover={Name="Kavelytesti",Parent=true,root=root,FindFirstChild=function() return nil end}
+local md={}
+local handlers,hooks={},{}
+local moveC={asetukset={reitinhaku=false},K={KAVELYTYYLIT={}},hahmoData={[mover]=md},
+	kun=function(n,fn) hooks[n]=fn end,parametrit=function() end,rekisteroi=function() end,tarkistaja=function() end,
+	rekisteroiHahmo=function(n,fn) handlers[n]=fn end,juuri=function(m) return m.root end,data=function() return md end,
+	etsi=function() return vec(10,0,0) end,paikka=function(p) return p end,hahmo=function() end,peru=function() end,
+	aika=function() return moveTime end,hahmonMitat=function() return 5.5,0 end,
+	soita=function() return {Stop=function() end} end,animNopeus=function(_,_,v) md.testinopeus=v end}
+Enum.AnimationPriority={Movement=1}
+Keho.init(moveC)
+handlers.kavele(mover,{kavele="Loppu",kesto=2,askelNopeus=10},1,1,1)
+moveTime=0.5 hooks.paivitys(0.5)
+near(root.Position.X,1.5625,"pehmeä lähtö noudattaa kestoa")
+near(md.testinopeus,1.5625/0.5/10,"askeltahti seuraa toteutunutta lähtönopeutta")
+moveTime=1 hooks.paivitys(0.5)
+near(root.Position.X,5,"kävely matkan puolivälissä")
+moveTime=2 hooks.paivitys(1)
+near(root.Position.X,10,"kävely saavuttaa päätepisteen annetussa kestossa")
+eq(md.liike,nil,"valmis kävely vapauttaa liikkeen")
+moveC.tween=function(fn,_,b) fn(b) return {} end
+moveC.kansio=function() return nil end
+I.init(moveC)
+local weld={C1=frame(),Parent=true,IsA=function(_,n) return n=="Weld" end}
+local glasses={Name="Sunglasses",IsA=function(_,n) return n=="Accessory" end,GetAttribute=function() end,
+	FindFirstChild=function() return {FindFirstChild=function() return weld end} end}
+local wearer={Name="Kettu",GetChildren=function() return {glasses} end}
+I.lasitAlas(wearer,0.3)
+near(weld.C1.Position.Y,-0.22,"lasit liukuvat alas")
+I.lasitAlas(wearer,0.3)
+near(weld.C1.Position.Y,-0.22,"lasit_alas ei kumuloi siirtymää")
+hooks.palauta()
+near(weld.C1.Position.Y,0,"R palauttaa lasit")
+
+local rigidHandle={CFrame=frame()}
+local attachment={Name="FaceCenterAttachment",CFrame=frame(vec(),vec(1,0,0),0.3),Parent=rigidHandle}
+local headAttachment={CFrame=frame(),Parent={}}
+local rc={Attachment0=attachment,Attachment1=headAttachment,IsA=function(_,n) return n=="RigidConstraint" end}
+rigidHandle.FindFirstChild=function(_,n) return n=="AccessoryRigidConstraint" and rc or nil end
+rigidHandle.FindFirstChildOfClass=function() return rc end
+local rigidGlasses={Name="Black Sunglasses",IsA=glasses.IsA,GetAttribute=glasses.GetAttribute,
+	FindFirstChild=function() return rigidHandle end}
+local rigidWearer={Name="Kettu",GetChildren=function() return {rigidGlasses} end,
+	FindFirstChild=function() return {CFrame=frame()} end}
+I.lasitAlas(rigidWearer,0.3)
+near(attachment.CFrame.Position.Y,0.22,"RigidConstraintin oma attachment nousee: Handle laskee")
+near(attachment.CFrame.Position.Z,0.08,"lasien kiinnityssiirtymä tuo lasit eteen")
+near(attachment.CFrame.angle,0.3,"kiinnityksen alkuperäinen kierto säilyy")
+I.lasitAlas(rigidWearer,0.3)
+near(attachment.CFrame.Position.Y,0.22,"RigidConstraintin toinen kutsu ei kumuloi")
+hooks.palauta()
+near(attachment.CFrame.Position.Y,0,"R palauttaa Handlen attachmentin")
+rc.Attachment0,rc.Attachment1=headAttachment,attachment
+I.lasitAlas(rigidWearer,0.3)
+near(attachment.CFrame.Position.Y,0.22,"myös Attachment1 voi olla Handlen kiinnitys")
+near(headAttachment.CFrame.Position.Y,0,"pään oma attachment säilyy")
+hooks.palauta()
+
+Enum.EasingDirection={Out=1,InOut=2}
+moveC.laatu=function() return 1 end
+moveC.Keho={pysayta=function() md.liike=nil end}
+moveC.K.ELEET={jahmettyy={erikois="jahmettyy"},
+	paniikkijuoksu={pituus=0.3,looppi=true,liikkeessa=true,{0,"paniikki_a",0.14},{0.15,"paniikki_b",0.14}},
+	uusi={pituus=0.3,{0,"uusi",0.1}}}
+local idle={Parent=nil,IsPlaying=true,Speed=1}
+local scale=1
+md.nopeudet={[idle]=1}
+moveC.animNopeus=function(_,t,n) md.nopeudet[t]=n t.Speed=n*scale end
+handlers.ele(mover,{ele="jahmettyy"})
+near(idle.Speed,0,"jahmettyy pysäyttää Parent=nil-idlen")
+handlers.ele(mover,{ele=false})
+near(idle.Speed,1,"ele=false palauttaa Parent=nil-idlen nopeuden")
+near(md.nopeudet[idle],1,"myös kellon käyttämä nopeus palautuu")
+handlers.ele(mover,{ele="jahmettyy"})
+handlers.ele(mover,{ele="jahmettyy"})
+scale=0.5
+handlers.ele(mover,{ele=false})
+near(idle.Speed,0.5,"toistuva jäädytys vapautuu nykyiseen kelloskaalaan")
+handlers.ele(mover,{ele="jahmettyy"})
+hooks.palauta()
+near(md.nopeudet[idle],1,"R vapauttaa myös jäädytetyn raidan")
+
+local queued, poseCalls, releaseDuration = {},0,nil
+moveC.viive=function(_,fn) table.insert(queued,fn) end
+local originalPose,originalRelease=I.poosi,I.vapauta
+I.poosi=function() poseCalls+=1 end
+I.vapauta=function(m,kesto) releaseDuration=kesto originalRelease(m,kesto) end
+md.liike={}
+handlers.ele(mover,{ele="paniikkijuoksu"})
+queued[1]()
+eq(poseCalls,1,"paniikkiele alkaa liikkeessä")
+md.liike=nil
+hooks.paivitys(1/60)
+near(releaseDuration,0.2,"paniikkiele vapautuu ensimmäisellä päivityksellä 0.2 sekunnissa")
+for i=2,#queued do queued[i]() end
+eq(poseCalls,1,"vanhat jonossa olevat paniikkipoosit eivät palauta käsiä ylös")
+queued={} releaseDuration=nil md.liike={}
+handlers.ele(mover,{ele="paniikkijuoksu"})
+handlers.ele(mover,{ele="uusi"})
+md.liike=nil
+hooks.paivitys(1/60)
+eq(releaseDuration,nil,"uusi ele ei peruunnu vanhan juoksun päättyessä")
+-- Oikea juoksu ja Ilmaisun päivitys yhdessä: liike-tilaa ei nollata testistä.
+local ilmePaivitys=hooks.paivitys
+Keho.init(moveC)
+local liikePaivitys=hooks.paivitys
+workspace.Raycast=function() return nil end
+moveC.laatu=function() return 2 end
+moveC.tyyli=function(t) return t end
+moveC.suunta=function(s,o) return s or o end
+moveC.viive=function(s,fn) table.insert(queued,{aika=moveTime+s,fn=fn}) end
+local vapautusAika,vapautukset
+I.vapauta=function(m,kesto)
+	vapautusAika=moveTime vapautukset+=1 releaseDuration=kesto originalRelease(m,kesto)
+end
+for _,pehmea in ipairs({true,false}) do
+	for _,delta in ipairs({0.1,0.7,1.234567,3.31,8.713}) do
+		queued={} poseCalls=0 releaseDuration=nil vapautusAika=nil vapautukset=0
+		moveTime=18
+		root.CFrame=frame(vec(1.2345,1003,2.71828))
+		local kohde=vec(-1.5+delta,1003,0.1)
+		moveC.etsi=function() return kohde end
+		handlers.juokse(mover,{juokse="kauppakeskus_A",kesto=1.5,pehmea=pehmea},1,1,1)
+		local tehty=0
+		md.liike.valmis=function() tehty+=1 end
+		moveTime=18.01
+		handlers.ele(mover,{ele="paniikkijuoksu"})
+		local pysahtyneenKutsut
+		for frameN=1,198 do
+			moveTime=18+frameN/60
+			-- Ytimen järjestys: viiveet, Keho, Ilmaisu.
+			local due=queued queued={}
+			for _,job in ipairs(due) do
+				if job.aika<=moveTime then job.fn() else table.insert(queued,job) end
+			end
+			liikePaivitys(1/60) ilmePaivitys(1/60)
+			if frameN==89 then eq(md.liike~=nil,true,"juoksu ei pääty ennen kestoaan") end
+			if frameN==108 then
+				eq(md.liike,nil,"desimaalireitin liike poistuu ilman testin nollausta")
+				near((root.Position-kohde).Magnitude,0,"päätepiste saavutetaan")
+				eq(poseCalls>3,true,"paniikkisilmukka ehti pyöriä juoksun aikana")
+				eq(vapautusAika~=nil and vapautusAika<=19.5+1/60,true,"liikeEle-koukku laukeaa heti")
+				near(releaseDuration,0.2,"laatu 2 vapauttaa eleen 0.2 sekunnissa")
+				pysahtyneenKutsut=poseCalls
+			end
+		end
+		eq(poseCalls,pysahtyneenKutsut,"paniikkipoosit eivät jatku 19.8–21.3 s")
+		eq(vapautukset,1,"ele vapautetaan kerran")
+		eq(tehty,1,"perillä-kutsu tapahtuu kerran")
+		eq(md.liikeNopeus,0,"päättynyt juoksu ei jätä nopeutta päälle")
+	end
+end
+I.poosi,I.vapauta=originalPose,originalRelease
 workspace.Raycast=function(_,p) return math.abs(p.X-0.7)<0.11 and {Instance=solid} or nil end
 eq(Keho.este(vec(),vec(0,0,-10),0,{},1.5),solid,"kapea este vanhojen kolmen säteen välissä havaitaan")
 print("Turvarajat OK ("..count.." tarkistusta)")

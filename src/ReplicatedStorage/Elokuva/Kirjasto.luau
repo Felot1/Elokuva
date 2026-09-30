@@ -239,6 +239,19 @@ E.torjuu = { pituus = 0.36, kerrat = 3, loppu = 0.2, { 0, "torjuu_a", 0.16, "Sin
 E.koputtaa = { pituus = 0.3, kerrat = 3, loppu = 0.3, { 0, "koputtaa_a", 0.1 }, { 0.15, "koputtaa_b", 0.12 } }
 E.kirjoittaa = { pituus = 0.24, kerrat = 8, loppu = 0.2, { 0, "kirjoittaa_a", 0.1, "Sine" }, { 0.12, "kirjoittaa_b", 0.1, "Sine" } }
 E.syo = { pituus = 0.9, kerrat = 2, loppu = 0.2, { 0, "syo_suu", 0.25, "Sine", ilme = "tyytyvainen" }, { 0.45, "syo_alas", 0.3, "Sine" } }
+P.aivastus_nousu={vartalo={12,0,0},paa={18,0,0},oKasi={kohde="paa",siirto=V3(0.15,-0.3,-0.65)}}
+P.aivastus_laukaus={vartalo={-28,0,0},paa={-18,0,0},oKasi={kohde="paa",siirto=V3(0.15,-0.3,-0.6)},ilme="silmat_kiinni"}
+P.kurkistus_suora={lantio={0,0,0,dx=0.45},vartalo={0,12,0},paa={0,-12,0}}
+P.kompastus={koko=true,lantio={-12,0,0},vartalo={-35,0,0},paa={25,0,0},oOlka={80,0,15},vOlka={65,0,-15},
+	oLonkka={35,0,0},oPolvi={-45,0,0},vLonkka={-15,0,0},ilme="shokki"}
+E.aivastus={pituus=1.4,kerrat=1,{0,"aivastus_nousu",0.55,"Sine"},{0.65,"aivastus_laukaus",0.08},{0.9,"neutraali_paa",0.3}}
+E.kurkistus={pituus=1,kerrat=1,pida=true,{0,"kurkistus_suora",0.4,"Sine"}}
+E.paniikkijuoksu={pituus=0.3,looppi=true,liikkeessa=true,{0,"paniikki_a",0.14},{0.15,"paniikki_b",0.14}}
+E.syo_silmukka={pituus=0.9,looppi=true,{0,"syo_suu",0.25,"Sine"},{0.45,"syo_alas",0.3,"Sine"}}
+E.sapsahdus_hyppy={pituus=0.6,kerrat=1,hyppy=0.7,{0,"sapsahdys",0.07},{0.4,"kyykky_kevyt",0.12}}
+E.kompastuu={pituus=1,kerrat=1,{0,"kompastus",0.12},{0.35,"kyykky_kevyt",0.2},{0.65,"seisoo",0.3}}
+E.jahmettyy={erikois="jahmettyy"}
+E.lasit_alas={erikois="lasit_alas"}
 E.juo = { kerrat = 1, loppu = 0.3, { 0, "syo_alas", 0.2 }, { 0.25, "juo", 0.35, "Sine", ilme = "silmat_kiinni" }, { 1.2, "syo_alas", 0.3 } }
 E.raapii_paata = { pituus = 0.3, kerrat = 4, loppu = 0.2, { 0, "raapii_paata_a", 0.14, "Sine", ilme = "hammentynyt" }, { 0.15, "raapii_paata_b", 0.14, "Sine" } }
 E.hengastyy = { pituus = 0.7, kerrat = 3, loppu = 0.4, { 0, "hengastyy_a", 0.3, "Sine", ilme = "vasynyt" }, { 0.35, "hengastyy_b", 0.3, "Sine" } }
@@ -741,6 +754,10 @@ K.ROOLIT = {
 	paahenkilo={pohja="Kettu"}, kettu={pohja="Kettu"},
 	vartija={pohja="Vartija"}, opettaja={pohja="Opettaja"},
 	aiti={pohja="Aiti"}, johtaja={pohja="Johtaja",klassinen=true},
+}
+K.PERSOONAT = {
+	hermostunut={tahti=1.8,liike=1.4,katse=1.5},
+	rento={tahti=0.65,liike=0.75,katse=0.6},
 }
 
 return K

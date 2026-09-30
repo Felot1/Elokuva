@@ -1,5 +1,9 @@
 -- Demo: Elokuva v4 -ominaisuudet (testikohtaus LastLoop-lavasteella). Toimii myös esimerkkinä uusista komennoista.
 local t = {}
+-- Eloisuus: { t=0, hahmo="Max", persoona="hermostunut" },
+-- { t=1, hahmo="Max", ele="aivastus" }, { t=3, hahmo="Max", ele="lasit_alas" },
+-- { t=4, hahmo="Max", kavele={"Alku","Juliste_Eteen"}, kaaret=1.2, kesto=3 },
+-- { t=8, hahmo="Max", ele="syo_silmukka" }, { t=10, hahmo="Max", ele=false },
 -- Uuden videon pohja Editissä: T.lavastepaketti("kauppakeskus", {paikka=Vector3.new(0,0,0)})
 -- T.hahmoLavasteeseen("Kettu","paahenkilo"); T.hahmoLavasteeseen("Vartija","vartija")
 -- { t=0, kamera="kauppakeskus_K_Laaja", kuvakohteet={"Kettu","Vartija"} },
