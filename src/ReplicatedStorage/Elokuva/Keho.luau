@@ -1113,7 +1113,8 @@ local function osatSisalla(cf, koko, muoto)
 	pcall(function() op.RespectCanCollide = true end)
 	local tulos = {}
 	for _, p in ipairs(workspace:GetPartsInPart(testiOsa, op)) do
-		if p.Transparency < 0.95 and p ~= testiOsa and not p:IsDescendantOf(C.cam) then table.insert(tulos, p) end
+		if p.Transparency < 0.95 and p.LocalTransparencyModifier < 0.95
+			and p ~= testiOsa and not p:IsDescendantOf(C.cam) then table.insert(tulos, p) end
 	end
 	return tulos
 end
