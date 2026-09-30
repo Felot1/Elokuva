@@ -23,17 +23,17 @@ local ISA_PAINAA = { oOlka = { 58, 0, 8 }, oKyynar = { 42, 0, 0 } }
 
 return {
 	asetukset = {
-		pystyruutu = true, kellonaika = 20, aloitaMustasta = false, fov = 70, idle = true, kasivara = 0.2,
+		pystyruutu = true, automaattinen = 1, kellonaika = 20, aloitaMustasta = false, fov = 70, idle = true, kasivara = 0.2,
 		otsikko = "POV: You grabbed the remote first", otsikkotyyli = "tiktok",
 		musiikki = nil, rapytys = true, huulet = false,
-		merkit = { Nappaus = 0.85, Valtikka = 1.75, Isa = 3.2, Istuu = 6.2, Painallus = 8.6, Kaatuu = 9.0,
+		merkit = { Nappaus = 0.85, Valtikka = 1.75, Isa = 3.2, Istuu = 6.5, Painallus = 8.6, Kaatuu = 9.0,
 			IsaPainaa = 12.85, Sarja = 14.2, Loppu = 18.4 },
 	},
 	tapahtumat = {
 		-- alkuasemat
 		{ t = 0, hahmo = "Kettu", siirra = "P_Kettu_Alku" },
 		{ t = 0, hahmo = "Isa", siirra = "P_Isa_Alku" },
-		{ t = 0.05, hahmo = "Isa", istu = "Sohva/Istuin1", kesto = 0.4, nopeus = 12 },
+		{ t = 0.02, hahmo = "Isa", poosi = "istuu_rento", kesto = 0.01 },
 
 		-- 1: pöytä ylhäältä, käsi nappaa hopeisen
 		{ t = 0, kamera = "K_Poyta", kuvakohteet = { "Kettu" } },
@@ -64,8 +64,8 @@ return {
 
 		-- 4: Kettu astelee nojatuoliin kuin valtaistuimelle
 		{ t = 4.6, kamera = "K_Kulku", kuvakohteet = { "Kettu" } },
-		{ t = 4.6, hahmo = "Kettu", kavele = "P_Kettu_Kierto", kesto = 0.75, kavelytyyli = "ylpea" },
-		{ t = 5.35, hahmo = "Kettu", istu = "Nojatuoli/Istuin", kesto = 0.55, nopeus = 7 },
+		{ t = 4.6, hahmo = "Kettu", kavele = { "P_Kettu_Kierto", "P_Kettu_Kaari", "P_Tuoli_Edessa" }, kesto = 1.35, kavelytyyli = "ylpea" },
+		{ t = 5.95, hahmo = "Kettu", istu = "Nojatuoli/Istuin", kesto = 0.45 },
 		{ t = "@Istuu", hahmo = "Kettu", poosi = VALTAISTUIN, kesto = 0.35, ilme = "omahyvainen" },
 		{ t = 4.6, aaniVihje = "Ylpeät askeleet matolla", aaniHaku = "footsteps on carpet", kesto = 1.6 },
 		{ t = "@Istuu-0.2", aaniVihje = "Istuu nahkanojatuoliin", aaniHaku = "leather armchair sit", kesto = 0.4 },
