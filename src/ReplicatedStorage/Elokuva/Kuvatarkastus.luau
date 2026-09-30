@@ -55,6 +55,7 @@ function M.jatkuvuus()
 	end
 	return rivit
 end
+local aktiiviset = {}
 
 function M.projisoi(piste, cf, fov)
 	local p = cf:PointToObjectSpace(piste)
@@ -83,12 +84,13 @@ local function kohteet(ev)
 	local nimet = ev.kuvakohteet or k.kohde or ev.seuraa or ev.kiertaa or ev.katso
 	local lista = nimet and C.hahmot(nimet) or {}
 	if #lista > 0 then return lista, false end
-	-- Nimetty kamera ei kerro tarkoitettua kohdetta. Ehdota kahta lähintä kuvasuunnan hahmoa.
+	-- Taustahahmoa ei päätellä pääkohteeksi ilman viimeisen kahden sekunnin hahmoriviä.
 	local ehdokkaat = {}
 	local fo = C.kansio("Hahmot")
 	for _, m in ipairs(fo and fo:GetChildren() or {}) do
 		local head = m:FindFirstChild("Head")
-		if head and head.Transparency < 0.5 and head.LocalTransparencyModifier < 0.5 then
+		if aktiiviset[m] and C.aika() - aktiiviset[m] <= 2
+			and head and head.Transparency < 0.5 and head.LocalTransparencyModifier < 0.5 then
 			local p = C.cam.CFrame:PointToObjectSpace(head.Position)
 			if p.Z < -0.1 and p.Magnitude < 60 then
 				table.insert(ehdokkaat, { m=m, pisteet=math.abs(p.X/-p.Z) + math.abs(p.Y/-p.Z) + p.Magnitude*0.01 })
@@ -100,7 +102,8 @@ local function kohteet(ev)
 	return lista, true
 end
 
-function M.tarkista(ev)
+function M.tarkista(ev, alku)
+	alku = alku or (nykyinen and nykyinen.alku) or C.aika()
 	local rivit, nimet = {}, {}
 	local lista, arvio = kohteet(ev)
 	for _, m in ipairs(lista) do
@@ -111,9 +114,21 @@ function M.tarkista(ev)
 		if not sisalla then table.insert(rivit,m.Name .. ": pää rajautuu 9:16-kuvan ulkopuolelle")
 		elseif reuna then table.insert(rivit,m.Name .. ": pää on 9:16-kuvan reunassa") end
 		local suunta = head.Position-C.cam.CFrame.Position
-		local osuma = C.Kamera.nakyvaOsuma(C.cam.CFrame.Position,suunta,{m})
-		if osuma then table.insert(rivit,m.Name .. ": päätä peittää " .. osuma.Instance:GetFullName()) end
-		if ilmeet[m] and suunta.Magnitude > 0.01 and head.CFrame.LookVector:Dot(-suunta.Unit) < 0.2 then
+		local pisteet = { head.Position }
+		for _, x in ipairs({ -0.4, 0.4 }) do
+			for _, y in ipairs({ -0.4, 0.4 }) do
+				table.insert(pisteet, head.CFrame * Vector3.new(x*head.Size.X,y*head.Size.Y,-0.5*head.Size.Z))
+			end
+		end
+		local peitossa, este = 0, nil
+		for _, piste in ipairs(pisteet) do
+			local osuma = C.Kamera.nakyvaOsuma(C.cam.CFrame.Position,piste-C.cam.CFrame.Position,{m})
+			if osuma then peitossa+=1 este=este or osuma.Instance end
+		end
+		if este then
+			table.insert(rivit,m.Name .. (peitossa < #pisteet and ": pää osittain peitossa: " or ": päätä peittää ") .. este:GetFullName())
+		end
+		if ilmeet[m] and ilmeet[m] >= alku-1 and suunta.Magnitude > 0.01 and head.CFrame.LookVector:Dot(-suunta.Unit) < 0.2 then
 			table.insert(rivit,m.Name .. ": ilme ei näy, kasvot ovat poispäin kamerasta")
 		end
 	end
@@ -124,7 +139,7 @@ end
 local function julkaise(otos, lyhyt)
 	if otos.tehty then return end
 	otos.tehty = true
-	local rivit, nimet, arvio = M.tarkista(otos.ev)
+	local rivit, nimet, arvio = M.tarkista(otos.ev,otos.alku)
 	for _,s in ipairs(M.jatkuvuus()) do table.insert(rivit,s) end
 	if lyhyt then table.insert(rivit,"seuraava leikkaus tuli ennen 0.3 s tarkistushetkeä") end
 	local nimi = type(otos.ev.kamera)=="string" and otos.ev.kamera or "suhteutettu/seuranta"
@@ -162,8 +177,11 @@ function M.init(c)
 		end
 	end)
 	C.kun("rivi",function(ev)
-		if ev.ilme ~= nil and ev.hahmo then
-			for _,m in ipairs(C.hahmot(ev.hahmo)) do ilmeet[m] = ev.ilme ~= false and ev.ilme or nil end
+		if ev.hahmo then
+			for _,m in ipairs(C.hahmot(ev.hahmo)) do
+				aktiiviset[m] = C.aika()
+				if ev.ilme ~= nil then ilmeet[m] = ev.ilme ~= false and C.aika() or nil end
+			end
 		end
 	end)
 	C.kun("leikkaus",function(ev)
@@ -193,6 +211,7 @@ function M.init(c)
 	C.kun("palauta",function()
 		nykyinen,raportti,ilmeet,numero=nil,{},{},0
 		irrotetut={}
+		table.clear(aktiiviset)
 		for _,n in ipairs({"ElokuvaKuvaraportti","ElokuvaKuvaNumero","ElokuvaKuvaAika","ElokuvaKuvasarjaSeuraava","ElokuvaKuvasarjaValmis"}) do
 			workspace:SetAttribute(n,nil)
 		end
