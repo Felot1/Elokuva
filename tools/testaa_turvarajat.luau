@@ -10,7 +10,11 @@ local function vec(x, y, z) return setmetatable({ X=x or 0, Y=y or 0, Z=z or 0 }
 function V.__add(a,b) return vec(a.X+b.X,a.Y+b.Y,a.Z+b.Z) end
 function V.__sub(a,b) return vec(a.X-b.X,a.Y-b.Y,a.Z-b.Z) end
 function V.__unm(a) return vec(-a.X,-a.Y,-a.Z) end
-function V.__mul(a,b) if type(a)=="number" then a,b=b,a end return vec(a.X*b,a.Y*b,a.Z*b) end
+function V.__mul(a,b)
+	if type(a)=="number" then a,b=b,a end
+	if type(b)=="table" then return vec(a.X*b.X,a.Y*b.Y,a.Z*b.Z) end
+	return vec(a.X*b,a.Y*b,a.Z*b)
+end
 function V.__div(a,b) return a*(1/b) end
 function V:Dot(b) return self.X*b.X+self.Y*b.Y+self.Z*b.Z end
 function V:Cross(b) return vec(self.Y*b.Z-self.Z*b.Y,self.Z*b.X-self.X*b.Z,self.X*b.Y-self.Y*b.X) end
@@ -29,6 +33,8 @@ function CF.__mul(a,b)
 end
 function CF.__add(a,b) return frame(a.Position+b,a.axis,a.angle) end
 function CF:PointToObjectSpace(p) return p-self.Position end
+function CF:VectorToObjectSpace(v) return v end
+function CF:VectorToWorldSpace(v) return v end
 function CF:Lerp(b,t) return frame(self.Position+(b.Position-self.Position)*t,self.axis,self.angle+(b.angle-self.angle)*t) end
 CF.__index=function(self,k) if k=="Rotation" then return frame(vec(),self.axis,self.angle) end return CF[k] end
 local CFrame = { new=function(x,y,z) return frame(type(x)=="table" and x or vec(x,y,z)) end,
@@ -153,6 +159,8 @@ eq(Q.projisoi(vec(0,0,1),projection,70),nil,"kameran takana oleva pää ei ole k
 head.CFrame=frame(head.Position)
 local actor={Name="A",FindFirstChild=function(_,n) return n=="Head" and head or nil end}
 local callbacks={}
+local shotTime=3
+C.aika=function() return shotTime end
 C.kun=function(n,fn) callbacks[n]=fn end
 C.hahmot=function() return {actor} end
 C.cam.CFrame,C.cam.FieldOfView=projection,70
@@ -165,10 +173,35 @@ eq(observed[1]:find("ilme ei näy",1,true)~=nil,true,"kasvojen suuntavaroitus")
 C.Kamera.nakyvaOsuma=function() return {Instance=solid} end
 observed=Q.tarkista({kuvakohteet={"A"}})
 eq(#observed,2,"näkyvyyseste ja kasvojen suunta raportoidaan erikseen")
+C.Kamera.nakyvaOsuma=function(_,d) return d.X>0.1 and {Instance=solid} or nil end
+observed=Q.tarkista({kuvakohteet={"A"}})
+eq(observed[1]:find("osittain peitossa",1,true)~=nil,true,"vapaa keskipiste ei peitä kasvojen kulmien estettä")
+C.Kamera.nakyvaOsuma=function() return nil end
+shotTime=9.3
+eq(#Q.tarkista({kuvakohteet={"A"}},9),0,"kolmen sekunnin ilme ei varoita yhdeksän sekunnin kuvassa")
+shotTime=8
+callbacks.rivi({hahmo="A",ilme="shokki"})
+shotTime=9.3
+eq(#Q.tarkista({kuvakohteet={"A"}},9),1,"sekunti ennen leikkausta annettu ilme kuuluu otokseen")
+head.Transparency,head.LocalTransparencyModifier=0,0
+local background={Name="Nukke_1",FindFirstChild=function() return head end}
+folders.Hahmot={GetChildren=function() return {actor,background} end}
+local _, inferred=Q.tarkista({},9)
+eq(#inferred,1,"vain äskettäin toiminut hahmo päätellään kohteeksi")
+eq(inferred[1],"A","taustanukke ohitetaan")
+shotTime=10.1
+local _, stale=Q.tarkista({},10)
+eq(#stale,0,"yli kaksi sekuntia vanha hahmorivi ei riitä pääkohteeksi")
 workspace.Raycast=function(_,p,d) return math.abs(p.X)>1 and {Instance=solid} or nil end
 eq(Keho.este(vec(),vec(0,0,-10),0,{}),nil,"keskisäde mahtuu kasvin ohi")
 eq(Keho.este(vec(),vec(0,0,-10),0,{},1.5),solid,"hahmon leveys paljastaa kasviin osuvan reitin")
 local seat=part("Tuoli_Istuin",0,vec(1.49,1.5,0))
+seat.Size=vec(3,0.4,3)
+local exitRight=Keho.istuimenVierus(seat,vec(1.49,3,0),1.5)
+near(exitRight.X-seat.Position.X,3.3,"nousupaikka jättää puolileveyden ja 0.3 nastaa reunan jälkeen")
+near(exitRight.Y,3,"nousupaikka säilyttää seisomakorkeuden")
+local exitLeft=Keho.istuimenVierus(seat,vec(-4,3,0),2)
+near(exitLeft.X-seat.Position.X,-3.8,"leveä hahmo poistuu alkuperäiselle puolelle")
 seat.GetAttribute=function() return nil end
 near(Keho.istuimenEtaisyys(seat,vec(0,3,0)),1.49,"istuin alle 1,5 nastan päässä kelpaa")
 eq(Keho.istuimenEtaisyys(seat,vec(-0.01,3,0)),nil,"tasan 1,5 nastaa ei sovita viereiseen tuoliin")
@@ -227,11 +260,26 @@ local blocked=false
 local packageC={K={LAVASTEPAKETIT={kauppakeskus={0,0}}},kansio=function() return nil end,
 	Kamera={sisalla=function() return blocked and solid or nil end,nakyvaOsuma=function() return nil end,tarkistaKamerat=function() end},
 	Kuvatarkastus={paaKuvassa=function() return true end}}
-workspace.Lavaste={FindFirstChild=function() return {GetDescendants=function() return {} end} end}
+local packageSeat=part("Istuin")
+packageSeat.GetFullName=function() return "Workspace.Lavaste.Lavaste_kauppakeskus.Ruokapiha_Tuoli_1.Istuin" end
+packageSeat.SetAttribute=function() end
+workspace.Lavaste={FindFirstChild=function() return {GetDescendants=function() return {packageSeat} end} end}
+local existingSets={}
+workspace.GetDescendants=function() return existingSets end
 workspace.SetAttribute=function() end
-local packageT={elokuva=function() return {C=packageC} end,valmisLavaste=function() return "valmis" end,
+local lightingOption
+local packageT={elokuva=function() return {C=packageC} end,valmisLavaste=function(_,opt) lightingOption=opt.valaistus return "valmis" end,
 	v3=function(p) return p end,piste=marker,kamera=marker}
 local built=LP.rakenna(packageT,"kauppakeskus",{paikka=vec(0,1000,0)})
+eq(built.istuimet[1],"Lavaste/Lavaste_kauppakeskus/Ruokapiha_Tuoli_1/Istuin","gsub palauttaa yhden istuinpolun insertiin")
+eq(lightingOption,nil,"tyhjä paikka saa oletusvalaistuksen")
+existingSets={{Name="Lavaste_Mall",IsA=function(_,n) return n=="Model" end}}
+local packageOptions={paikka=vec(0,1000,0)}
+LP.rakenna(packageT,"kauppakeskus",packageOptions)
+eq(lightingOption,false,"olemassa oleva videolavaste suojaa valaistuksen")
+eq(packageOptions.valaistus,nil,"kutsujan asetusta ei muuteta")
+LP.rakenna(packageT,"kauppakeskus",{valaistus="yo"})
+eq(lightingOption,"yo","nimetty valaistus on tietoinen valinta")
 eq(#built.kamerat,5,"paketissa viisi kamerakulmaa")
 eq(#built.pisteet,3,"paketissa dialogi ja sisäänkäynti")
 eq(markers.kauppakeskus_K_Laaja.attributes.ElokuvaGeometriaOK,true,"vapaa kamerapaikka hyväksytään")
@@ -292,4 +340,76 @@ I.lasitAlas(wearer,0.3)
 near(weld.C1.Position.Y,-0.22,"lasit_alas ei kumuloi siirtymää")
 hooks.palauta()
 near(weld.C1.Position.Y,0,"R palauttaa lasit")
+
+local rigidHandle={CFrame=frame()}
+local attachment={Name="FaceCenterAttachment",CFrame=frame(vec(),vec(1,0,0),0.3),Parent=rigidHandle}
+local headAttachment={CFrame=frame(),Parent={}}
+local rc={Attachment0=attachment,Attachment1=headAttachment,IsA=function(_,n) return n=="RigidConstraint" end}
+rigidHandle.FindFirstChild=function(_,n) return n=="AccessoryRigidConstraint" and rc or nil end
+rigidHandle.FindFirstChildOfClass=function() return rc end
+local rigidGlasses={Name="Black Sunglasses",IsA=glasses.IsA,GetAttribute=glasses.GetAttribute,
+	FindFirstChild=function() return rigidHandle end}
+local rigidWearer={Name="Kettu",GetChildren=function() return {rigidGlasses} end,
+	FindFirstChild=function() return {CFrame=frame()} end}
+I.lasitAlas(rigidWearer,0.3)
+near(attachment.CFrame.Position.Y,0.22,"RigidConstraintin oma attachment nousee: Handle laskee")
+near(attachment.CFrame.Position.Z,0.08,"lasien kiinnityssiirtymä tuo lasit eteen")
+near(attachment.CFrame.angle,0.3,"kiinnityksen alkuperäinen kierto säilyy")
+I.lasitAlas(rigidWearer,0.3)
+near(attachment.CFrame.Position.Y,0.22,"RigidConstraintin toinen kutsu ei kumuloi")
+hooks.palauta()
+near(attachment.CFrame.Position.Y,0,"R palauttaa Handlen attachmentin")
+rc.Attachment0,rc.Attachment1=headAttachment,attachment
+I.lasitAlas(rigidWearer,0.3)
+near(attachment.CFrame.Position.Y,0.22,"myös Attachment1 voi olla Handlen kiinnitys")
+near(headAttachment.CFrame.Position.Y,0,"pään oma attachment säilyy")
+hooks.palauta()
+
+Enum.EasingDirection={Out=1,InOut=2}
+moveC.laatu=function() return 1 end
+moveC.Keho={pysayta=function() md.liike=nil end}
+moveC.K.ELEET={jahmettyy={erikois="jahmettyy"},
+	paniikkijuoksu={pituus=0.3,looppi=true,liikkeessa=true,{0,"paniikki_a",0.14},{0.15,"paniikki_b",0.14}},
+	uusi={pituus=0.3,{0,"uusi",0.1}}}
+local idle={Parent=nil,IsPlaying=true,Speed=1}
+local scale=1
+md.nopeudet={[idle]=1}
+moveC.animNopeus=function(_,t,n) md.nopeudet[t]=n t.Speed=n*scale end
+handlers.ele(mover,{ele="jahmettyy"})
+near(idle.Speed,0,"jahmettyy pysäyttää Parent=nil-idlen")
+handlers.ele(mover,{ele=false})
+near(idle.Speed,1,"ele=false palauttaa Parent=nil-idlen nopeuden")
+near(md.nopeudet[idle],1,"myös kellon käyttämä nopeus palautuu")
+handlers.ele(mover,{ele="jahmettyy"})
+handlers.ele(mover,{ele="jahmettyy"})
+scale=0.5
+handlers.ele(mover,{ele=false})
+near(idle.Speed,0.5,"toistuva jäädytys vapautuu nykyiseen kelloskaalaan")
+handlers.ele(mover,{ele="jahmettyy"})
+hooks.palauta()
+near(md.nopeudet[idle],1,"R vapauttaa myös jäädytetyn raidan")
+
+local queued, poseCalls, releaseDuration = {},0,nil
+moveC.viive=function(_,fn) table.insert(queued,fn) end
+local originalPose,originalRelease=I.poosi,I.vapauta
+I.poosi=function() poseCalls+=1 end
+I.vapauta=function(m,kesto) releaseDuration=kesto originalRelease(m,kesto) end
+md.liike={}
+handlers.ele(mover,{ele="paniikkijuoksu"})
+queued[1]()
+eq(poseCalls,1,"paniikkiele alkaa liikkeessä")
+md.liike=nil
+hooks.paivitys(1/60)
+near(releaseDuration,0.2,"paniikkiele vapautuu ensimmäisellä päivityksellä 0.2 sekunnissa")
+for i=2,#queued do queued[i]() end
+eq(poseCalls,1,"vanhat jonossa olevat paniikkipoosit eivät palauta käsiä ylös")
+queued={} releaseDuration=nil md.liike={}
+handlers.ele(mover,{ele="paniikkijuoksu"})
+handlers.ele(mover,{ele="uusi"})
+md.liike=nil
+hooks.paivitys(1/60)
+eq(releaseDuration,nil,"uusi ele ei peruunnu vanhan juoksun päättyessä")
+I.poosi,I.vapauta=originalPose,originalRelease
+workspace.Raycast=function(_,p) return math.abs(p.X-0.7)<0.11 and {Instance=solid} or nil end
+eq(Keho.este(vec(),vec(0,0,-10),0,{},1.5),solid,"kapea este vanhojen kolmen säteen välissä havaitaan")
 print("Turvarajat OK ("..count.." tarkistusta)")

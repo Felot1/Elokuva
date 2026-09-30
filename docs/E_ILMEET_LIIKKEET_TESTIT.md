@@ -42,7 +42,7 @@ return T.tarkista("E_Eloisuus")
 | 6–7 s | Kurkistus siirtää vartaloa sivuun, pään roll ei kallistu. Lähikuva pysyy käyttökelpoisena. |
 | 8–9 s | Lasit laskevat noin 0.22 nastaa, toinen kutsu ei laske lisää. Kulmakarvojen ja suun ilme vahvistuu (arvot enintään 1). |
 | 10–13 s | Pehmeä lähtö, pyöristetty kulma ja pysähdys täsmälleen 13 s; askeltahti seuraa nopeutta. Mittaa HumanoidRootPart E_Lopussa. |
-| 14–16.4 s | Juoksussa kädet heiluvat ylhäällä. Juoksu päättyy 16 s, kädet vapautuvat viimeistään seuraavan 0.3 s elejakson jälkeen. |
+| 14–16.3 s | Juoksussa kädet heiluvat ylhäällä. Juoksu päättyy 16 s; eleen paino poistuu 0.2 s vapautuksella heti seuraavasta päivityksestä. Kädet ovat vapaat viimeistään 16.3 s. |
 | 17–17.6 s | Säpsähdyksessä oikea 0.7 nastan juurihyppy ja alastulo. |
 | 19–20.2 s | Kompastuminen pysäyttää etenemisen, horjahdus ja tasapainon palautus. |
 | 21–24 s | Toistuva syömisliike; 24 s katkaisee eikä vanha viive käynnistä uutta kierrosta. |
@@ -50,6 +50,45 @@ return T.tarkista("E_Eloisuus")
 
 Reittiregressio: lisää este kulman sisäpuolelle ja aja uudelleen; esteellinen pehmennys hylätään. `kaaret=false` palauttaa alkuperäiset terävät välipisteet. `pehmea=false` poistaa lähtö-/pysähdyseasingin. Testaa myös hidastus ja kuvasarjan tauko: askelten pitää pysähtyä kohtauskellon mukana. `askelNopeus` on animaation nopeudella 1 etenemä nastaa/s; kalibroi erikoisanimaatio tai poikkeava hahmoskaala, jos jalat edelleen liukuvat. Oletus skaalataan R15-korkeudesta, mutta eri ladattujen animaatioiden askelpituutta ei voi varmistaa ilman Studio-kuvaa.
 
-Lasien tunnistus: Accessory, jonka nimi sisältää lasit/glasses/shades, tai attribuutti ElokuvaLasit=true. Lasku käyttää Handle.AccessoryWeldin C1:tä; epäyhteensopiva lisävaruste tuottaa ilmoituksen. Varsinainen lasimeshin sijainti ja silmien paljastuminen on katsottava kuvasta.
+Lasien tunnistus: Accessory, jonka nimi sisältää lasit/glasses/shades, tai attribuutti ElokuvaLasit=true. Lasku tukee Handle.AccessoryWeldin C1:tä sekä AccessoryRigidConstraintin Handlessa olevaa Attachment0/1-kiinnityspistettä (Ketulla FaceCenterAttachment). Vain Handlen kiinnitystä siirretään, pään attachment säilyy. Varsinainen lasimeshin sijainti ja silmien paljastuminen on katsottava kuvasta.
+
+## Toinen Studio-kierros: kolme regressiomittausta
+
+| Kohtaus / aika | Odotettu mittaus |
+|---|---|
+| E_Eloisuus 7.9 vs 8.5 s, Black Sunglasses | Handlen sijainti pään paikallisessa koordinaatistossa muuttuu noin Y=-0.22, Z=-0.08 nastaa. Handlen FaceCenterAttachment.CFrame muuttuu, pään vastaava attachment ei. Ei AccessoryWeld-varoitusta. |
+| 8.5 vs 9.1 s; sitten R / 0–1 s | Toinen lasit_alas ei lisää siirtymää. R palauttaa attachmentin koko CFramen (sijainti ja kierto) alkuperäiseksi. Toista AccessoryWeld-lasipohjalla: vanha tuki säilyy. |
+| 3.8 / 4.2 / 4.8 / 5.05 / 5.5 / 9.5 / 24.5 s | Animator:GetPlayingAnimationTracks: idle Speed=0 vain 4–5 s. 5.05 s alkaen Speed palautuu 3.8 s lähtöarvoon (laatu=2 voi käyttää hieman eri arvoa kuin 1). TimePosition etenee jälleen. Parent=nil ei estä palautusta. |
+| 16.0–16.3 s | Mittaa RightShoulder.Transform:ToAxisAngle() ja vasen olka PostSimulation-vaiheessa. 16.3 s ei enää 135° paniikkipoosia; sama idle-alue kuin vertailuajossa ilman paniikkijuoksu-riviä (noin 5° toleranssi). 16.5 s ei uutta piikkiä jonoon jääneestä eleestä. |
+| Testikopio: ele=false 15 s tai uusi ele 15 s | Paniikkisilmukka ei palaa myöhemmästä viiveestä. Uutta elettä ei vapauteta vanhan juoksun päättyessä. |
+
+Idle-mittaus Client-Command Barissa, kuvasarja pois ja normaalinopeus. Tämä lukee moottorin soivat raidat suoraan; se ei requirea Elokuvaa toisessa VM:ssä. R käynnistää mittauksen alusta:
+
+```lua
+local ajat={3.8,4.2,4.8,5.05,5.5,9.5,16.3,24.5}
+local i,alkanut=1,false
+local yhteys
+yhteys=game:GetService("RunService").PostSimulation:Connect(function()
+    local t=workspace:GetAttribute("ElokuvaAika") or 0
+    if not alkanut then if t<0.5 then alkanut=true else return end end
+    if t<ajat[i] then return end
+    local m=workspace.Hahmot.V1_A
+    local animator=m:FindFirstChildOfClass("Humanoid"):FindFirstChildOfClass("Animator")
+    for _,track in ipairs(animator:GetPlayingAnimationTracks()) do
+        if track.Priority==Enum.AnimationPriority.Idle then
+            print(("t=%.3f idle=%s Speed=%.4f TimePosition=%.4f Parent=%s"):format(
+                t,track.Animation.AnimationId,track.Speed,track.TimePosition,tostring(track.Parent)))
+        end
+    end
+    local shoulder=m:FindFirstChild("RightShoulder",true)
+    if shoulder then local _,a=shoulder.Transform:ToAxisAngle() print("RightShoulder",math.deg(a)) end
+    i+=1
+    if i>#ajat then yhteys:Disconnect() end
+end)
+workspace:SetAttribute("ElokuvaKuvasarja",false)
+workspace:SetAttribute("ElokuvaUudelleen",os.clock())
+```
+
+Toista jäädytys/vapautus hidastuksella 0.5: vapautetun raidan nopeus on puolet lähtöarvosta. Pysäytetyn kohtauskellon aikana Speed=0 on odotettu, joten älä mittaa vapautusta ElokuvaPysahdy-tauossa.
 
 Paikalliset regressiot: kaaren päätepiste ja estehylkäys, oikean Keho-moduulin etenemä ja askeltahti annetussa kestossa, ilmeen vahvistus ilman datan muuttamista, nimikohtainen vaihe, lasien toistuva lasku ja palautus. Animaatioiden ulkonäkö, eleiden anatomia ja jalan kontakti vaativat Clauden Studio-testin.

@@ -411,7 +411,10 @@ end
 function M.vapautaJahmetys(m)
 	local s=tilat[m]
 	if not s or not s.jahmetys then return end
-	for t,n in pairs(s.jahmetys.nopeudet) do if t.Parent then C.animNopeus(m,t,n) end end
+	-- Animatorin soiva AnimationTrack voi olla Parent=nil. Se ei tarkoita poistettua raitaa.
+	for t,n in pairs(s.jahmetys.nopeudet) do
+		if t.IsPlaying then C.animNopeus(m,t,n) else C.data(m).nopeudet[t]=n end
+	end
 	s.jahmetys=nil
 end
 
@@ -435,16 +438,38 @@ function M.lasitAlas(m,kesto)
 		if not M.onLasit(o) then continue end
 		local handle=o:FindFirstChild("Handle")
 		local w=handle and handle:FindFirstChild("AccessoryWeld")
-		if not w or not w:IsA("Weld") then continue end
+		local kohde, ominaisuus, siirto
+		if w and w:IsA("Weld") then
+			kohde,ominaisuus,siirto=w,"C1",Vector3.new(0,-0.22,-0.08)
+		elseif handle then
+			local rc=handle:FindFirstChild("AccessoryRigidConstraint") or handle:FindFirstChildOfClass("RigidConstraint")
+			if rc and rc:IsA("RigidConstraint") then
+				for i=0,1 do
+					local a=i==0 and rc.Attachment0 or rc.Attachment1
+					if a and a.Parent==handle then kohde,ominaisuus=a,"CFrame" break end
+				end
+				if kohde then
+					local head=m:FindFirstChild("Head")
+					local alas=Vector3.new(0,-0.22,-0.08)
+					-- Handlen liike on oman kiinnityspisteen siirtymälle vastakkainen.
+					siirto=-(head and handle.CFrame:VectorToObjectSpace(head.CFrame:VectorToWorldSpace(alas)) or alas)
+				end
+			end
+		end
+		if not kohde then continue end
 		loytyi=true
-		local tilaL=lasiAlut[w]
-		if not tilaL then tilaL={alku=w.C1} lasiAlut[w]=tilaL end
+		local tilaL=lasiAlut[kohde]
+		if not tilaL then
+			tilaL={alku=kohde[ominaisuus],ominaisuus=ominaisuus,loppu=CFrame.new(siirto)*kohde[ominaisuus]}
+			lasiAlut[kohde]=tilaL
+		end
 		C.peru(tilaL.tw)
-		local alku=w.C1
-		local loppu=CFrame.new(0,-0.22,-0.08)*tilaL.alku
-		tilaL.tw=C.tween(function(e) if w.Parent then w.C1=alku:Lerp(loppu,e) end end,0,1,kesto or 0.35,"Sine")
+		local alku=kohde[ominaisuus]
+		tilaL.tw=C.tween(function(e)
+			if kohde.Parent then kohde[ominaisuus]=alku:Lerp(tilaL.loppu,e) end
+		end,0,1,kesto or 0.35,"Sine")
 	end
-	if not loytyi then warn("Elokuva VAROITUS: lasit_alas: "..m.Name.." tarvitsee lasi-Accessoryn ja AccessoryWeldin") end
+	if not loytyi then warn("Elokuva VAROITUS: lasit_alas: "..m.Name.." tarvitsee lasi-Accessoryn ja Weld- tai RigidConstraint-kiinnityksen") end
 end
 
 function M.ele(m, nimi, ev)
@@ -458,13 +483,13 @@ function M.ele(m, nimi, ev)
 	local s = tila(m)
 	s.eleId = (s.eleId or 0) + 1
 	local oma = s.eleId
+	s.liikeEle = E.liikkeessa and oma or nil
 	local pituus = E.pituus or (((E[#E] and E[#E][1]) or 0) + 0.3)
 	local kerrat = ev.kerrat or (ev.kesto and math.max(1, math.floor(ev.kesto / pituus + 0.5))) or E.kerrat or 1
 	if ev.looppi or (E.looppi and ev.looppi~=false and not ev.kesto and not ev.kerrat) then kerrat = math.huge end
 	local tempo = ev.tempo or 1
 	local function kierros(k)
 		if s.eleId ~= oma then return end
-		if k>1 and E.liikkeessa and not C.data(m).liike then M.vapauta(m,0.2) return end
 		for _, askel in ipairs(E) do
 			C.viive(askel[1] / tempo, function()
 				if s.eleId ~= oma then return end
@@ -512,6 +537,9 @@ end
 
 local function sovellaKatse(m, s, r, dts)
 	local juuri = C.juuri(m)
+	local tw = C.data(m).kaannosTw
+	local kaantyy = tw and not tw.ohi
+	local katseraja = rad(kaantyy and 60 or 110)
 	if juuri and s.katseJuuri then
 		-- Säilytä katseen maailmansuunta vartalon kääntyessä; siloitus jatkuu uudessa juurikehyksessä.
 		local suunta = Vector3.new(-math.sin(s.yaw), 0, -math.cos(s.yaw))
@@ -525,14 +553,14 @@ local function sovellaKatse(m, s, r, dts)
 			katseVaroitukset[m] = true
 			warn("Elokuva: " .. m.Name .. " katsoo yli 120 astetta taakse; katse rajataan 110 asteeseen (käytä tarvittaessa kaanny)")
 		end
-		s.tyaw = math.clamp(tavoiteYaw, -rad(110), rad(110))
+		s.tyaw = math.clamp(tavoiteYaw, -katseraja, katseraja)
 		s.tpitch = tavoitePitch
 	end
 	local k = math.min(1, dts * 12)
 	s.yaw += ((s.tyaw or 0) - s.yaw) * k
 	s.pitch += ((s.tpitch or 0) - s.pitch) * k
 	local yaw, vyaw = math.clamp(s.yaw, -rad(110), rad(110)), 0
-	local raja = rad(70)
+	local raja = rad(kaantyy and 60 or 70)
 	if math.abs(yaw) > raja then
 		vyaw = math.clamp(yaw - raja * math.sign(yaw), -rad(40), rad(40))
 		yaw -= vyaw
@@ -737,7 +765,10 @@ local function elavoita(dts)
 		paat[m] = CFrame.Angles(-nyokkays, ya, ro + kallistus)
 	end
 	for m, s in pairs(tilat) do
-		if s.johto and math.abs(s.johto) > 0.001 then paat[m] = CFrame.Angles(0, s.johto, 0) * (paat[m] or I) end
+		if s.johto and math.abs(s.johto) > 0.001 then
+			-- Katse johtaa jo liikettä; älä lisää sen päälle toista täyttä päänjohtoa.
+			paat[m] = CFrame.Angles(0, s.johto * (1 - s.kw), 0) * (paat[m] or I)
+		end
 	end
 	-- vapaa katse: paikallaan oleva hahmo, jolla ei ole katsetta eikä puhetta, vilkuilee välillä hieman sivuille
 	if C.asetukset.elavoitys ~= false and fo then
@@ -1154,10 +1185,12 @@ function M.init(c)
 				if key == "vartalo" or key == "paa" then
 					local s = tilat[m]
 					local katse = key == "paa" and s and s.kw > 0.001
-					local rajattu, yli = M.rajaaKierto(j.Transform, rad(katse and 110 or 100))
+					local tw = key == "paa" and C.data(m).kaannosTw
+					local kaantyy = tw and not tw.ohi
+					local rajattu, yli = M.rajaaKierto(j.Transform, rad(kaantyy and 60 or katse and 110 or 100))
 					if yli then
 						j.Transform = rajattu
-						if not katse and not nivelVaroitukset[j] then
+						if not katse and not kaantyy and not nivelVaroitukset[j] then
 							nivelVaroitukset[j] = true
 							warn(("Elokuva VAROITUS: %s / %s ylitti 100 astetta; kulma rajattiin suunta säilyttäen"):format(m.Name, NIVELET[key]))
 						end
@@ -1167,13 +1200,25 @@ function M.init(c)
 			end
 		end
 	end)
-	C.kun("paivitys", function(dts) paivitaKasvot(dts) end)
+	C.kun("paivitys", function(dts)
+		for m,s in pairs(tilat) do
+			if s.liikeEle and s.liikeEle ~= s.eleId then s.liikeEle=nil end
+			if s.liikeEle and not C.data(m).liike then
+				s.liikeEle=nil
+				s.eleId+=1 -- Myös jo jonossa olevat paniikkipoosit peruuntuvat.
+				M.vapauta(m,0.2)
+				s.lomitus,s.jatko=nil,false
+			end
+		end
+		paivitaKasvot(dts)
+	end)
 
 	C.kun("palauta", function()
 		palautaKerrokset()
 		table.clear(nivelVaroitukset)
 		table.clear(katseVaroitukset)
 		for m, s in pairs(tilat) do
+			M.vapautaJahmetys(m)
 			C.peru(s.tw)
 			C.peru(s.kwTw)
 			local r = rigit[m]
@@ -1188,7 +1233,7 @@ function M.init(c)
 		end
 		table.clear(kasvot)
 		M.palautaKlassiset()
-		for w,d in pairs(lasiAlut) do C.peru(d.tw) if w.Parent then w.C1=d.alku end end
+		for o,d in pairs(lasiAlut) do C.peru(d.tw) if o.Parent then o[d.ominaisuus]=d.alku end end
 		lasiAlut={}
 		local fo = C.kansio("Hahmot")
 		for _, m in ipairs(fo and fo:GetChildren() or {}) do

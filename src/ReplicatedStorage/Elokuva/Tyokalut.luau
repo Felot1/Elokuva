@@ -2453,12 +2453,23 @@ function T.lavastepaketti(nimi,opt)
 end
 
 -- Roolipohjat valmistellaan kerran ServerStorageen; vaatteet ja lisenssit pysyvät omissa pohjissa.
-function T.hahmoLavasteeseen(nimi,rooli)
+function T.hahmoLavasteeseen(nimi,rooli,opt)
+	if type(rooli) == "table" then opt,rooli=rooli,nil end
+	opt=opt or {}
 	local C=T.elokuva().C
 	rooli=rooli or (nimi=="Kettu" and "paahenkilo" or nimi:lower())
 	if nimi=="Kettu" then rooli="paahenkilo" end
 	if rooli=="äiti" then rooli="aiti" end
 	local spec=assert(C.K.ROOLIT[rooli],"tuntematon rooli: " .. tostring(rooli))
+	local paa=spec.pohja=="Kettu"
+	local kohdenimi=paa and "Kettu" or nimi
+	local hahmot=workspace:FindFirstChild("Hahmot")
+	local vanha=hahmot and hahmot:FindFirstChild(kohdenimi)
+	if vanha and opt.korvaa ~= true then
+		local ohje='hahmo '..kohdenimi..' on jo olemassa; korvaus vaatii T.hahmoLavasteeseen("'..nimi..'","'..rooli..'",{korvaa=true})'
+		print("Ei muutoksia: "..ohje)
+		error(ohje)
+	end
 	local pohjat=assert(SS:FindFirstChild("Hahmopohjat"),"ServerStorage.Hahmopohjat puuttuu")
 	local pohja=assert(pohjat:FindFirstChild(spec.pohja),"Lisää valmis, puettu roolipohja ServerStorage.Hahmopohjat."..spec.pohja)
 	local head=assert(pohja:FindFirstChild("Head"),"roolipohjalta puuttuu Head")
@@ -2467,11 +2478,12 @@ function T.hahmoLavasteeseen(nimi,rooli)
 		"Roolipohja "..spec.pohja.." tarvitsee dynaamisen pään (Head.FaceControls); klassinen rooli tarvitsee ElokuvaIlmeet-kartan")
 	assert(pohja:FindFirstChild("LowerTorso") and pohja:FindFirstChild("HumanoidRootPart"),"Roolipohjan on oltava R15")
 	local paketti=assert(workspace:GetAttribute("ElokuvaLavastepaketti"),"Aja ensin T.lavastepaketti")
-	local paa=spec.pohja=="Kettu"
 	local paikka=assert(kansio("Pisteet"):FindFirstChild(paketti..(paa and "_A" or "_B")),"paketin piste puuttuu")
-	local katso=kansio("Pisteet"):FindFirstChild(paketti..(paa and "_B" or "_A"))
-	local m=T.hahmo(paa and "Kettu" or nimi,spec.pohja,paikka.Position,katso.Position)
+	local katso=assert(kansio("Pisteet"):FindFirstChild(paketti..(paa and "_B" or "_A")),"paketin katsepiste puuttuu")
+	local m=T.hahmo(kohdenimi,spec.pohja,paikka.Position,katso.Position)
 	m:SetAttribute("ElokuvaRooli",rooli)
+	print((vanha and "Korvattu: " or "Luotu: ").."Hahmot/"..kohdenimi.."; pohja: Hahmopohjat/"
+		..spec.pohja.."; rooli: "..rooli.."; piste: "..paikka.Name)
 	return m
 end
 

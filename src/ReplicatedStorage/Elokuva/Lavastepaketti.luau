@@ -2,7 +2,17 @@
 local M = {}
 
 function M.rakenna(T,nimi,opt)
-	opt=opt or {}
+	opt=table.clone(opt or {})
+	assert(opt.valaistus == nil or opt.valaistus == false or type(opt.valaistus) == "string",
+		"valaistus: anna tunnelman nimi tai false")
+	if opt.valaistus == nil then
+		for _,o in ipairs(workspace:GetDescendants()) do
+			if (o:IsA("Folder") or o:IsA("Model")) and o.Name:match("^Lavaste_") then
+				opt.valaistus=false
+				break
+			end
+		end
+	end
 	local C=T.elokuva().C
 	local spec=C.K.LAVASTEPAKETIT[nimi]
 	assert(spec,"tuntematon lavastepaketti: " .. tostring(nimi))
@@ -60,11 +70,13 @@ function M.rakenna(T,nimi,opt)
 	for _,o in ipairs(lavaste:GetDescendants()) do
 		if o:IsA("BasePart") and (o.Name:lower():find("istuin",1,true) or o:IsA("Seat")) then
 			o:SetAttribute("ElokuvaIstuin",true)
-			table.insert(istuimet,o:GetFullName():gsub("^Workspace%.",""):gsub("%.","/"))
+			table.insert(istuimet,(o:GetFullName():gsub("^Workspace%.",""):gsub("%.","/")))
 		end
 	end
 	table.sort(istuimet)
-	local tulos=teksti.."\n"..table.concat(raportti,"\n").."\nIstuimet: "..table.concat(istuimet,", ")
+	local tulos="Luotu/päivitetty: Lavaste_"..nimi.."; pisteet: "..a.Name..", "..b.Name..", "..sisaan.Name
+		.."; kamerat: "..table.concat(kamerat,", ").."\n"..teksti.."\n"..table.concat(raportti,"\n")
+		.."\nIstuimet (ElokuvaIstuin=true): "..table.concat(istuimet,", ")
 	print(tulos)
 	return {nimi=nimi,pisteet={a.Name,b.Name,sisaan.Name},kamerat=kamerat,istuimet=istuimet,raportti=tulos}
 end
