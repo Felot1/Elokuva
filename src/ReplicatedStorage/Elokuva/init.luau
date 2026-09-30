@@ -290,7 +290,7 @@ function C.odota(s, reaali)
 end
 
 ---------------------------------------------------------------- koukut
-local HOOK = { paivitys = {}, kamera = {}, ennenAnimaatiota = {}, esisim = {}, jalkisim = {}, palauta = {}, valmistele = {}, aloita = {}, skaala = {}, esilataa = {} }
+local HOOK = { paivitys = {}, kamera = {}, kuvanJalkeen = {}, leikkaus = {}, rivi = {}, ennenAnimaatiota = {}, esisim = {}, jalkisim = {}, palauta = {}, valmistele = {}, aloita = {}, skaala = {}, esilataa = {} }
 function C.kun(tyyppi, fn)
 	assert(HOOK[tyyppi], "tuntematon koukku " .. tostring(tyyppi))
 	table.insert(HOOK[tyyppi], fn)
@@ -478,6 +478,7 @@ local function valitse(lista, ev)
 end
 
 local function kasittele(ev, id)
+	ajaKoukut(HOOK.rivi,ev)
 	if ev.hahmo ~= nil then
 		local lista = C.hahmot(ev.hahmo)
 		if #lista == 0 then error("hahmoa '" .. tostring(ev.hahmo) .. "' ei löydy kansiosta Hahmot") end
@@ -682,6 +683,7 @@ function C.kameraVaihtui(ev)
 	local jono = leikkausJonot[ev]
 	leikkausJonot[ev] = nil
 	for _, fn in ipairs(jono or {}) do fn() end
+	ajaKoukut(HOOK.leikkaus,ev)
 end
 C.kun("palauta", function()
 	table.clear(leikkausJonot)
@@ -836,6 +838,10 @@ function E.tarkista(kohtaus, hiljaa, tarkistettavat)
 		local ok, err = pcall(C.Kamera.tarkistaKamerat, lista, function(s) kirjaa(s, false) end)
 		if not ok then kirjaa("kameratarkistus epäonnistui: " .. tostring(err), false) end
 	end
+	if C.Keho and C.Keho.tarkistaReitit then
+		local ok, err = pcall(C.Keho.tarkistaReitit, lista, function(s) kirjaa(s,false) end)
+		if not ok then kirjaa("reittitarkistus epäonnistui: " .. tostring(err),false) end
+	end
 	-- aloitaMustasta (oletus päällä): kuva pysyy mustana, kunnes häivytys avaa sen
 	local as = kohtaus and kohtaus.asetukset
 	if as and as.aloitaMustasta ~= false and #lista > 0 then
@@ -873,6 +879,7 @@ local function kaynnista()
 	if #yhteydet > 0 then return end
 	table.insert(yhteydet, RunService.RenderStepped:Connect(function(dt)
 		local dts = dt * kello.skaala
+		if C.Kuvatarkastus then dts = C.Kuvatarkastus.rajaaAskel(dts) end
 		kello.aika += dts
 		local as = C.asetukset
 		if C.esikelaus and kello.aika >= (C.alku or 0) then
@@ -896,6 +903,7 @@ local function kaynnista()
 		end
 		while jonoI <= #jono and (jono[jonoI].ev.t or 0) <= kello.aika do
 			local x = jono[jonoI]
+			if C.Kuvatarkastus and C.Kuvatarkastus.estaaRivin(x.ev) then break end
 			jonoI += 1
 			if x.ohita then continue end
 			local id = C.ajoId
@@ -912,6 +920,7 @@ local function kaynnista()
 		paivitaTweenit(dts, dt)
 		ajaKoukut(HOOK.paivitys, dts, dt)
 		ajaKoukut(HOOK.kamera, dts, dt)
+		ajaKoukut(HOOK.kuvanJalkeen, dts, dt)
 	end))
 	table.insert(yhteydet, RunService.PreAnimation:Connect(function()
 		ajaKoukut(HOOK.ennenAnimaatiota)
@@ -1030,7 +1039,7 @@ function E.seis()
 end
 
 ---------------------------------------------------------------- moduulit
-local JARJESTYS = { "Kirjasto", "Ajoitus", "Ruutu", "Kamera", "Keho", "Ilmaisu", "Efektit", "Aani", "Lavaste", "Kansikuva" }
+local JARJESTYS = { "Kirjasto", "Ajoitus", "Ruutu", "Kamera", "Keho", "Ilmaisu", "Efektit", "Aani", "Lavaste", "Kansikuva", "Kuvatarkastus" }
 for _, n in ipairs(JARJESTYS) do
 	local ms = script:FindFirstChild(n)
 	if not ms then

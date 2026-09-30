@@ -2338,12 +2338,6 @@ local function asettelu(E, kohtaus)
 						if ev.siirra then
 							local osa = sisalla(CFrame.new(p.X, lattia + 2.8, p.Z), Vector3.new(1.2, 3.8, 1.2))
 							if osa then vv(t, ev.hahmo .. " siirretään osan " .. osa:GetFullName() .. " sisään (" .. tostring(k) .. ")") end
-						else
-							local osa = E.C.Keho.este(prev, p, math.min(jalat, lattia), params)
-							if osa then
-								vv(t, ev.hahmo .. ":n reitti kohteeseen " .. tostring(k) .. " kulkee osan " .. osa:GetFullName()
-									.. " läpi (ajossa haetaan kiertoreitti; lisää välipiste varmuuden vuoksi)")
-							end
 						end
 						prev, jalat = p, lattia
 					end

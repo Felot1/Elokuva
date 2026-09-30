@@ -21,8 +21,12 @@ local function frame(p, axis, angle)
 		LookVector=vec(0,0,-1), RightVector=vec(1,0,0), UpVector=vec(0,1,0) }, CF)
 end
 function CF:ToAxisAngle() return self.axis,self.angle end
-function CF.__mul(a,b) return frame(a.Position+b.Position,b.axis,a.angle+b.angle) end
+function CF.__mul(a,b)
+	if b.X then return a.Position+b end
+	return frame(a.Position+b.Position,b.axis,a.angle+b.angle)
+end
 function CF.__add(a,b) return frame(a.Position+b,a.axis,a.angle) end
+function CF:PointToObjectSpace(p) return p-self.Position end
 local CFrame = { new=function(x,y,z) return frame(type(x)=="table" and x or vec(x,y,z)) end,
 	fromAxisAngle=function(axis,angle) return frame(vec(),axis,angle) end,
 	lookAt=function(p,target) local cf=frame(p) cf.LookVector=(target-p).Unit return cf end }
@@ -69,6 +73,12 @@ local K = (function()
 end)()
 local I = (function()
 -- ILMAISU
+end)()
+local Q = (function()
+-- KUVATARKASTUS
+end)()
+local Keho = (function()
+-- KEHO
 end)()
 local actors={}
 local C={ cam=cam, asetukset={}, kansio=function(n) return folders[n] end, kun=function() end,
@@ -129,4 +139,52 @@ K.tarkistaKamerat({{ev={kamera="Kaytetty"}},{ev={rata={"Kaytetty"}}}},function(s
 eq(visited[20],true,"käytetty kamera tarkistetaan")
 eq(visited[30],nil,"käyttämätöntä kameraa ei tarkisteta")
 eq(#warnings,1,"rata ja kamera eivät monista tarkistusta")
+
+local projection=frame(vec())
+local head={CFrame=frame(vec(0,0,-10)),Position=vec(0,0,-10),Size=vec(2,2,2)}
+eq(Q.paaKuvassa(head,projection,70),true,"pää mahtuu 9:16-kuvaan")
+head.CFrame=frame(vec(4,0,-10))
+eq(Q.paaKuvassa(head,projection,70),false,"9:16-reunasta leikkautuva pää havaitaan")
+eq(Q.projisoi(vec(0,0,1),projection,70),nil,"kameran takana oleva pää ei ole kuva-alassa")
+head.CFrame=frame(head.Position)
+local actor={Name="A",FindFirstChild=function(_,n) return n=="Head" and head or nil end}
+local callbacks={}
+local shotTime=3
+C.aika=function() return shotTime end
+C.kun=function(n,fn) callbacks[n]=fn end
+C.hahmot=function() return {actor} end
+C.cam.CFrame,C.cam.FieldOfView=projection,70
+C.Kamera={nakyvaOsuma=function() return nil end}
+Q.init(C)
+callbacks.rivi({hahmo="A",ilme="shokki"})
+local observed=Q.tarkista({kuvakohteet={"A"}})
+eq(#observed,1,"poispäin katsovan hahmon ilmeestä huomautetaan")
+eq(observed[1]:find("ilme ei näy",1,true)~=nil,true,"kasvojen suuntavaroitus")
+C.Kamera.nakyvaOsuma=function() return {Instance=solid} end
+observed=Q.tarkista({kuvakohteet={"A"}})
+eq(#observed,2,"näkyvyyseste ja kasvojen suunta raportoidaan erikseen")
+C.Kamera.nakyvaOsuma=function(_,d) return d.X>0.1 and {Instance=solid} or nil end
+observed=Q.tarkista({kuvakohteet={"A"}})
+eq(observed[1]:find("osittain peitossa",1,true)~=nil,true,"vapaa keskipiste ei peitä kasvojen kulmien estettä")
+C.Kamera.nakyvaOsuma=function() return nil end
+shotTime=9.3
+eq(#Q.tarkista({kuvakohteet={"A"}},9),0,"kolmen sekunnin ilme ei varoita yhdeksän sekunnin kuvassa")
+shotTime=8
+callbacks.rivi({hahmo="A",ilme="shokki"})
+shotTime=9.3
+eq(#Q.tarkista({kuvakohteet={"A"}},9),1,"sekunti ennen leikkausta annettu ilme kuuluu otokseen")
+head.Transparency,head.LocalTransparencyModifier=0,0
+local background={Name="Nukke_1",FindFirstChild=function() return head end}
+folders.Hahmot={GetChildren=function() return {actor,background} end}
+local _, inferred=Q.tarkista({},9)
+eq(#inferred,1,"vain äskettäin toiminut hahmo päätellään kohteeksi")
+eq(inferred[1],"A","taustanukke ohitetaan")
+shotTime=10.1
+local _, stale=Q.tarkista({},10)
+eq(#stale,0,"yli kaksi sekuntia vanha hahmorivi ei riitä pääkohteeksi")
+workspace.Raycast=function(_,p,d) return math.abs(p.X)>1 and {Instance=solid} or nil end
+eq(Keho.este(vec(),vec(0,0,-10),0,{}),nil,"keskisäde mahtuu kasvin ohi")
+eq(Keho.este(vec(),vec(0,0,-10),0,{},1.5),solid,"hahmon leveys paljastaa kasviin osuvan reitin")
+workspace.Raycast=function(_,p) return math.abs(p.X-0.7)<0.11 and {Instance=solid} or nil end
+eq(Keho.este(vec(),vec(0,0,-10),0,{},1.5),solid,"kapea este vanhojen kolmen säteen välissä havaitaan")
 print("Turvarajat OK ("..count.." tarkistusta)")
