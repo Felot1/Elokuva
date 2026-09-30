@@ -20,6 +20,7 @@ return {asetukset={aloitaMustasta=false,idle=false,elavakamera=false,valvonta=tr
     {t=0,hahmo="C_A",siirra="C_Tuolille"},
     {t=0,hahmo="C_B",siirra="Piilo_C"},
     {t=0.1,hahmo="C_A",poosi="istuu_rento",kesto=0.4},
+    {t=0.9,hahmo="C_A",poosi="istuu_nojaa",kesto=0.3},
     {t=1,hahmo="C_A",pitele="C_Lamppu"},
     {t=2,hahmo="C_A",irrota=true},
     {t=3,kamera="C_Kuva",kuvakohteet={"C_A"}},
@@ -42,7 +43,7 @@ return T.tarkista("C_Jatkuvuus")
 | 3.3 s | C_Lamppu näkyy myöhemmässä otoksessa ja valo on päällä. Clientissä siirrä lamppua 0.8 nastaa sivulle ennen 3 s: raportoi lisäksi siirtymän. |
 | 5.3 s | Käteen uudelleen otettu lamppu ei ole irrotusseurannassa. |
 | 7.3 s | Piilotettu ja sammutettu lamppu ei tuota jatkuvuusvaroitusta. |
-| 8.5 s | Nouse palauttaa seisomakorkeuden. R palauttaa lampun näkyvyyden, valon ja alkuasennon sekä tyhjentää raportin. |
+| 8.5 s | Nouse palauttaa alkuperäisen seisomakorkeuden myös toisen istumapoosin jälkeen. R palauttaa lampun näkyvyyden, valon ja alkuasennon sekä tyhjentää raportin. |
 
 Istuinregressiot: nosta C_Istuinta 0.5 nastaa ja toista 0.5 s; lantio nousee saman verran. Siirrä C_Tuolille vaakasuunnassa vähintään 1.5 nastan päähän istuimen keskestä: automaattisovitusta ei tehdä. Tavallinen istuu-poosi kaukana istuimista säilyy. `automaattiIstuin=false` poosirivillä estää sovituksen. Testaa vanha explicit `istu="V1_Lavaste/V1_Istuin"` Vaihe1_Koe 9.1–10.5 s edelleen.
 

@@ -548,7 +548,8 @@ function M.sovitaIstuminen(m, ev, asento, kesto)
 	if not ok then warn("Elokuva VAROITUS: automaattinen istuinsovitus: " .. tostring(paikka)) return end
 	pysayta(m)
 	local d, alku = C.data(m), r.CFrame
-	d.istuin = {vierus=r.Position,y=r.Position.Y,osa=osa}
+	local aiempi=d.istuin
+	d.istuin = {vierus=aiempi and aiempi.vierus or r.Position,y=aiempi and aiempi.y or r.Position.Y,osa=osa}
 	local loppu = CFrame.lookAt(paikka,paikka+look.Unit)
 	d.asentoTw = C.tween(function(e) if r.Parent then r.CFrame=alku:Lerp(loppu,e) end end,
 		0,1,kesto or 0.2,"Sine",Enum.EasingDirection.InOut)
