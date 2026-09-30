@@ -36,7 +36,7 @@ Luau-koodi, joka ajaa Roblox Studiossa kohtauksia aikajanalta YouTube Shorts -vi
 
 ## Säännöt
 
-- **Parannuslista:** kesken videon huomattu vika korjataan heti siihen videoon (kiertotie kohtauksessa), mutta työkalun varsinainen syy kirjataan listaan, jotta se voidaan myöhemmin korjata työkalusta eikä toistu. Kun videon teossa tai testauksessa huomataan työkalun vika tai parannusidea, jota ei korjata heti, lisää se tiedostoon `docs/PARANNUSLISTA.md` (päivämäärä, prioriteetti, toisto/mittaus, ehdotus). Kun omistaja kysyy, miten työkalua parannetaan, aloita tästä listasta. Siirrä korjatut kohdat Korjatut-osioon vasta Studio-testin jälkeen.
+- **Parannuslista:** kesken videon huomattu vika korjataan heti siihen videoon (kiertotie kohtauksessa), mutta työkalun varsinainen syy kirjataan listaan, jotta se voidaan myöhemmin korjata työkalusta eikä toistu. Kirjaa myös kaikki videon teossa syntyvät parannusideat (puuttuvat eleet, hitaat työvaiheet, toistuva käsityö), vaikka mitään ei olisi rikki. Kun videon teossa tai testauksessa huomataan työkalun vika tai parannusidea, jota ei korjata heti, lisää se tiedostoon `docs/PARANNUSLISTA.md` (päivämäärä, prioriteetti, toisto/mittaus, ehdotus). Kun omistaja kysyy, miten työkalua parannetaan, aloita tästä listasta. Siirrä korjatut kohdat Korjatut-osioon vasta Studio-testin jälkeen.
 
 - **Robloxia ei voi ajaa pilvessä.** Omistaja testaa Studiossa. Aja ennen committia `bash tools/tarkista_syntaksi.sh` (luau-compile; tarkistaa vain syntaksin).
 - Vanhojen kohtausten (`Kohtaukset/`) on toimittava edelleen: älä poista tai nimeä uudelleen olemassa olevia avaimia, poosien nimiä tai oletusarvoja. Tarkista käyttö `grep`illä.
