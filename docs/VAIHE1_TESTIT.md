@@ -51,6 +51,15 @@ Testin jälkeen Stop ja valitse alkuperäinen kohtaus takaisin T.valitse-komenno
 
 ## Studio-palautteen uusintatesti (PR #6)
 
+### Toinen Studio-kierros (30.9.)
+
+| Korjaus | Kohtaus ja aika | Odotettu mittaus |
+|---|---|---|
+| Kääntymisen päänjohto | Vaihe1_Koe 21–22 s; Mall 2.45 s alkava kaanny + katse | Mittaa Neck.Transform:ToAxisAngle() jokaisessa PostSimulation-ruudussa: aktiivisen kaanny-tweenin aikana enintään 60.1°. Ei 110° piikkiä eikä palautusta nollaan. Käännöksen jälkeen tavallinen katse toimii edelleen. |
+| Piilotettu esine | C_Jatkuvuus 8–9 s (C-haara), erityisesti 8.7 s; vaihtoehtoisesti Vaihe1_Koe 14.5 s jälkeen siirrä testikopiossa V1_A piilotetun lampun kohdalle | Lampun LocalTransparencyModifier=1, eikä lampusta tule sisällä-varoitusta. Toista näkyvällä lampulla samassa paikassa: varoituksen tulee palata. R palauttaa näkyvyyden. |
+
+Paikallinen syntaksitesti ei mittaa moottorin nivelkulmia tai törmäyksiä; yllä olevat mittaukset tehdään Client-ajossa Studiossa.
+
 Aiempi PR-versio testattiin käyttäjän Studio-yhteydellä: alkuperäiset korjaukset 1–5 ja 8 toimivat. Alla olevat jatkokorjaukset vaativat uuden Studio-ajon. Paikalliset palvelutuplat eivät korvaa näitä kuvia.
 
 Aja päivitetty testilavasteskripti Edit-tilassa uudelleen. Se päivittää V1-lavasteen ja kirjoittaa testikohtaukset uudelleen; säilytä omat testimuunnokset eri nimellä. V1_Leikkaus siirtyy kohtaan (-6,1005,-5), seinän ulkopuolelle. Tuotantokohtauksia ei muuteta.
