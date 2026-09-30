@@ -1039,7 +1039,7 @@ function E.seis()
 end
 
 ---------------------------------------------------------------- moduulit
-local JARJESTYS = { "Kirjasto", "Ajoitus", "Ruutu", "Kamera", "Keho", "Ilmaisu", "Efektit", "Aani", "Lavaste", "Kansikuva", "Kuvatarkastus" }
+local JARJESTYS = { "Kirjasto", "Ajoitus", "Ruutu", "Kamera", "Keho", "Ilmaisu", "Efektit", "Aani", "Lavaste", "Kansikuva", "Kuvatarkastus", "Aanilista" }
 for _, n in ipairs(JARJESTYS) do
 	local ms = script:FindFirstChild(n)
 	if not ms then

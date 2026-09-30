@@ -17,6 +17,7 @@ source = source.replace('-- ILMAISU', () => read('src/ReplicatedStorage/Elokuva/
 source = source.replace('-- KUVATARKASTUS', () => read('src/ReplicatedStorage/Elokuva/Kuvatarkastus.luau'));
 source = source.replace('-- KEHO', () => read('src/ReplicatedStorage/Elokuva/Keho.luau'));
 source = source.replace('-- LAVASTEPAKETTI', () => read('src/ReplicatedStorage/Elokuva/Lavastepaketti.luau'));
+source = source.replace('-- AANILISTA', () => read('src/ReplicatedStorage/Elokuva/Aanilista.luau'));
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'elokuva-ajoitus-'));
 const file = path.join(dir, 'ajoitus.luau');
 try {

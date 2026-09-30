@@ -40,6 +40,9 @@ local ajoitus = (function()
 -- AJOITUS
 end)()
 local modules = { Kirjasto = kirjasto, Ajoitus = ajoitus }
+modules.Aanilista=(function()
+-- AANILISTA
+end)()
 modules.Kuvatarkastus = (function()
 -- KUVATARKASTUS
 end)()
@@ -256,4 +259,43 @@ signals.render(0.01)
 eq(occurrences("kamera:K3"),1,"tilan poisto jatkaa ajoa")
 run({})
 eq(attrs.ElokuvaKuvaraportti,nil,"R tyhjentää raportin")
+C.juuri=function() return nil end
+C.etsiOsa=function() return nil end
+local savedSettings=C.asetukset
+local csv, cues=C.Aanilista.luo({asetukset={merkit={Ding=1.125}},tapahtumat={
+	{t="@Ding",aani="ding",pituus=0.5},
+	{t=1.126,aani="ding"},
+	{t=2,hahmo="Kettu",kavele="Piste",kesto=3},
+	{t=4,hahmo="Kettu",siirra="Piste2"},
+	{t=4.5,hahmo="Kettu",juokse="Piste",kesto=1},
+	{t=6,osa="Ovi",ravista=0.7},
+	{t=7,osa="Lamppu",sammuta=true},
+	{t=8,osa="Lamppu",sytyta=true},
+	{t=9,osa="Lamppu",pudota=true},
+	{t=10,kamera="K1",siirtyma="musta"},
+	{t=11,zoomi=1.4,kesto=0.15},
+	{osio="Vihje",t=12,tapahtumat={{t=0.1,aaniVihje='Kettu; sanoi "ei"',aaniHaku="coin drop"}}},
+}})
+eq(C.asetukset,savedSettings,"CSV ei muuta asetuksia")
+eq(csv:match("^([^\n]*)"),"aika_s;kesto_s;nimi;hakusana_en;huomio","CSV-otsake")
+local function cue(n)
+	for _,v in ipairs(cues) do if v.n==n then return v end end
+	error("puuttuva CSV-vihje "..n)
+end
+eq(cue("aani: ding").t,1.125,"CSV ratkaisee nimetyn merkin")
+eq(cue("aani: ding").d,0.5,"äänirivin pituus")
+eq(cue("kävelyaskeleet").d,2,"keskeytys katkaisee kävelyn äänialueen")
+eq(cue("juoksuaskeleet").d,1,"juoksuaskeleet mukana")
+eq(cue("ovi / ravistus").d,0.7,"oven ravistuksen kesto")
+eq(cue("valo pois").h,"light switch off, electrical click","valo pois -hakusana")
+eq(cue("valo päälle").t,8,"valo päälle mukana")
+eq(cue("putoaminen").t,9,"putoaminen mukana")
+eq(cue("siirtymä: musta").t,10,"siirtymä mukana")
+eq(cue("kamera-isku").t,11,"kamera-isku mukana")
+eq(cue("äänivihje").t,12.1,"äänivihje osion suhteellisessa ajassa")
+eq(cue("äänivihje").h,"coin drop","oma englanninkielinen haku")
+eq(csv:find('"kuva; Kettu; sanoi ""ei"""',1,true)~=nil,true,"CSV suojaa puolipisteet ja lainaukset")
+eq(csv:find("1.126;0.000",1,true)~=nil,true,"millisekunnin päässä oleva ääni ei katoa deduplikoinnissa")
+local bad=pcall(function() C.Aanilista.luo({tapahtumat={{t="@Puuttuu",aani="ding"}}}) end)
+eq(bad,false,"CSV ei siirrä tuntematonta merkkiä aikaan nolla")
 print("Ajoitustestit OK (" .. count .. " tarkistusta)")

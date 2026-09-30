@@ -760,4 +760,40 @@ K.PERSOONAT = {
 	rento={tahti=0.65,liike=0.75,katse=0.6},
 }
 
+K.AANIVIHJEET = {
+	kombo = {
+		vineboom = "vine boom, bass boom meme", isku = "punch impact, bonk", jumpscare = "jumpscare scream, horror sting",
+		dramaattinen = "dramatic zoom sound, dun dun dun", pysaytyskuva = "record scratch freeze frame", meemiloppu = "record scratch, awkward silence meme",
+		oof = "roblox oof", paljastus = "reveal sparkle, anime wow", voitto = "victory fanfare, crowd cheer", muutos = "magic poof, transformation sound",
+		nolo = "awkward cricket, bruh sound effect", vauhti = "whoosh, cartoon zoom", kauhu_paljastus = "horror sting, creepy reveal",
+		kaatuminen = "cartoon fall, bonk, oof", tajuaa = "anime wow, realization ding", hammennys = "huh sound, confused sound effect",
+		raivostuu = "angry growl meme, rage sound", rakastuu = "romantic harp, heartbeat, anime love", sus = "sus sound effect, suspicious pizzicato",
+		kauhistuu = "shock scream, dramatic sting", helpotus = "relief sigh, phew", juoni = "evil laugh, villain music sting",
+		ylavitonen = "high five clap", kattely = "handshake cloth sound", olalle = "shoulder pat", halaa = "aww sound, romantic harp",
+		tuplakatse = "record scratch, huh sound, cartoon double take", kameraan = "awkward silence, cricket sound", sigma = "phonk bass drop, sigma music",
+		eepos = "epic choir sting, cinematic boom",
+	},
+	reaktio = {
+		["!"] = "anime wow, alert ding", ["!!"] = "shock sting, vine boom", ["?"] = "huh sound, question sound", ["?!"] = "surprised huh, record scratch",
+		["..."] = "awkward cricket", vihainen = "angry grunt", hiki = "nervous gulp, awkward sound", sydan = "love sound, heartbeat",
+		zzz = "snoring sound", idea = "idea ding, lightbulb", kallo = "bruh sound effect", tuli = "fire whoosh", raha = "cash register ka-ching",
+		silmat = "sus sound effect", kauhu = "scream sound effect", nuotti = "happy humming",
+	},
+	ilme = { shokki = "shock sound, vine boom", kauhu = "scream, horror sting", itku = "sad violin meme", suru = "sad piano, sad trombone",
+		raivo = "angry growl", naurava = "laugh track, kids laughing", irvistys = "awkward cringe sound", bruh = "bruh sound effect" },
+	ele = { lyo = "punch sound", lyo_sarja = "punch combo, fight sounds", potkaisee = "kick impact", taputtaa = "clapping", nauraa = "laughing sound",
+		itkee = "crying sound", kaatuu_taakse = "cartoon fall, thud", hyppii_ilosta = "boing, yay", paniikki = "panic scream, alarm", facepalm = "facepalm slap" },
+	efekti = { rajahdys = "explosion", salama = "thunder crack", savu = "poof", konfetti = "party popper", shokkiaalto = "shockwave boom",
+		valahdys = "camera flash", rewind = "rewind sound, vhs rewind", kyyneleet = "sad violin" },
+}
+
+K.AANIVIHJEET.aani={ding="notification ding",vineboom="vine boom, bass hit",whoosh="whoosh",bonk="cartoon bonk",oof="roblox oof",click="click",
+	tomahdys="thud",hyppy="cartoon jump",putoaminen="falling whistle",loiskis="water splash",klikkaus="button click",napsautus="snap",klik="click",
+	kytkin="switch click",lasi="glass break",litsahdys="splat",isku="punch impact",voitto="victory fanfare",boom="bass boom",
+	laukaus="rocket shot",raketti="rocket launch",suhahdus="rocket whoosh",viuh="sword slash",miekka="sword unsheathe",haamu="ghost moan",
+	askeleet="footsteps plastic",askeleet2="footsteps",nousu="getting up foley",uinti="swimming",laskeutuminen="jump landing",auts="ouch voice",paintball="paintball shot"}
+K.AANIVIHJEET.ele.aivastus="sneeze, inhale"
+K.AANIVIHJEET.ele.kompastuu="stumble, trip, thud"
+K.AANIVIHJEET.ele.sapsahdus_hyppy="cartoon jump, startled gasp"
+K.AANIVIHJEET.ele.syo_silmukka="eating, chewing"
 return K
