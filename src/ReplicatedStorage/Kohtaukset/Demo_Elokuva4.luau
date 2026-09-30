@@ -1,5 +1,8 @@
 -- Demo: Elokuva v4 -ominaisuudet (testikohtaus LastLoop-lavasteella). Toimii myös esimerkkinä uusista komennoista.
 local t = {}
+-- Uuden videon pohja Editissä: T.lavastepaketti("kauppakeskus", {paikka=Vector3.new(0,0,0)})
+-- T.hahmoLavasteeseen("Kettu","paahenkilo"); T.hahmoLavasteeseen("Vartija","vartija")
+-- { t=0, kamera="kauppakeskus_K_Laaja", kuvakohteet={"Kettu","Vartija"} },
 -- Lähellä nimettyä Istuin-osaa pelkkä poosi="istuu_rento" sovittaa lantion istuimeen.
 -- { t = 4, hahmo = "Max", poosi = "istuu_rento", kesto = 0.4 },
 -- { t = 8, hahmo = "Max", irrota = true, valo = false }, -- myöhempien kuvien jatkuvuusraportti

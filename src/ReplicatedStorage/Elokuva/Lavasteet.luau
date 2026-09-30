@@ -1082,6 +1082,28 @@ LAVASTEET.metsa = function(A)
 		.. "Osat: Nuotio (valot: valkkyy; tuli ja savu), Lyhty (valot: sammuta), Teltta, Tukit, Tulikarpaset, Kuusi_n / Puu_n.", "yo"
 end
 
+-- Kauppakeskuksen keskustassa on vapaa kuvausalue; liikkeet ja istuimet jäävät reunoille.
+KUVAUKSET.kauppakeskus = "avara kauppakeskus: liikkeet, ruokapiha, nimetyt tuolit ja sisäänkäynti"
+LAVASTEET.kauppakeskus = function(A)
+	A.L:huone("Aula",A.P,V3(40,12,32),{katto=true,ilmanSeinaa={"etu"},
+		seinavari={230,232,236},lattiavari={198,204,212},lattiamateriaali="Marble"})
+	for i,x in ipairs({-16,16}) do
+		local o=A.osa("Tiski",V3(6,2.5,5),{x,1.25,5},{110,126,145},"SmoothPlastic","Liike_"..i)
+		A.L:teksti(o,i==1 and "PIZZA" or "SHOP","Front")
+		A.osa("Kyltti",V3(6,1.4,0.3),{x,7,8},{40,100,165},"Neon","Liike_"..i)
+	end
+	for i,x in ipairs({-7,7}) do
+		A.tuoli("Ruokapiha_Tuoli_"..i,x,9,180,{80,135,180})
+		A.piste("Ruokapiha_Istu_"..i,x,9,x,15)
+	end
+	local valo=A.osa("Kattovalo",V3(12,0.2,3),{0,11.7,0},{255,250,240},"Neon")
+	A.valo(valo,"pinta",{255,250,240},2,28,"Bottom")
+	A.piste("Keskusta",0,0,0,10)
+	A.piste("Sisaan",0,-13,0,0)
+	A.kamera("K_Laaja",0,5,-12,0,3,0)
+	return "Kauppakeskus: vapaa aula, kaksi liikettä ja Ruokapiha_Tuoli_1/2/Istuin.","sisatila"
+end
+
 ---------------------------------------------------------------- valaistus
 -- aika, kirkkaus, ympäristö/ulkovalo, valotus, värisäätö { kontrasti, kylläisyys, sävy }, bloom { voima, koko, kynnys },
 -- ilmakehä { tiheys, väri, usva }, auringonsäteet

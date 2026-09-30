@@ -227,6 +227,61 @@ folders.Pisteet={GetDescendants=function() return {hidden} end}
 eq(#Q.jatkuvuus(),1,"näkyvä piilopiste varoittaa vaikka marker on läpinäkyvä")
 C.Kamera.nakyvaOsuma=function() return {Instance=solid} end
 eq(#Q.jatkuvuus(),0,"seinän takainen piilopiste ei varoita")
+local decal={Texture="alku",Parent=true}
+local value={Value="rbxassetid://123",IsA=function(_,n) return n=="StringValue" end}
+local classic={Name="Johtaja",FindFirstChild=function(_,n)
+	if n=="Head" then return {FindFirstChildOfClass=function() return decal end} end
+	if n=="ElokuvaIlmeet" then return {FindFirstChild=function(_,k) return k=="shokki" and value or nil end} end
+end}
+eq(I.klassinenIlme(classic,"shokki"),true,"klassisen ilmeen kartta löytyy")
+eq(decal.Texture,"rbxassetid://123","klassinen ilme vaihtaa decal-kuvan")
+eq(I.klassinenIlme(classic,"suru"),false,"puuttuva decal-kartta ei esitä toimivansa")
+I.palautaKlassiset()
+eq(decal.Texture,"alku","uudelleenkäynnistys palauttaa alkuperäisen kasvon")
+local LP=(function()
+-- LAVASTEPAKETTI
+end)()
+local markers={}
+local function marker(n,p)
+	local o=markers[n] or {Name=n,attributes={}}
+	o.Position=p
+	o.SetAttribute=function(_,k,v) o.attributes[k]=v end
+	markers[n]=o
+	return o
+end
+local blocked=false
+local packageC={K={LAVASTEPAKETIT={kauppakeskus={0,0}}},kansio=function() return nil end,
+	Kamera={sisalla=function() return blocked and solid or nil end,nakyvaOsuma=function() return nil end,tarkistaKamerat=function() end},
+	Kuvatarkastus={paaKuvassa=function() return true end}}
+local packageSeat=part("Istuin")
+packageSeat.GetFullName=function() return "Workspace.Lavaste.Lavaste_kauppakeskus.Ruokapiha_Tuoli_1.Istuin" end
+packageSeat.SetAttribute=function() end
+workspace.Lavaste={FindFirstChild=function() return {GetDescendants=function() return {packageSeat} end} end}
+local existingSets={}
+workspace.GetDescendants=function() return existingSets end
+workspace.SetAttribute=function() end
+local lightingOption
+local packageT={elokuva=function() return {C=packageC} end,valmisLavaste=function(_,opt) lightingOption=opt.valaistus return "valmis" end,
+	v3=function(p) return p end,piste=marker,kamera=marker}
+local built=LP.rakenna(packageT,"kauppakeskus",{paikka=vec(0,1000,0)})
+eq(built.istuimet[1],"Lavaste/Lavaste_kauppakeskus/Ruokapiha_Tuoli_1/Istuin","gsub palauttaa yhden istuinpolun insertiin")
+eq(lightingOption,nil,"tyhjä paikka saa oletusvalaistuksen")
+existingSets={{Name="Lavaste_Mall",IsA=function(_,n) return n=="Model" end}}
+local packageOptions={paikka=vec(0,1000,0)}
+LP.rakenna(packageT,"kauppakeskus",packageOptions)
+eq(lightingOption,false,"olemassa oleva videolavaste suojaa valaistuksen")
+eq(packageOptions.valaistus,nil,"kutsujan asetusta ei muuteta")
+LP.rakenna(packageT,"kauppakeskus",{valaistus="yo"})
+eq(lightingOption,"yo","nimetty valaistus on tietoinen valinta")
+eq(#built.kamerat,5,"paketissa viisi kamerakulmaa")
+eq(#built.pisteet,3,"paketissa dialogi ja sisäänkäynti")
+eq(markers.kauppakeskus_K_Laaja.attributes.ElokuvaGeometriaOK,true,"vapaa kamerapaikka hyväksytään")
+local first=markers.kauppakeskus_K_Laaja
+LP.rakenna(packageT,"kauppakeskus",{paikka=vec(0,1000,0)})
+eq(markers.kauppakeskus_K_Laaja,first,"toistuva pakettiluonti käyttää samoja nimiä")
+blocked=true
+LP.rakenna(packageT,"kauppakeskus",{paikka=vec(0,1000,0)})
+eq(first.attributes.ElokuvaGeometriaOK,false,"umpikujaa ei merkitä tarkistetuksi kameraksi")
 workspace.Raycast=function(_,p) return math.abs(p.X-0.7)<0.11 and {Instance=solid} or nil end
 eq(Keho.este(vec(),vec(0,0,-10),0,{},1.5),solid,"kapea este vanhojen kolmen säteen välissä havaitaan")
 print("Turvarajat OK ("..count.." tarkistusta)")

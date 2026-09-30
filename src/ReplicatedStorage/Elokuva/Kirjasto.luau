@@ -732,4 +732,15 @@ K.AJOITUSSANAT = {
 	toiminta = { "ran", "run", "walk", "walked", "chased", "fell", "escaped", "opened", "jumped", "juoksi", "putosi", "avasi" },
 }
 
+-- Paketin dialogipaikan lattian keskipiste; nimet saavat paketin etuliitteen.
+K.LAVASTEPAKETIT = {
+	makuuhuone={1,1}, olohuone={2,0}, kaytava={0,0}, katu={0,9.6},
+	kellari={1,0}, kauppa={3,1}, vessa={1,-3}, metsa={0,-8}, kauppakeskus={0,0},
+}
+K.ROOLIT = {
+	paahenkilo={pohja="Kettu"}, kettu={pohja="Kettu"},
+	vartija={pohja="Vartija"}, opettaja={pohja="Opettaja"},
+	aiti={pohja="Aiti"}, johtaja={pohja="Johtaja",klassinen=true},
+}
+
 return K
