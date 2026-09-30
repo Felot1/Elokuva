@@ -3,6 +3,7 @@
 Tähän kirjataan Elokuva-työkalun viat ja parannusideat, jotka huomataan videon teon tai testauksen aikana mutta joita ei korjata heti. Kun omistaja kysyy "miten parannetaan", lista käydään läpi ja siitä tehdään kehitysprompti.
 
 **Käytäntö**
+- Jos vika tulee esiin kesken videon, **video korjataan heti** (kohtauksessa kiertotie, esim. oma poosi, välipiste tai erillinen rivi). Samalla työkalun varsinainen syy kirjataan tänne, jotta työkalu voidaan myöhemmin päivittää eikä vika toistu. Kirjaa myös käytetty kiertotie ja video.
 - Uusi havainto lisätään **Avoimet**-osioon heti, kun se huomataan. Mukaan tulee päivämäärä, kohtaus, aika ja mittaus tai toisto-ohje.
 - Kun kohta on korjattu ja testattu Studiossa, se siirretään **Korjatut**-osioon PR-numeron kanssa.
 - Valmiiden videoiden omat virheet (esim. Mallin reitit) eivät kuulu tänne, ellei niistä paljastu työkalun vika.
