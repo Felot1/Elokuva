@@ -442,6 +442,9 @@ end
 
 local function sovellaKatse(m, s, r, dts)
 	local juuri = C.juuri(m)
+	local tw = C.data(m).kaannosTw
+	local kaantyy = tw and not tw.ohi
+	local katseraja = rad(kaantyy and 60 or 110)
 	if juuri and s.katseJuuri then
 		-- Säilytä katseen maailmansuunta vartalon kääntyessä; siloitus jatkuu uudessa juurikehyksessä.
 		local suunta = Vector3.new(-math.sin(s.yaw), 0, -math.cos(s.yaw))
@@ -455,14 +458,14 @@ local function sovellaKatse(m, s, r, dts)
 			katseVaroitukset[m] = true
 			warn("Elokuva: " .. m.Name .. " katsoo yli 120 astetta taakse; katse rajataan 110 asteeseen (käytä tarvittaessa kaanny)")
 		end
-		s.tyaw = math.clamp(tavoiteYaw, -rad(110), rad(110))
+		s.tyaw = math.clamp(tavoiteYaw, -katseraja, katseraja)
 		s.tpitch = tavoitePitch
 	end
 	local k = math.min(1, dts * 12)
 	s.yaw += ((s.tyaw or 0) - s.yaw) * k
 	s.pitch += ((s.tpitch or 0) - s.pitch) * k
 	local yaw, vyaw = math.clamp(s.yaw, -rad(110), rad(110)), 0
-	local raja = rad(70)
+	local raja = rad(kaantyy and 60 or 70)
 	if math.abs(yaw) > raja then
 		vyaw = math.clamp(yaw - raja * math.sign(yaw), -rad(40), rad(40))
 		yaw -= vyaw
@@ -662,7 +665,10 @@ local function elavoita(dts)
 		paat[m] = CFrame.Angles(-nyokkays, ya, ro + kallistus)
 	end
 	for m, s in pairs(tilat) do
-		if s.johto and math.abs(s.johto) > 0.001 then paat[m] = CFrame.Angles(0, s.johto, 0) * (paat[m] or I) end
+		if s.johto and math.abs(s.johto) > 0.001 then
+			-- Katse johtaa jo liikettä; älä lisää sen päälle toista täyttä päänjohtoa.
+			paat[m] = CFrame.Angles(0, s.johto * (1 - s.kw), 0) * (paat[m] or I)
+		end
 	end
 	-- vapaa katse: paikallaan oleva hahmo, jolla ei ole katsetta eikä puhetta, vilkuilee välillä hieman sivuille
 	if C.asetukset.elavoitys ~= false and fo then
@@ -1070,10 +1076,12 @@ function M.init(c)
 				if key == "vartalo" or key == "paa" then
 					local s = tilat[m]
 					local katse = key == "paa" and s and s.kw > 0.001
-					local rajattu, yli = M.rajaaKierto(j.Transform, rad(katse and 110 or 100))
+					local tw = key == "paa" and C.data(m).kaannosTw
+					local kaantyy = tw and not tw.ohi
+					local rajattu, yli = M.rajaaKierto(j.Transform, rad(kaantyy and 60 or katse and 110 or 100))
 					if yli then
 						j.Transform = rajattu
-						if not katse and not nivelVaroitukset[j] then
+						if not katse and not kaantyy and not nivelVaroitukset[j] then
 							nivelVaroitukset[j] = true
 							warn(("Elokuva VAROITUS: %s / %s ylitti 100 astetta; kulma rajattiin suunta säilyttäen"):format(m.Name, NIVELET[key]))
 						end

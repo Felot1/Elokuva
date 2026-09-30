@@ -10,7 +10,11 @@ local function vec(x, y, z) return setmetatable({ X=x or 0, Y=y or 0, Z=z or 0 }
 function V.__add(a,b) return vec(a.X+b.X,a.Y+b.Y,a.Z+b.Z) end
 function V.__sub(a,b) return vec(a.X-b.X,a.Y-b.Y,a.Z-b.Z) end
 function V.__unm(a) return vec(-a.X,-a.Y,-a.Z) end
-function V.__mul(a,b) if type(a)=="number" then a,b=b,a end return vec(a.X*b,a.Y*b,a.Z*b) end
+function V.__mul(a,b)
+	if type(a)=="number" then a,b=b,a end
+	if type(b)=="table" then return vec(a.X*b.X,a.Y*b.Y,a.Z*b.Z) end
+	return vec(a.X*b,a.Y*b,a.Z*b)
+end
 function V.__div(a,b) return a*(1/b) end
 function V:Dot(b) return self.X*b.X+self.Y*b.Y+self.Z*b.Z end
 function V:Cross(b) return vec(self.Y*b.Z-self.Z*b.Y,self.Z*b.X-self.X*b.Z,self.X*b.Y-self.Y*b.X) end
@@ -149,6 +153,8 @@ eq(Q.projisoi(vec(0,0,1),projection,70),nil,"kameran takana oleva pää ei ole k
 head.CFrame=frame(head.Position)
 local actor={Name="A",FindFirstChild=function(_,n) return n=="Head" and head or nil end}
 local callbacks={}
+local shotTime=3
+C.aika=function() return shotTime end
 C.kun=function(n,fn) callbacks[n]=fn end
 C.hahmot=function() return {actor} end
 C.cam.CFrame,C.cam.FieldOfView=projection,70
@@ -161,10 +167,35 @@ eq(observed[1]:find("ilme ei näy",1,true)~=nil,true,"kasvojen suuntavaroitus")
 C.Kamera.nakyvaOsuma=function() return {Instance=solid} end
 observed=Q.tarkista({kuvakohteet={"A"}})
 eq(#observed,2,"näkyvyyseste ja kasvojen suunta raportoidaan erikseen")
+C.Kamera.nakyvaOsuma=function(_,d) return d.X>0.1 and {Instance=solid} or nil end
+observed=Q.tarkista({kuvakohteet={"A"}})
+eq(observed[1]:find("osittain peitossa",1,true)~=nil,true,"vapaa keskipiste ei peitä kasvojen kulmien estettä")
+C.Kamera.nakyvaOsuma=function() return nil end
+shotTime=9.3
+eq(#Q.tarkista({kuvakohteet={"A"}},9),0,"kolmen sekunnin ilme ei varoita yhdeksän sekunnin kuvassa")
+shotTime=8
+callbacks.rivi({hahmo="A",ilme="shokki"})
+shotTime=9.3
+eq(#Q.tarkista({kuvakohteet={"A"}},9),1,"sekunti ennen leikkausta annettu ilme kuuluu otokseen")
+head.Transparency,head.LocalTransparencyModifier=0,0
+local background={Name="Nukke_1",FindFirstChild=function() return head end}
+folders.Hahmot={GetChildren=function() return {actor,background} end}
+local _, inferred=Q.tarkista({},9)
+eq(#inferred,1,"vain äskettäin toiminut hahmo päätellään kohteeksi")
+eq(inferred[1],"A","taustanukke ohitetaan")
+shotTime=10.1
+local _, stale=Q.tarkista({},10)
+eq(#stale,0,"yli kaksi sekuntia vanha hahmorivi ei riitä pääkohteeksi")
 workspace.Raycast=function(_,p,d) return math.abs(p.X)>1 and {Instance=solid} or nil end
 eq(Keho.este(vec(),vec(0,0,-10),0,{}),nil,"keskisäde mahtuu kasvin ohi")
 eq(Keho.este(vec(),vec(0,0,-10),0,{},1.5),solid,"hahmon leveys paljastaa kasviin osuvan reitin")
 local seat=part("Tuoli_Istuin",0,vec(1.49,1.5,0))
+seat.Size=vec(3,0.4,3)
+local exitRight=Keho.istuimenVierus(seat,vec(1.49,3,0),1.5)
+near(exitRight.X-seat.Position.X,3.3,"nousupaikka jättää puolileveyden ja 0.3 nastaa reunan jälkeen")
+near(exitRight.Y,3,"nousupaikka säilyttää seisomakorkeuden")
+local exitLeft=Keho.istuimenVierus(seat,vec(-4,3,0),2)
+near(exitLeft.X-seat.Position.X,-3.8,"leveä hahmo poistuu alkuperäiselle puolelle")
 seat.GetAttribute=function() return nil end
 near(Keho.istuimenEtaisyys(seat,vec(0,3,0)),1.49,"istuin alle 1,5 nastan päässä kelpaa")
 eq(Keho.istuimenEtaisyys(seat,vec(-0.01,3,0)),nil,"tasan 1,5 nastaa ei sovita viereiseen tuoliin")
@@ -222,11 +253,26 @@ local blocked=false
 local packageC={K={LAVASTEPAKETIT={kauppakeskus={0,0}}},kansio=function() return nil end,
 	Kamera={sisalla=function() return blocked and solid or nil end,nakyvaOsuma=function() return nil end,tarkistaKamerat=function() end},
 	Kuvatarkastus={paaKuvassa=function() return true end}}
-workspace.Lavaste={FindFirstChild=function() return {GetDescendants=function() return {} end} end}
+local packageSeat=part("Istuin")
+packageSeat.GetFullName=function() return "Workspace.Lavaste.Lavaste_kauppakeskus.Ruokapiha_Tuoli_1.Istuin" end
+packageSeat.SetAttribute=function() end
+workspace.Lavaste={FindFirstChild=function() return {GetDescendants=function() return {packageSeat} end} end}
+local existingSets={}
+workspace.GetDescendants=function() return existingSets end
 workspace.SetAttribute=function() end
-local packageT={elokuva=function() return {C=packageC} end,valmisLavaste=function() return "valmis" end,
+local lightingOption
+local packageT={elokuva=function() return {C=packageC} end,valmisLavaste=function(_,opt) lightingOption=opt.valaistus return "valmis" end,
 	v3=function(p) return p end,piste=marker,kamera=marker}
 local built=LP.rakenna(packageT,"kauppakeskus",{paikka=vec(0,1000,0)})
+eq(built.istuimet[1],"Lavaste/Lavaste_kauppakeskus/Ruokapiha_Tuoli_1/Istuin","gsub palauttaa yhden istuinpolun insertiin")
+eq(lightingOption,nil,"tyhjä paikka saa oletusvalaistuksen")
+existingSets={{Name="Lavaste_Mall",IsA=function(_,n) return n=="Model" end}}
+local packageOptions={paikka=vec(0,1000,0)}
+LP.rakenna(packageT,"kauppakeskus",packageOptions)
+eq(lightingOption,false,"olemassa oleva videolavaste suojaa valaistuksen")
+eq(packageOptions.valaistus,nil,"kutsujan asetusta ei muuteta")
+LP.rakenna(packageT,"kauppakeskus",{valaistus="yo"})
+eq(lightingOption,"yo","nimetty valaistus on tietoinen valinta")
 eq(#built.kamerat,5,"paketissa viisi kamerakulmaa")
 eq(#built.pisteet,3,"paketissa dialogi ja sisäänkäynti")
 eq(markers.kauppakeskus_K_Laaja.attributes.ElokuvaGeometriaOK,true,"vapaa kamerapaikka hyväksytään")
@@ -236,4 +282,6 @@ eq(markers.kauppakeskus_K_Laaja,first,"toistuva pakettiluonti käyttää samoja 
 blocked=true
 LP.rakenna(packageT,"kauppakeskus",{paikka=vec(0,1000,0)})
 eq(first.attributes.ElokuvaGeometriaOK,false,"umpikujaa ei merkitä tarkistetuksi kameraksi")
+workspace.Raycast=function(_,p) return math.abs(p.X-0.7)<0.11 and {Instance=solid} or nil end
+eq(Keho.este(vec(),vec(0,0,-10),0,{},1.5),solid,"kapea este vanhojen kolmen säteen välissä havaitaan")
 print("Turvarajat OK ("..count.." tarkistusta)")

@@ -1,5 +1,11 @@
 # C – jatkuvuus ja istuinsovitus
 
+## Toinen Studio-kierros: nousun etäisyys
+
+**C_Jatkuvuus 8.5–9 s:** nouse päättyy viimeistään 8.45 s. Mittaa istuimen paikallisessa koordinaatistossa HumanoidRootPartin sivuetäisyys. Sen tulee olla vähintään istuimen puolileveys + UpperTorson puolileveys + RightUpperArmin leveys + 0.3 nastaa. GetPartsInPart ei saa löytää istuinosaa jaloista tai vartalosta nousun asetuttua. Toista hahmon skaalalla 1.5 ja 90° käännetyllä istuimella. Sama raja koskee eksplisiittistä istu-riviä sekä automaattista istuu-poosisovitusta; seisomakorkeus säilyy myös kahden peräkkäisen istumispoosin jälkeen.
+
+**C_Jatkuvuus 8.7 s:** piilotettu C_Lamppu (LocalTransparencyModifier=1) ei tuota sisällä-havaintoa. Näkyvä erillinen törmäysosa tuottaa edelleen varoituksen. Korjaus periytyy PR #6:sta.
+
 Synkronoi Keho, Ilmaisu, Kuvatarkastus ja Demo. Aja Vaihe1-testilavaste ensin (V1_A-pohja). Luo erillinen koe Edit-Command Barissa:
 
 ```lua
