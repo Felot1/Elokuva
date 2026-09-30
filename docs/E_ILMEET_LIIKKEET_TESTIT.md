@@ -92,3 +92,46 @@ workspace:SetAttribute("ElokuvaUudelleen",os.clock())
 Toista jäädytys/vapautus hidastuksella 0.5: vapautetun raidan nopeus on puolet lähtöarvosta. Pysäytetyn kohtauskellon aikana Speed=0 on odotettu, joten älä mittaa vapautusta ElokuvaPysahdy-tauossa.
 
 Paikalliset regressiot: kaaren päätepiste ja estehylkäys, oikean Keho-moduulin etenemä ja askeltahti annetussa kestossa, ilmeen vahvistus ilman datan muuttamista, nimikohtainen vaihe, lasien toistuva lasku ja palautus. Animaatioiden ulkonäkö, eleiden anatomia ja jalan kontakti vaativat Clauden Studio-testin.
+
+## Kolmas Studio-kierros: paniikkijuoksun todellinen päättyminen
+
+Edellisen kärjen fab6fb7 vika toistui paikallisesti oikealla Keho-moduulilla: matkabudjetti pyöristyi nollaan, mutta viimeiseen pisteeseen jäi noin 10^-15 nastaa. Liike-tila ei poistunut, joten Ilmaisun liikeEle-koukku ei päässyt vapauttamaan elettä. Nyt keston täyttyminen asettaa tarkan päätepisteen ja päättää liikkeen. Eleen aiempi 0.2 s vapautus pääsee tapahtumaan normaalisti.
+
+Synkronoi uusi Keho. B:n reittimuutos sisältyy myös E:hen ja F:ään. Kopioi lisäksi [testaa_paniikkijuoksu_studiossa.client.luau](../tools/testaa_paniikkijuoksu_studiossa.client.luau) tilapäiseksi LocalScriptiksi StarterPlayerScriptsiin **ennen Playta**. Se requireaa saman Elokuva-moduulin kuin Ohjaaja, seuraa oikeaa liike-tilaa ja mittaa molempien olkien Transform-kulmat PostSimulation-vaiheessa. Testi ei muuta hahmon liikettä tai elettä.
+
+Käytä videoplacen olemassa olevaa Kettua ja kauppakeskus_A-pistettä. Älä luo lavastetta tai korvaa Kettua uudelleen. Tee vain erillinen testikohtaus Editissä:
+
+```lua
+local T=require(game.ReplicatedStorage.Elokuva.Tyokalut:Clone())
+T.kohtaus("E_Paniikki_Uusinta", [==[
+local a=workspace.Pisteet.kauppakeskus_A.Position
+return {asetukset={aloitaMustasta=false,laatu=2,valvonta=true,
+    elavakamera=false,reitinhaku=false},tapahtumat={
+    {t=0,hahmo="Kettu",siirra=Vector3.new(a.X+4.137,a.Y,a.Z+2.71828)},
+    {t=0,kamera={kohde="Kettu",rajaus="koko",seuraa=true}},
+    {t=18,hahmo="Kettu",juokse="kauppakeskus_A",kesto=1.5},
+    {t=18.01,hahmo="Kettu",ele="paniikkijuoksu"},
+    {t=22,teksti="Mittaus valmis"},
+}}
+]==])
+T.valitse("E_Paniikki_Uusinta")
+workspace:SetAttribute("ElokuvaKuvasarja",false)
+workspace:SetAttribute("ElokuvaPysahdy",nil)
+return T.tarkista("E_Paniikki_Uusinta")
+```
+
+Varmista testireitin vapaa tila. Aja normaalinopeudella ilman kelausta; R nollaa myös mittauksen. Kohtausaika voi poiketa enintään päivityksen verran annetusta riviajasta, joten skripti käyttää liikkeen todellista alkua + kestoa.
+
+| Kohtaus / aika | Odotettu mittaus |
+|---|---|
+| E_Paniikki_Uusinta 18.01–19.5 s | Paniikkiele näkyy: vähintään toinen olka käy yli 90°. Testi hylkää ajon, jos ele ei koskaan käynnistynyt. |
+| 19.5 s, ensimmäinen päivitys keston täytyttyä | HumanoidRootPart saavuttaa kauppakeskus_A:n X/Z:n. C.data(Kettu).liike=nil ja liikeNopeus=0. Output ilmoittaa tarkan vapautumisajan. |
+| 19.8 s (liikkeen loppu +0.3 s) | **RightShoulder ja LeftShoulder molemmat <30°**, liike=nil. Output tulostaa molemmat kulmat, vapautumisajan ja havaittujen päivitysten määrän. |
+| 19.8–21.3 s | Molemmat olat pysyvät <30° jokaisessa mitatussa PostSimulation-ruudussa. Ei uutta paniikki_a/b-kierrosta. Lopuksi ElokuvaPaniikkiTesti alkaa tekstillä Paniikki OK. |
+| R, sama koe uudestaan | Sama tulos; aiemman ajon ajastukset eivät käynnistä elettä. |
+| Testikopio: juokse-riville pehmea=false | Sama päättyminen ja <30° mittaus. |
+| E_Eloisuus 14–16.3 s sekä B:n Mall-reitit | Monipisteinen/kaareva reitti päättyy myös ajallaan. Edit-tarkistuksen polku sisältää samat kaaret kuin ajossa; B:n kolmannen kierroksen odotukset säilyvät. |
+
+Tallenna Outputin 19.8 s kulmarivi ja lopputulos. Paniikki VIRHE on epäonnistuminen; ODOTTAA tai MITTAA ei tarkoita läpäisyä. Poista mittaus-LocalScript testin jälkeen ja valitse alkuperäinen kohtaus takaisin.
+
+Paikallinen testi ajaa nyt oikeaa juokse-käsittelijää 60 Hz:llä viidellä desimaalireitillä sekä pehmeällä että tasaisella nopeudella. Se ei nollaa liike-tilaa käsin: Keho ja Ilmaisu päivitetään ytimen järjestyksessä, ja tarkistetaan vapautuksen ajankohta, päätepiste, yksi perillä-kutsu sekä ettei poosisilmukka palaudu 21.3 s mennessä. Robloxin todelliset olkakulmat varmistetaan yllä olevalla Studio-testillä.
