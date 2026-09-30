@@ -474,6 +474,60 @@ local function istuinPaikka(m, osa, asento, look)
 end
 M.istuinPaikka = istuinPaikka
 
+local function puoliLeveys(m)
+	local torso = m:FindFirstChild("UpperTorso")
+	local kasi = m:FindFirstChild("RightUpperArm")
+	return (torso and torso.Size.X/2 or 1) + (kasi and kasi.Size.X or 0.5)
+end
+
+function M.istuimenVierus(osa, lahto, leveys)
+	local oikea = osa.CFrame.RightVector * Vector3.new(1,0,1)
+	if oikea.Magnitude < 0.01 then oikea = Vector3.new(1,0,0) end
+	oikea = oikea.Unit
+	local reuna = (math.abs(oikea:Dot(osa.CFrame.RightVector))*osa.Size.X
+		+ math.abs(oikea:Dot(osa.CFrame.UpVector))*osa.Size.Y
+		+ math.abs(oikea:Dot(osa.CFrame.LookVector))*osa.Size.Z)/2
+	local sivu = (lahto-osa.Position):Dot(oikea) >= 0 and 1 or -1
+	return Vector3.new(osa.Position.X,lahto.Y,osa.Position.Z) + oikea*sivu*(reuna+leveys+0.3)
+end
+
+function M.istuimenEtaisyys(osa, paikka)
+	if not osa:IsA("BasePart") or osa.Transparency >= 0.95 then return nil end
+	local nimi = osa.Name:lower()
+	if not (osa:IsA("Seat") or osa:IsA("VehicleSeat") or nimi:find("istuin",1,true)
+		or osa:GetAttribute("ElokuvaIstuin") == true) then return nil end
+	local ero = osa.Position - paikka
+	local d = Vector3.new(ero.X,0,ero.Z).Magnitude
+	return d < 1.5 and math.abs(ero.Y) < 4 and d or nil
+end
+
+-- Pelkkä istumapoosi saa lähellä olevan nimetyn istuimen saman FK-sovituksen kuin istu.
+function M.sovitaIstuminen(m, ev, asento, kesto)
+	if ev.automaattiIstuin == false or ev.pohja == false or C.asetukset.automaattiIstuin == false then return end
+	local r = C.juuri(m)
+	if not r then return end
+	local osa, paras = nil, math.huge
+	local pisteet, kamerat = C.kansio("Pisteet"), C.kansio("Kamerat")
+	for _, o in ipairs(workspace:GetDescendants()) do
+		if (pisteet and o:IsDescendantOf(pisteet)) or (kamerat and o:IsDescendantOf(kamerat)) then continue end
+		local d = M.istuimenEtaisyys(o,r.Position)
+		if d and d < paras and not o:IsDescendantOf(m) then osa,paras=o,d end
+	end
+	if not osa then return end
+	local look = osa.CFrame.LookVector * Vector3.new(1,0,1)
+	if look.Magnitude < 0.01 then return end
+	local ok, paikka = pcall(istuinPaikka,m,osa,asento,look.Unit)
+	if not ok then warn("Elokuva VAROITUS: automaattinen istuinsovitus: " .. tostring(paikka)) return end
+	pysayta(m)
+	local d, alku = C.data(m), r.CFrame
+	local aiempi=d.istuin
+	d.istuin = {vierus=aiempi and aiempi.vierus or M.istuimenVierus(osa,r.Position,puoliLeveys(m)),
+		y=aiempi and aiempi.y or r.Position.Y,osa=osa}
+	local loppu = CFrame.lookAt(paikka,paikka+look.Unit)
+	d.asentoTw = C.tween(function(e) if r.Parent then r.CFrame=alku:Lerp(loppu,e) end end,
+		0,1,kesto or 0.2,"Sine",Enum.EasingDirection.InOut)
+end
+
 local function asetu(m, ev, i, n, T)
 	pysayta(m)
 	local r = C.juuri(m)
@@ -516,6 +570,7 @@ local function asetu(m, ev, i, n, T)
 	end
 	local sivu = ((r.Position - paikka):Dot(oikea) >= 0) and 1 or -1
 	local vierus = Vector3.new(p.X, y, p.Z) + oikea * (sivu * T.sivu)
+	if istuinosa then vierus = M.istuimenVierus(o,r.Position,puoliLeveys(m)) end
 	local istuin = { vierus = vierus, y = y, osa = istuinosa and o or nil }
 	d.istuin = istuin
 	local function laskeudu()
@@ -552,6 +607,9 @@ local function nouse(m, ev)
 	if C.Ilmaisu then C.Ilmaisu.poistaPohja(m, ev.kesto or 0.35) end
 	local v = d.istuin and d.istuin.vierus
 	local y0 = d.istuin and d.istuin.y
+	if v and d.istuin.osa and d.istuin.osa.Parent then
+		v = M.istuimenVierus(d.istuin.osa,v,puoliLeveys(m))
+	end
 	d.istuin = nil
 	if r and v and ((Vector3.new(v.X - r.Position.X, 0, v.Z - r.Position.Z)).Magnitude > 0.2 or (y0 and math.abs(y0 - r.Position.Y) > 0.05)) then
 		local alku = r.Position
@@ -904,6 +962,7 @@ local function pitele(m, ev)
 	if kahva and kahva:IsA("Attachment") then offset = kahva.WorldCFrame:ToObjectSpace(o:GetPivot()) end
 	if typeof(ev.siirto) == "CFrame" then offset = ev.siirto * offset end
 	pitelyt[o] = { grip = grip, offset = offset, m = m }
+	if C.Kuvatarkastus then C.Kuvatarkastus.nostettu(o) end
 end
 
 -- ota = "muki": luo Kirjasto.ESINEET-esineen käteen (ota = false poistaa hahmon luodut esineet)
@@ -968,6 +1027,7 @@ local function irrota(m, ev)
 				end
 			end
 			pitelyt[o] = nil
+			if C.Kuvatarkastus then C.Kuvatarkastus.irrotettu(o,ev) end
 		end
 	end
 end

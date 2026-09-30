@@ -10,7 +10,11 @@ local function vec(x, y, z) return setmetatable({ X=x or 0, Y=y or 0, Z=z or 0 }
 function V.__add(a,b) return vec(a.X+b.X,a.Y+b.Y,a.Z+b.Z) end
 function V.__sub(a,b) return vec(a.X-b.X,a.Y-b.Y,a.Z-b.Z) end
 function V.__unm(a) return vec(-a.X,-a.Y,-a.Z) end
-function V.__mul(a,b) if type(a)=="number" then a,b=b,a end return vec(a.X*b,a.Y*b,a.Z*b) end
+function V.__mul(a,b)
+	if type(a)=="number" then a,b=b,a end
+	if type(b)=="table" then return vec(a.X*b.X,a.Y*b.Y,a.Z*b.Z) end
+	return vec(a.X*b,a.Y*b,a.Z*b)
+end
 function V.__div(a,b) return a*(1/b) end
 function V:Dot(b) return self.X*b.X+self.Y*b.Y+self.Z*b.Z end
 function V:Cross(b) return vec(self.Y*b.Z-self.Z*b.Y,self.Z*b.X-self.X*b.Z,self.X*b.Y-self.Y*b.X) end
@@ -185,6 +189,44 @@ eq(#stale,0,"yli kaksi sekuntia vanha hahmorivi ei riitä pääkohteeksi")
 workspace.Raycast=function(_,p,d) return math.abs(p.X)>1 and {Instance=solid} or nil end
 eq(Keho.este(vec(),vec(0,0,-10),0,{}),nil,"keskisäde mahtuu kasvin ohi")
 eq(Keho.este(vec(),vec(0,0,-10),0,{},1.5),solid,"hahmon leveys paljastaa kasviin osuvan reitin")
+local seat=part("Tuoli_Istuin",0,vec(1.49,1.5,0))
+seat.Size=vec(3,0.4,3)
+local exitRight=Keho.istuimenVierus(seat,vec(1.49,3,0),1.5)
+near(exitRight.X-seat.Position.X,3.3,"nousupaikka jättää puolileveyden ja 0.3 nastaa reunan jälkeen")
+near(exitRight.Y,3,"nousupaikka säilyttää seisomakorkeuden")
+local exitLeft=Keho.istuimenVierus(seat,vec(-4,3,0),2)
+near(exitLeft.X-seat.Position.X,-3.8,"leveä hahmo poistuu alkuperäiselle puolelle")
+seat.GetAttribute=function() return nil end
+near(Keho.istuimenEtaisyys(seat,vec(0,3,0)),1.49,"istuin alle 1,5 nastan päässä kelpaa")
+eq(Keho.istuimenEtaisyys(seat,vec(-0.01,3,0)),nil,"tasan 1,5 nastaa ei sovita viereiseen tuoliin")
+eq(Keho.istuimenEtaisyys(seat,vec(0,8,0)),nil,"eri kerroksen istuinta ei valita")
+seat.Name="Betonipalkki"
+eq(Keho.istuimenEtaisyys(seat,vec(0,3,0)),nil,"satunnainen tukiosa ei ole nimetty istuin")
+
+C.aika=function() return 1 end
+C.Kamera.nakyvaOsuma=function() return nil end
+local prop=part("Lamppu",0,vec(0,0,-8))
+prop.Parent=true
+prop.LocalTransparencyModifier=0
+prop.GetPivot=function() return frame(prop.Position) end
+prop.GetDescendants=function() return {{IsA=function(_,n) return n=="Light" end,Enabled=true}} end
+Q.irrotettu(prop,{})
+eq(#Q.jatkuvuus(),0,"irrotuskuva ei ole myöhempi otos")
+callbacks.leikkaus({})
+local continuation=Q.jatkuvuus()
+eq(#continuation,1,"irrotettu esine havaitaan myöhemmässä kuvassa")
+eq(continuation[1]:find("valo on päällä",1,true)~=nil,true,"päälle jäänyt valo nimetään")
+prop.Position=vec(1,0,-8)
+eq(Q.jatkuvuus()[1]:find("eri paikassa",1,true)~=nil,true,"näkyvän rekvisiitan siirtymä havaitaan")
+Q.nostettu(prop)
+eq(#Q.jatkuvuus(),0,"uudelleen käteen otettu esine poistuu irrotusseurannasta")
+Q.irrotettu(prop,{piilota=true})
+eq(#Q.jatkuvuus(),0,"piilotettua irrotusta ei seurata")
+local hidden=part("Piilo_A",1,vec(0,0,-8))
+folders.Pisteet={GetDescendants=function() return {hidden} end}
+eq(#Q.jatkuvuus(),1,"näkyvä piilopiste varoittaa vaikka marker on läpinäkyvä")
+C.Kamera.nakyvaOsuma=function() return {Instance=solid} end
+eq(#Q.jatkuvuus(),0,"seinän takainen piilopiste ei varoita")
 workspace.Raycast=function(_,p) return math.abs(p.X-0.7)<0.11 and {Instance=solid} or nil end
 eq(Keho.este(vec(),vec(0,0,-10),0,{},1.5),solid,"kapea este vanhojen kolmen säteen välissä havaitaan")
 print("Turvarajat OK ("..count.." tarkistusta)")
