@@ -93,11 +93,11 @@ end
 
 -- pisteyttää reaktiohetket (ilme + kombo/zoomi/tärähdys + reaktiomerkki + lähikuva) ja palauttaa parhaan
 -- { t, hahmo, ilme, poosi, kamera, merkki }; rajaaHahmo/hetki rajaavat ehdokkaita
-function M.parasHetki(tapahtumat, rajaaHahmo, hetki)
+function M.parasHetki(tapahtumat, rajaaHahmo, hetki, merkit)
 	local P = K.KANSIKUVAPISTEET
 	local rivit = {}
-	for i, ev in ipairs(tapahtumat or {}) do
-		if type(ev) == "table" and ev.kansikuva == nil then table.insert(rivit, { ev = ev, i = i, t = ev.t or 0 }) end
+	for i, ev in ipairs(C.ratkaiseAjat(tapahtumat or {}, merkit)) do
+		if type(ev.t) == "number" and ev.kansikuva == nil then table.insert(rivit, { ev = ev, i = i, t = ev.t }) end
 	end
 	table.sort(rivit, function(a, b)
 		if a.t == b.t then return a.i < b.i end
@@ -171,12 +171,12 @@ function M.parasHetki(tapahtumat, rajaaHahmo, hetki)
 end
 
 -- lopullinen suunnitelma: käyttäjän arvot voittavat, puuttuvat haetaan parhaasta hetkestä ja tyylistä
-local function suunnitelma(spec, tapahtumat)
+local function suunnitelma(spec, tapahtumat, merkit)
 	local tyyli = K.KANSIKUVAT[spec.tyyli or "meemi"] or K.KANSIKUVAT.meemi
 	local o = table.clone(tyyli)
 	for a, v in pairs(spec) do o[a] = v end
 	local autom = (not spec.hahmo or not spec.ilme or spec.hetki) and tapahtumat
-		and M.parasHetki(tapahtumat, spec.hahmo, spec.hetki) or nil
+		and M.parasHetki(tapahtumat, spec.hahmo, spec.hetki, merkit) or nil
 	o.hahmo = spec.hahmo or (autom and autom.hahmo)
 	if o.ilme == nil then o.ilme = autom and autom.ilme or "shokki" end
 	if o.poosi == nil and autom and autom.hahmo == o.hahmo then o.poosi = autom.poosi end
@@ -643,7 +643,7 @@ end
 local function aja(ev, id)
 	local spec = normalisoi(ev.kansikuva)
 	if not spec then return end
-	local o = suunnitelma(spec, nykyinen and nykyinen.tapahtumat)
+	local o = suunnitelma(spec, nykyinen and nykyinen.tapahtumat, nykyinen and nykyinen.asetukset and nykyinen.asetukset.merkit)
 	local h = o.hahmo
 	local m = h and C.hahmo(h)
 	if not (m and C.juuri(m)) then error("kansikuva: hahmoa '" .. tostring(h) .. "' ei löydy (anna kansikuva.hahmo)") end
@@ -795,7 +795,7 @@ function M.init(c)
 			for _, x in ipairs(C.kaikkiRivit(kohtaus)) do
 				local s = normalisoi(x.ev.kansikuva)
 				if s then
-					local ok, o = pcall(suunnitelma, s, kohtaus.tapahtumat)
+					local ok, o = pcall(suunnitelma, s, kohtaus.tapahtumat, kohtaus.asetukset and kohtaus.asetukset.merkit)
 					local mm = ok and o.hahmo and C.hahmo(o.hahmo)
 					if mm and type(o.poosi) == "string" and C.Ilmaisu and K.POOSIT[o.poosi] then pcall(C.Ilmaisu.laske, mm, o.poosi) end
 				end

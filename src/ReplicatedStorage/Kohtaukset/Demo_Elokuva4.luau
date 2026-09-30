@@ -1,5 +1,11 @@
 -- Demo: Elokuva v4 -ominaisuudet (testikohtaus LastLoop-lavasteella). Toimii myös esimerkkinä uusista komennoista.
 local t = {}
+-- Ääneen sidottu osio: asetukset.merkit = { Locked = 14.53 }
+-- { osio = "Takauma", t = "@Locked", tapahtumat = {
+--     { t = 0, kamera = { kohde = "Max", rajaus = "lahi" } },
+--     { t = 0.1, hahmo = "Max", ilme = "shokki" },
+-- } },
+-- T.kohtaus("Uusi", T.runko(T.tuoMerkit("0\t1.5\tI was scared\n1.6\t3\tI ran"), { hahmo = "Max" }))
 -- Oikean tuolin esimerkki (vaihda istuinosan nimi oman lavasteesi nimeksi):
 -- { t = 4, hahmo = "Max", istu = "Tuoli_K/Istuin", asento = "lepotuoli", kesto = 0.5 },
 -- { t = 6, hahmo = "Max", ele = "haukottelee" }, -- jalat säilyvät istumapohjassa

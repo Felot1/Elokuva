@@ -36,7 +36,10 @@ local function warn(s) table.insert(warnings, s) end
 local kirjasto = (function()
 -- KIRJASTO
 end)()
-local modules = { Kirjasto = kirjasto }
+local ajoitus = (function()
+-- AJOITUS
+end)()
+local modules = { Kirjasto = kirjasto, Ajoitus = ajoitus }
 for _, name in ipairs({ "Ruutu", "Kamera", "Keho", "Ilmaisu", "Efektit", "Aani", "Lavaste", "Kansikuva" }) do modules[name] = {} end
 modules.Kamera.init = function(C)
 	C.rekisteroi("kamera", function(ev)
@@ -68,7 +71,10 @@ local E = (function()
 end)()
 local C = E.C
 local count = 0
-local function eq(a, b, label) assert(a == b, label .. ": " .. tostring(a) .. " ~= " .. tostring(b)) count += 1 end
+local function eq(a, b, label)
+	local sama = type(a) == "number" and type(b) == "number" and math.abs(a-b) < 1e-8 or a == b
+	assert(sama, label .. ": " .. tostring(a) .. " ~= " .. tostring(b)) count += 1
+end
 local function rows(input) return C.laajenna(input) end
 local function occurrences(value)
 	local n = 0
@@ -183,4 +189,41 @@ eq(C.etsiOsa("Tuoli_A/Istuin"), seatA, "polku erottaa samannimiset istuimet A")
 eq(C.etsiOsa("workspace/Tuoli_B/Istuin"), seatB, "workspace-polku erottaa istuimen B")
 eq(C.etsiOsa("Tuoli_B/Puuttuu"), nil, "puuttuva polku ei osu toisen mallin osaan")
 workspace.FindFirstChild = oldFind
+
+local marks = { Locked = 14.53, End = { alku = 20, loppu = 22, teksti = "I ran" } }
+eq(C.Ajoitus.merkki("@Locked", marks), 14.53, "nimetty merkki")
+eq(C.Ajoitus.merkki("@Locked+0.1", marks), 14.63, "merkin positiivinen siirto")
+eq(C.Ajoitus.merkki("@End-0.5", marks), 19.5, "merkin negatiivinen siirto")
+eq(C.Ajoitus.merkki("@Puuttuu", marks), nil, "puuttuva merkki ei muutu nollaksi")
+local events = { { osio = "Takauma", t = 4, tapahtumat = {
+	{ t = 0, kamera = "K1" }, { t = "+0.5", hahmo = "Kettu", ilme = "hymy" },
+	{ osio = "Sisa", t = 2, tapahtumat = { { t = 0.2, kamera = "K2" } } },
+} }, { t = "+1", kamera = "K3" }, { t = "@Locked+0.1", kamera = "K4" } }
+local flat = C.ratkaiseAjat(events, marks)
+eq(flat[1].t, 4, "osio alkaa ankkuristaan")
+eq(flat[2].t, 4.5, "osion suhteellinen aika")
+eq(flat[3].t, 6.2, "sisäkkäinen osio")
+eq(flat[4].t, 7.2, "osion jälkeen suhteellinen aika jatkuu viimeisestä lapsesta")
+eq(flat[5].t, 14.63, "merkki käyttää äänen absoluuttista aikaa")
+eq(events[1].tapahtumat[1].t, 0, "osion alkuperäistä taulukkoa ei muuteta")
+events[1].t = 5
+eq(C.ratkaiseAjat(events, marks)[3].t, 7.2, "koko osio siirtyy yhdellä luvulla")
+local inside = C.ratkaiseAjat({{osio="X",t=4,tapahtumat={{t="@End",kamera="K1"}}}}, marks)
+eq(inside[1].t, 20, "merkit ovat absoluuttisia myös osiossa")
+local invalidMarks = E.tarkista({asetukset={aloitaMustasta=false,merkit={}},tapahtumat={{t="@Puuttuu",kamera="K1"}}},true)
+assert(invalidMarks>0,"tuntematon merkki on virhe") count+=1
+local imported, order = C.Ajoitus.tuoMerkit("0\t1.2\tLocked\r\n1.4\t2\tI ran\n2\t2\tLocked\n")
+eq(imported.Locked.alku, 0, "Audacityn nolla-aika säilyy")
+eq(imported.I_ran.loppu, 2, "Audacityn loppuaika säilyy")
+eq(imported.I_ran.teksti, "I ran", "Audacityn repliikki säilyy")
+eq(order[3], "Locked_2", "samannimiset merkit erotetaan")
+eq(pcall(C.Ajoitus.tuoMerkit, "2\t1\tVirhe"), false, "käänteinen aikaväli hylätään")
+local source = C.Ajoitus.runko(imported, nil, kirjasto.AJOITUSSANAT)
+local generated = assert(loadstring(source))()
+eq(generated.tapahtumat[1].kamera.rajaus, "lahi", "tunteikas sana saa lähikuvan")
+eq(generated.tapahtumat[2].kamera.rajaus, "laaja", "toiminta saa laajan kuvan")
+eq(generated.tapahtumat[2].t, "@I_ran", "runko seuraa merkkiä")
+eq(generated.tapahtumat[1].kamera.kohde, "Kettu", "runko käyttää Kettua")
+local markerCombo = C.kaikkiRivit({asetukset={merkit=marks},tapahtumat={{t="@Locked",hahmo="Kettu",kombo="vineboom",ilme="shokki"}}})
+eq(markerCombo[#markerCombo].ev.t,14.53,"kombo ja nimetty merkki toimivat yhdessä")
 print("Ajoitustestit OK (" .. count .. " tarkistusta)")

@@ -514,23 +514,44 @@ end
 function C.puheKesto(ev) return ev.kesto or 2 end
 
 -- palauttaa rivit t ratkaistuna numeroksi; muutetut rivit kopioidaan (kohtaustiedoston taulukoita ei muuteta)
-function C.ratkaiseAjat(tapahtumat)
+function C.ratkaiseAjat(tapahtumat, merkit, alku, syvyys)
 	local out = {}
-	local ed, puheLoppu = 0, nil
+	merkit = merkit or C.asetukset.merkit or {}
+	alku, syvyys = alku or 0, syvyys or 0
+	local ed, puheLoppu = alku, nil
 	for i, ev in ipairs(tapahtumat) do
 		local t = ev.t
 		if ev.jalkeen ~= nil and ev.jalkeen ~= false then
 			t = math.max(puheLoppu or ed, ed) + (type(ev.jalkeen) == "number" and ev.jalkeen or 0.25)
 		elseif type(t) == "string" then
-			local d = tonumber((t:gsub("^%s*%+", "")))
-			if d then t = ed + d end
+			if t:sub(1, 1) == "@" then
+				t = C.Ajoitus.merkki(t, merkit) or t
+			else
+				local d = tonumber((t:gsub("^%s*%+", "")))
+				if d then t = ed + d end
+			end
+		elseif type(t) == "number" then
+			t += alku
 		end
 		if t ~= ev.t then
 			ev = table.clone(ev)
 			ev.t = t
 		end
-		out[i] = ev
-		if type(t) == "number" then
+		if ev.osio ~= nil then
+			local kelpaa = type(ev.osio) == "string" and type(ev.tapahtumat) == "table" and C.Ajoitus.alku(t) and syvyys < 8
+			for k in pairs(ev) do if not ({ osio=1, t=1, tapahtumat=1, jalkeen=1 })[k] then kelpaa = false end end
+			if kelpaa then
+				local lapset, viime, puhe = C.ratkaiseAjat(ev.tapahtumat, merkit, t, syvyys + 1)
+				for _, lapsi in ipairs(lapset) do table.insert(out, lapsi) end
+				ed = viime
+				if puhe then puheLoppu = math.max(puheLoppu or puhe, puhe) end
+			else
+				table.insert(out, ev) -- säilytä virheellinen osio tarkistukselle, älä aja lapsia väärässä ajassa
+			end
+			continue
+		end
+		table.insert(out, ev)
+		if C.Ajoitus.alku(t) then
 			ed = t
 			if ev.puhu ~= nil or ev.kertoja ~= nil then
 				local ok, d = pcall(C.puheKesto, ev)
@@ -539,14 +560,14 @@ function C.ratkaiseAjat(tapahtumat)
 			end
 		end
 	end
-	return out
+	return out, ed, puheLoppu
 end
 
 -- moduulit voivat ajaa rivin suoraan (esim. kansikuva: kamera, poosi); virheet nousevat kutsujalle
 function C.suoritaRivi(ev, id) kasittele(ev, id or C.ajoId) end
 
 ---------------------------------------------------------------- kombot (Kirjasto.KOMBOT) avataan ennen ajoa
-local function laajenna(tapahtumat)
+local function laajenna(tapahtumat, merkit)
 	local out = {}
 	local function lisaa(ev, n, syvyys)
 		if ev.kombo ~= nil and syvyys < 5 then
@@ -598,7 +619,7 @@ local function laajenna(tapahtumat)
 			table.insert(out, { n = n, ev = ev })
 		end
 	end
-	for i, ev in ipairs(C.ratkaiseAjat(tapahtumat)) do lisaa(ev, i, 0) end
+	for i, ev in ipairs(C.ratkaiseAjat(tapahtumat, merkit)) do lisaa(ev, i, 0) end
 	return out
 end
 C.laajenna = laajenna
@@ -608,7 +629,7 @@ local LISARIVIT = {}
 function C.lisaRivit(fn) table.insert(LISARIVIT, fn) end
 
 local function kaikkiRivit(kohtaus)
-	local lista = laajenna((kohtaus and kohtaus.tapahtumat) or {})
+	local lista = laajenna((kohtaus and kohtaus.tapahtumat) or {}, (kohtaus and kohtaus.asetukset and kohtaus.asetukset.merkit) or {})
 	for _, f in ipairs(LISARIVIT) do
 		local ok, err = pcall(f, kohtaus or {}, lista)
 		if not ok then warn("Elokuva (lisärivit): " .. tostring(err)) end
@@ -769,6 +790,7 @@ function E.tarkista(kohtaus, hiljaa, tarkistettavat)
 			kirjaa(("Tapahtuma #%d: %s"):format(i, teksti), false)
 		end
 		if ev.kombo ~= nil then v("komboa ei voitu laajentaa (tuntematon nimi tai yli 5 sisäkkäistä komboa)") end
+		if ev.osio ~= nil then v("virheellinen osio: tarkista nimi, t, tapahtumat, osion avaimet ja enintään 8 sisäkkäistä osiota") end
 		if ev.hahmo == nil then
 			for _, a in ipairs({ "ilme", "katse", "reaktio" }) do
 				if ev[a] ~= nil and not toimintoLista(YLA, a) then v(a .. ": lisältä puuttuu hahmo") end
@@ -788,8 +810,10 @@ function E.tarkista(kohtaus, hiljaa, tarkistettavat)
 		end
 		if ev.t == nil then
 			v("t puuttuu (t = 1.5, t = \"+0.4\" tai jalkeen = 0.3)")
-		elseif type(ev.t) ~= "number" then
-			v("t = '" .. tostring(ev.t) .. "' ei kelpaa (käytä numeroa, \"+0.4\"/\"-0.2\" tai jalkeen = 0.3)")
+		elseif not C.Ajoitus.alku(ev.t) then
+			local _, syy
+			if type(ev.t) == "string" and ev.t:sub(1,1) == "@" then _, syy = C.Ajoitus.merkki(ev.t, C.asetukset.merkit) end
+			v(syy or ("t = '" .. tostring(ev.t) .. "' ei kelpaa (numero, @Merkki+0.1, +0.4 tai jalkeen = 0.3)"))
 		end
 		for a in pairs(ev) do
 			if not TUNNETUT[a] then v("tuntematon avain '" .. tostring(a) .. "' (kirjoitusvirhe?)") end
@@ -1006,7 +1030,7 @@ function E.seis()
 end
 
 ---------------------------------------------------------------- moduulit
-local JARJESTYS = { "Kirjasto", "Ruutu", "Kamera", "Keho", "Ilmaisu", "Efektit", "Aani", "Lavaste", "Kansikuva" }
+local JARJESTYS = { "Kirjasto", "Ajoitus", "Ruutu", "Kamera", "Keho", "Ilmaisu", "Efektit", "Aani", "Lavaste", "Kansikuva" }
 for _, n in ipairs(JARJESTYS) do
 	local ms = script:FindFirstChild(n)
 	if not ms then

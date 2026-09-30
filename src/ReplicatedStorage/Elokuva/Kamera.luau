@@ -1068,7 +1068,7 @@ function M.init(c)
 		S.fov = as.fov or 70
 		S.base = S.viimeHyva or C.cam.CFrame
 		local eka
-		for _, ev in ipairs((kohtaus and kohtaus.tapahtumat) or {}) do
+		for _, ev in ipairs(C.ratkaiseAjat((kohtaus and kohtaus.tapahtumat) or {}, as.merkit or {})) do
 			if ev.kamera then eka = ev break end
 		end
 		if eka then

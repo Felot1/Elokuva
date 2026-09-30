@@ -155,3 +155,13 @@ return T.yhteenveto()
 `E.tarkista` palauttaa virhemäärän, viestit ja varoitusmäärän. `T.tarkista` säilyttää vanhat kolme paluuarvoaan (virheet, viestit, pituus) ja lisää neljänneksi varoitusmäärän. VIRHE tarkoittaa ohitettavaa riviä (esimerkiksi puuttuva t, tuntematon avain tai puuttuva kohde). VAROITUS on arvioitava havainto, joka ei estä rivin ajoa. Kamerageometria, ajoitusheuristiikka ja alun musta kuva ovat varoituksia.
 
 Ajonaikainen läpikulkutarkistus odottaa poosin asettumista. Istumapohjan aikana se tarkistaa vartalon todelliset osat ja ohittaa nimetyn istuinosan; vanhalla pohja=true-poosilla tukiosa tunnistetaan lantion alta. Muut esteet tarkistetaan edelleen.
+
+## Äänen ajoitus: merkit, osiot ja runko
+
+Ajoitus käyttää myös Elokuva.Ajoitus-moduulia. Lisää asetuksiin `merkit = { Locked = 14.53, Deal = 40.77 }`. Rivillä `t = "@Locked"`, `"@Locked+0.1"` tai `"@Deal-0.2"` seuraa nimettyä merkkiä. Merkin nimi on kirjain/numero/alaviiva; puuttuva merkki on VIRHE ja rivi ohitetaan. Merkin arvo voi olla numero tai `{ alku = 14.53, loppu = 16, teksti = "Locked" }`.
+
+`{ osio = "Takauma", t = 4, tapahtumat = { { t = 0, kamera = { kohde = "Kettu" } }, { t = 0.3, hahmo = "Kettu", ilme = "shokki" } } }` siirtää sisäiset numeroajat osion alkuun. Osiot voivat olla sisäkkäisiä (enintään 8); `+0.4` jatkuu edellisestä rivistä. Osion jälkeen suhteellinen aika jatkuu sen viimeisestä lapsirivistä. `@merkki` on aina äänen absoluuttinen aika, myös osion sisällä. Näin äänen avainsana pysyy paikallaan vaikka muu jakso siirtyy.
+
+Edit-apuri `local merkit, nimet = T.tuoMerkit(teksti)` lukee Audacity Label-viennin (alku TAB loppu TAB teksti), säilyttää tekstit ja aikavälit ja palauttaa lisäksi nimien alkuperäisen järjestyksen. Välilyönnit vaihtuvat nimissä alaviivoiksi, toistuvat nimet saavat _2 jne. Virheellinen aikaväli keskeyttää tuonnin rivinumerolla.
+
+`T.runko(merkit, { hahmo = "Kettu" })` palauttaa muokattavan Luau-lähteen: repliikkikommentti ja kamera joka merkille. Tunteikas sana ehdottaa lähikuvaa, toiminta laajaa, muu repliikki puolikuvaa. Sanalistat ovat Kirjasto.AJOITUSSANAT-taulukossa. Tunteen ehdotus voittaa, jos sama repliikki sisältää kumpaakin. Oletushahmo on Kettu. Kirjoita kohtaus `T.kohtaus("Uusi", T.runko(merkit))`; runko ei tuota puheääntä tai muuta lavastetta. Esimerkit ja testiajat: docs/A_AJOITUS_TESTIT.md.
