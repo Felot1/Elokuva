@@ -141,7 +141,7 @@ return T.yhteenveto()
 - Reaktio = ilme + poosi/ele + reaktiomerkki + ääni + zoomi-isku (`kombo = "vineboom"`). `katse = "kamera"` rikkoo neljännen seinän.
 - Eloa: `kasivara = 0.2–0.35` asetuksiin, `napakka = true` isoihin poseihin, eleet puheen aikana, `ajo` hitaaseen työntöön.
 - Loppu: `kombo = "meemiloppu"` / `"pysaytyskuva"` / `pysayta` + teksti, tai `valikortti`.
-- Äänet ja musiikin voi lisätä myös editoinnissa (CapCut), mutta kohtauksen omat äänet ovat aina synkronissa.
+- Äänet ja musiikin voi lisätä myös editoinnissa VEGAS Pro 23:ssa; T.aanilista tuottaa tuontia varten CSV:n.
 
 ## Tokenien säästäminen (tärkeää)
 - Älä lue Elokuva-moduuleja; tämä ohje riittää. Jos jotain pitää muuttaa, etsi kohta `script_grep`illä ja muokkaa vain sitä (`multi_edit`).
@@ -211,3 +211,26 @@ Paniikkijuoksun käsiele vapautuu liikkeen päättyessä 0.2 sekunnin häivytyks
 Kävelyn ja juoksun animaation tahti seuraa ruudun aikana toteutunutta matkaa. Oletus sovitetaan R15-korkeuteen; erikoisanimaatiolle `askelNopeus=10` tarkoittaa, että animaatio kulkee nopeudella 1 kymmenen nastaa/s. Annettu `kesto` sisältää nyt myös pehmeän lähdön ja pysähdyksen, joten päätepiste saavutetaan ajallaan. Usean pisteen reitti pyöristyy oletuksena enintään 1.2 nastan säteellä. Kaari hyväksytään vain hahmon leveydellä tarkistettuna; `kaaret=false` poistaa sen, numero määrää säteen. `pehmea=false` poistaa nopeuden easingin. Reittipisteen kautta ei pyöristyksessä kuljeta täsmälleen: tarkan kosketuskohdan kanssa käytä kaaret=false tai jaa liike erillisiksi riveiksi.
 
 `{t=0,hahmo="Kettu",persoona="hermostunut"}` tai persoona="rento" muuttaa idle-painonsiirron ja vilkuilun tahtia. persoona=false palauttaa oletuksen. Nimen sisältö antaa oman vaiheen myös yhtä pitkille nimille; istuessa ei lisätä lantion sivusiirtoa. Testikohtaus E_Eloisuus ja tarkat ajat: docs/E_ILMEET_LIIKKEET_TESTIT.md.
+
+## VEGAS Pro 23: äänimerkit ja repliikit
+
+Edit-Command Barissa aja `local T=require(game.ReplicatedStorage.Elokuva.Tyokalut:Clone()); T.aanilista("Mall")`. Uusi Elokuva.Aanilista-moduuli tarvitaan myös Studiossa. Apuri tulostaa CSV:n yhdellä print-kutsulla ja palauttaa saman tekstin. Otsake on täsmälleen:
+
+```text
+aika_s;kesto_s;nimi;hakusana_en;huomio
+1.125;0.500;aani: ding;notification ding;kuva
+```
+
+Kopioi Outputista vain CSV-teksti otsakkeesta viimeiseen riviin (ei aikaleimaa, Source-/Context-tietoja eikä muita tulosteita). Tallenna Muistiossa UTF-8-tiedostoksi, esimerkiksi Mall_aanet.csv. Sekunneissa käytetään desimaalipistettä ja kolmea desimaalia; erotin on puolipiste. Puolipisteen/lainauksen sisältävä kenttä lainataan, sisäinen lainaus kahdennetaan. Vihjeen rivinvaihdot muutetaan välilyönneiksi.
+
+Mukana ovat kaikki aani-rivit (myös avatuista komboista), kävelyn/juoksun askelalueet, ravista, sammuta/sytyta, pudota/heita/ragdoll, siirtymät, zoomi-iskut ja kameran heilunta sekä nimetyt ele-/reaktiovihjeet. Ajat ovat kohtausaikoja: nimetyt merkit ja osiot ratkaistaan ennen vientiä. Äänen kesto tulee pituus-avaimesta; ilman sitä kesto on 0 ja huomio kertoo puuttuvasta kestosta. Kävelyn kesto tulee kesto-avaimesta tai reitin/nopeuden arviosta. Keskeyttävä siirto/liike katkaisee askelalueen. Dynaaminen reitinhaku ja putoamisen osuma pitää sovittaa lopulliseen kuvaan; arvio merkitään huomioon. Aikajanan hidastusta ei muunneta tallenneajaksi: nämä ovat pyydetysti kohtausaikoja.
+
+Oma rivi: `{t=7.125,aaniVihje="Kolikko putoaa; Kettu säikähtää",aaniHaku="coin drop on tile",kesto=0.4}`. aaniVihje toimii yksin tai muun toiminnon lisänä eikä soita ääntä. aaniHaku antaa täsmälliset englanninkieliset hakusanat. Automaattisilla vihjeillä on englanninkieliset haut Kirjastossa; vapaalla vihjeellä oletus on foley sound effect, jos aaniHaku puuttuu.
+
+VEGASissa valitse **Tools > Scripting > Run Script**, avaa repon **tools/vegas/Tuo_aanimerkit.cs**, valitse CSV ja anna videon **alkusiirto sekunteina** (0 jos video alkaa aikajanan nollasta). Skripti luo Marker-merkin nimellä `hakusana_en – huomio`. Jos kesto on yli 0.5 s, luodaan Region, jonka pituus tulee CSV:stä. Tasan 0.5 s on Marker. Tuo sama tiedosto uudelleen samalla siirrolla: olemassa olevat samat nimet eivät monistu. Tuonti ei lataa ääniä eikä tallenna projektia; Ctrl+Z peruu sen.
+
+Samanaikaiset saman tyypin merkit yhdistetään samaan alkukohtaan: nimet säilyvät ` | `-eroteltuina, alue kattaa pisimmän keston. Näin VEGASin saman kohdan merkkirajoitus ei hukkaa vihjeitä tai siirrä niiden aikaa. Yhteenveto kertoo yhdistämisten määrän. Jos alkukohdassa oli oma merkki, sen nimi säilyy mukana. Koko tiedosto tarkistetaan ennen aikajanamuutoksia; virhe ilmoitetaan rivinumerolla.
+
+Repliikeille vie Audacitystä Label-tekstit (alku TAB loppu TAB teksti). Aja samalla tavalla **tools/vegas/Tuo_repliikit.cs**, valitse .txt ja sama alkusiirto. Jokainen aikaväli tulee Regioniksi repliikin tekstillä. Repliikillä pitää olla loppu > alku; pelkälle pistemerkille ei arvata puheen kestoa. Eri alkuhetkillä päällekkäiset repliikit säilyvät erillisinä. Samasta alusta alkavat yhdistetään edellä kuvatusti.
+
+C#-skriptit ajetaan vain VEGASissa. Ne käyttävät ScriptPortal.Vegas-rajapintaa ja .NETin vakiokirjastoja; asennuksia tai ulkoisia paketteja ei tarvita. Parserit ja käännös voidaan testata `powershell -File tools/vegas/testaa.ps1`. Toteutus on käännetty paikallisen VEGAS Pro 23:n DLL:ää vasten; Marker/Region-perusta kuvataan myös [valmistajan API-ohjeessa](https://help.magix-hub.com/video/vegas/22/en/content/topics/external/vegasscriptapi.html). Studio- ja VEGAS-testin tarkat ajat: docs/F_VEGAS_TESTIT.md.

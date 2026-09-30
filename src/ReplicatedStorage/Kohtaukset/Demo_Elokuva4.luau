@@ -1,5 +1,7 @@
 -- Demo: Elokuva v4 -ominaisuudet (testikohtaus LastLoop-lavasteella). Toimii myös esimerkkinä uusista komennoista.
 local t = {}
+-- VEGAS CSV: T.aanilista("Demo_Elokuva4") tulostaa kopioitavan CSV:n.
+-- { t=7.125, aaniVihje="Kolikko putoaa lattialle", aaniHaku="coin drop on tile", kesto=0.4 },
 -- Eloisuus: { t=0, hahmo="Max", persoona="hermostunut" },
 -- { t=1, hahmo="Max", ele="aivastus" }, { t=3, hahmo="Max", ele="lasit_alas" },
 -- { t=4, hahmo="Max", kavele={"Alku","Juliste_Eteen"}, kaaret=1.2, kesto=3 },
