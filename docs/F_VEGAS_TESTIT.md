@@ -52,8 +52,6 @@ Siirrä asetusten Ding-merkin ajaksi 1.325: vain kyseinen rivi seuraa sitä. Lis
 
 VEGAS ei salli kaikkia päällekkäisiä merkkejä samassa kohdassa. Tuonti yhdistää saman tyypin samasta alkukohdasta nimilistaksi. Alueen kesto on tällöin pisin; yhteenveto kertoo yhdistämisten määrän. Eri alkukohdista alkavat päällekkäiset repliikit säilyvät erillisinä alueina. Skripti ei tuo tai lataa ääniä, siirrä videota tai tallenna projektia.
 
-## Paikallinen tarkistus
-
 ## B:n ja E:n korjausten uusintatesti F-haarassa
 
 CSV- ja VEGAS-toteutus säilyvät samoina. Synkronoi uusi Keho ja aja näiden ohjeiden kolmas Studio-kierros myös F-kärjellä:
