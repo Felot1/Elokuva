@@ -128,8 +128,14 @@ end
 local function este(a, b, jalat, params, puoliLeveys)
 	local suunta = Vector3.new(b.X-a.X,0,b.Z-a.Z)
 	local sivu = suunta.Magnitude > 0.1 and suunta.Unit:Cross(Vector3.yAxis) or Vector3.zero
+	local offsetit = { 0 }
+	if puoliLeveys and puoliLeveys > 0 then
+		-- Enintään 0.2 nastan väli: kolmen säteen väliin jäi kokonaisia pylväitä.
+		local valit = math.ceil(2 * puoliLeveys / 0.2)
+		for i = 0, valit do table.insert(offsetit, -puoliLeveys + 2 * puoliLeveys * i / valit) end
+	end
 	for _, h in ipairs({ 1.2, 3.2 }) do
-		for _, offset in ipairs(puoliLeveys and { -puoliLeveys, 0, puoliLeveys } or { 0 }) do
+		for _, offset in ipairs(offsetit) do
 			local p0 = Vector3.new(a.X, jalat + h, a.Z)
 			local d = Vector3.new(b.X, jalat + h, b.Z) - p0
 			if d.Magnitude > 0.1 then
@@ -174,7 +180,9 @@ function M.tarkistaReitit(lista, varoita)
 						end
 						local ohje=ehdotus and ("; kokeile välipistettä Vector3.new(%.2f, %.2f, %.2f)"):format(ehdotus.X,ehdotus.Y,ehdotus.Z)
 							or "; yhdelle kiertopisteelle ei löytynyt vapaata reittiä, lisää useampi välipiste"
-						varoita(("t=%.2f %s: reitti hahmon leveydellä leikkaa osan %s%s"):format(ev.t or 0,m.Name,osa:GetFullName(),ohje))
+						local arvio = C.asetukset.reitinhaku ~= false and ev.reitinhaku ~= false
+							and "; reitinhaku kiertää todennäköisesti (suoran reitin ennakkoarvio)" or ""
+						varoita(("t=%.2f %s: suora reitti hahmon leveydellä leikkaa osan %s%s%s"):format(ev.t or 0,m.Name,osa:GetFullName(),arvio,ohje))
 					end
 				end
 				prev=p
@@ -1159,7 +1167,8 @@ local function osatSisalla(cf, koko, muoto)
 	pcall(function() op.RespectCanCollide = true end)
 	local tulos = {}
 	for _, p in ipairs(workspace:GetPartsInPart(testiOsa, op)) do
-		if p.Transparency < 0.95 and p ~= testiOsa and not p:IsDescendantOf(C.cam) then table.insert(tulos, p) end
+		if p.Transparency < 0.95 and p.LocalTransparencyModifier < 0.95
+			and p ~= testiOsa and not p:IsDescendantOf(C.cam) then table.insert(tulos, p) end
 	end
 	return tulos
 end
