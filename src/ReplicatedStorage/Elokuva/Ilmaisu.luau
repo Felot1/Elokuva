@@ -1334,7 +1334,7 @@ function M.init(c)
 		end
 	end)
 	C.rekisteroiHahmo("kosketa", function(m, ev) M.kosketa(m, ev) end)
-	C.rekisteroiHahmo("suu", function(m, ev) M.puhe(m, tonumber(ev.suu) or ev.kesto or 1.5) end)
+	C.rekisteroiHahmo("suu", function(m, ev) M.puhe(m, tonumber(ev.suu) or ev.kesto or 1.5) end, { lisa = true })
 	C.rekisteroiHahmo("katse", function(m, ev, id, i, n, onLisa)
 		tila(m).kuuntelee = nil
 		M.katse(m, ev.katse, not onLisa and ev.kesto or nil)

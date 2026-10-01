@@ -19,15 +19,15 @@ Käyttäjä tekee YouTube Shorts -videoita (9:16, englanniksi) Roblox-animaatioi
 1. `list_roblox_studios` → studio_id. `get_studio_state`: muokkaukset vain Edit-tilassa (`multi_edit` ei toimi Playssä).
 2. Apurit (Edit, `execute_luau`): `local T = require(game.ReplicatedStorage.Elokuva.Tyokalut:Clone())` (Clone ohittaa require-välimuistin).
 3. Tutustu lavasteeseen halvalla: `return T.yhteenveto()` (hahmot, pisteet, kamerat sijainteineen).
-4. Kohtaus: `multi_edit` (uusi: className ModuleScript, ensimmäinen old_string "") tai `T.kohtaus(nimi, [==[ ... ]==])`; sitten `T.valitse(nimi)` ja `return T.tarkista(nimi)` → virhemäärä, viestit, pituus. Tarkistus huomaa kirjoitusvirheet (tuntematon avain/hahmo/poosi/ilme/kamera jne.). Korjaa vain virheelliset rivit.
-5. Testaa vain tarvittaessa: `start_stop_play` → Client-`execute_luau`: `workspace:SetAttribute("ElokuvaUudelleen", os.clock())` käynnistää alusta (odota että ElokuvaAika < 0.5). Varoitukset: kuuntele `LogService.MessageOut` ja palauta lista. Kuva tietystä hetkestä: `workspace:SetAttribute("ElokuvaPysahdy", t)` jäädyttää kohdassa t, `ElokuvaJatka = true` jatkaa, `ElokuvaAika` = nykyinen aika; sitten `screen_capture`. Lopuksi `start_stop_play` pois. (Client-execute_luau on eri VM kuin peli → ohjaa attribuuteilla, älä requirea Elokuvaa sieltä.)
+4. Kohtaus: `multi_edit` (uusi: className ModuleScript, ensimmäinen old_string "") tai `T.kohtaus(nimi, [==[ ... ]==])`; sitten `T.valitse(nimi)` ja `return T.tarkistaTeksti(nimi)` → yksi teksti: virheet, varoitukset, pituus ja kaikki viestit (`T.tarkista` palauttaa useita arvoja, ja `execute_luau` näyttää vain ensimmäisen). Tarkistus huomaa kirjoitusvirheet (tuntematon avain/hahmo/poosi/ilme/kamera jne.) ja hahmorivin, jolla ei ole yhtään hahmotoimintoa (esim. `kaanna` → ehdottaa `kaanny`). Korjaa vain virheelliset rivit.
+5. Testaa vain tarvittaessa: `start_stop_play` → Client-`execute_luau`: `workspace:SetAttribute("ElokuvaUudelleen", os.clock())` käynnistää alusta (odota että ElokuvaAika < 0.5). Varoitukset: kuuntele `LogService.MessageOut` ja palauta lista. Kuva tietystä hetkestä: `workspace:SetAttribute("ElokuvaHyppaa", t)` kelaa äänettömästi (tai taaksepäin: ajaa alusta) kohtaan t ja jäädyttää kuvan siihen; sitten `screen_capture`. Seuraava `ElokuvaHyppaa` siirtää toiseen hetkeen odottamatta, `ElokuvaJatka = true` jatkaa. Vanha tapa: `ElokuvaPysahdy = t` jäädyttää kohdassa t kun kohtaus ehtii sinne, `ElokuvaAika` = nykyinen aika. Lopuksi `start_stop_play` pois. (Client-execute_luau on eri VM kuin peli → ohjaa attribuuteilla, älä requirea Elokuvaa sieltä.)
 6. Pyydä käyttäjää tallentamaan (Ctrl+S).
 7. Varatapa, jos Studio-MCP puuttuu: computer use. Command Bar on monirivinen (Enter = uusi rivi, ajo Run-painikkeella): klikkaa → ctrl+a → ctrl+v → Run. Kirjoita koodi suoraan leikepöydälle (computer_write_clipboard), ei ensin tiedostoon. Skriptin sisältö: `game.ReplicatedStorage.Kohtaukset.Nimi.Source = [==[ ... ]==]`. Output: Window > Output.
 
 ## Kohtaustiedosto
 ```lua
 return {
-	asetukset = { pystyruutu = true, kellonaika = 12, aloitaMustasta = true, fov = 70, automaattinen = 2,
+	asetukset = { pystyruutu = true, kellonaika = 12, valaistus = "aurinkoinen", aloitaMustasta = true, fov = 70, automaattinen = 2,
 		idle = true, kasivara = 0.25, otsikko = "Caption <font color='#FF2B2B'>red</font>", otsikkotyyli = "tiktok",
 		musiikki = nil, musiikkiVoimakkuus = 0.35, filtteri = nil, saa = nil, sumu = nil,
 		rapytys = true, huulet = true, automaattitarkennus = true, alku = nil, pysahdy = nil, kelausnopeus = nil },
@@ -38,7 +38,7 @@ return {
 }
 ```
 - t = sekunnit (kohtausaika; hidastuu hidastuksessa). Nimet ovat tarkkoja (isot kirjaimet).
-- Yksi päätoiminto per rivi. Samalle hahmoriville saa lisätä `ilme`, `katse`, `reaktio`, `aani` (lisät). `aani` ja `kombo` kulkevat minkä tahansa rivin mukana. Kameran avaimet (kamera, fov, zoomi, ajo, kasivara, kallistus, heilunta, tarkennus, siirtyma) voi yhdistää.
+- Yksi päätoiminto per rivi. Samalle hahmoriville saa lisätä `ilme`, `katse`, `reaktio`, `suu`, `aani` (lisät). `aani` ja `kombo` kulkevat minkä tahansa rivin mukana. Kameran avaimet (kamera, fov, zoomi, ajo, kasivara, kallistus, heilunta, tarkennus, siirtyma) voi yhdistää.
 - Testiajo: `alku = 12` aloittaa kohdasta 12 (pikakelaus äänettömänä), `pysahdy = 14.5` jäädyttää kuvan. Poista ennen nauhoitusta.
 - Hahmokohde: `hahmo = "Nimi"` | `{"A","B"}` | `"Zombi_*"` (etuliite; `porrastus = 0.1` porrastaa; ryhmä hajaantuu itsestään, `hajonta`).
 - Paikat/kohteet: pisteen/hahmon/kameran/lavasteosan nimi tai Vector3; `"kamera"` = kameran paikka.
@@ -161,6 +161,8 @@ Ajonaikainen läpikulkutarkistus odottaa poosin asettumista. Istumapohjan aikana
 Ajoitus käyttää myös Elokuva.Ajoitus-moduulia. Lisää asetuksiin `merkit = { Locked = 14.53, Deal = 40.77 }`. Rivillä `t = "@Locked"`, `"@Locked+0.1"` tai `"@Deal-0.2"` seuraa nimettyä merkkiä. Merkin nimi on kirjain/numero/alaviiva; puuttuva merkki on VIRHE ja rivi ohitetaan. Merkin arvo voi olla numero tai `{ alku = 14.53, loppu = 16, teksti = "Locked" }`.
 
 `{ osio = "Takauma", t = 4, tapahtumat = { { t = 0, kamera = { kohde = "Kettu" } }, { t = 0.3, hahmo = "Kettu", ilme = "shokki" } } }` siirtää sisäiset numeroajat osion alkuun. Osiot voivat olla sisäkkäisiä (enintään 8); `+0.4` jatkuu edellisestä rivistä. Osion jälkeen suhteellinen aika jatkuu sen viimeisestä lapsirivistä. `@merkki` on aina äänen absoluuttinen aika, myös osion sisällä. Näin äänen avainsana pysyy paikallaan vaikka muu jakso siirtyy.
+
+**Mittaa puhe ennen ajoitusta:** `python3 tools/aanen_sanat.py ääni.mp3 "Repliikki 1|Repliikki 2" --audacity merkit.txt` mittaa ääniraidan sanojen alut ja loput energiasta (10 ms RMS, kynnys huipusta −32 dB, alle 120 ms aukot yhdistetään; sama menetelmä kuin parannuslistan kohdassa #30). Tuloste näyttää segmentit, repliikkien alut ja valmiin `merkit = { ... }` -taulukon; `--audacity` kirjoittaa labelit, jotka `T.tuoMerkit` lukee suoraan. Pelkät tauot eivät kelpaa arvioon: ne siirsivät kuvia jopa 1.3 s. Ilman repliikkejä tulostuu vain segmenttilista (`--json` koneluettavana).
 
 Edit-apuri `local merkit, nimet = T.tuoMerkit(teksti)` lukee Audacity Label-viennin (alku TAB loppu TAB teksti), säilyttää tekstit ja aikavälit ja palauttaa lisäksi nimien alkuperäisen järjestyksen. Välilyönnit vaihtuvat nimissä alaviivoiksi, toistuvat nimet saavat _2 jne. Virheellinen aikaväli keskeyttää tuonnin rivinumerolla.
 
