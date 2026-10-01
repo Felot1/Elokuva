@@ -769,6 +769,42 @@ function C.ruutuPeitetty()
 end
 C.kun("palauta", function() C.peiteAsti = nil end)
 
+-- muokkausetäisyys kirjoitusvirheen ehdotukseen (kaanna → kaanny)
+local function muokkausEtaisyys(a, b)
+	local m, n = #a, #b
+	if math.abs(m - n) > 2 then return 99 end
+	local ed = {}
+	for j = 0, n do ed[j] = j end
+	for i = 1, m do
+		local vasen = ed[0]
+		ed[0] = i
+		for j = 1, n do
+			local ylos = ed[j]
+			ed[j] = math.min(ed[j] + 1, ed[j - 1] + 1, vasen + (a:byte(i) == b:byte(j) and 0 or 1))
+			vasen = ylos
+		end
+	end
+	return ed[n]
+end
+
+-- hahmorivi, jolla ei ole yhtään hahmotoimintoa: kaatuisi vasta ajossa ("hahmolle ei annettu toimintoa")
+local function hahmorivinToimintoVirhe(ev)
+	local outot = {}
+	for a in pairs(ev) do
+		if type(a) == "string" and a ~= "t" and a ~= "hahmo" and not toimintoLista(HAHMO, a) then
+			local paras, etaisyys = nil, 3
+			for _, r in ipairs(HAHMO) do
+				local d = muokkausEtaisyys(a, r.avain)
+				if d < etaisyys then paras, etaisyys = r.avain, d end
+			end
+			table.insert(outot, paras and ("'%s' (tarkoititko '%s'?)"):format(a, paras) or ("'%s'"):format(a))
+		end
+	end
+	table.sort(outot)
+	return "hahmorivillä ei ole hahmotoimintoa" .. (#outot > 0 and (": ei toimi hahmolle: " .. table.concat(outot, ", ")) or "")
+		.. " (esim. kavele, kaanny, poosi, anim, ele, istu, pitele)"
+end
+
 function E.tarkista(kohtaus, hiljaa, tarkistettavat)
 	-- asetukset vaikuttavat ajoitukseen (esim. TTS-puheen pituus), myös Edit-tilan tarkistuksessa
 	if kohtaus and kohtaus.asetukset then C.asetukset = kohtaus.asetukset end
@@ -828,6 +864,9 @@ function E.tarkista(kohtaus, hiljaa, tarkistettavat)
 				end
 			end
 		end
+		if ev.hahmo ~= nil and ev.kombo == nil and ev.osio == nil and not valitse(HAHMO, ev) then
+			v(hahmorivinToimintoVirhe(ev))
+		end
 		for _, teksti in ipairs(ohitetutToiminnot(ev)) do w(teksti) end
 		for _, f in ipairs(TARKISTAJAT) do
 			local ok, err = pcall(f, ev, v, w)
@@ -880,6 +919,8 @@ local function kaynnista()
 	table.insert(yhteydet, RunService.RenderStepped:Connect(function(dt)
 		local dts = dt * kello.skaala
 		if C.Kuvatarkastus then dts = C.Kuvatarkastus.rajaaAskel(dts) end
+		-- pikakelaus ei ylitä kohdetta (muuten kuva jää jopa 0.17 s liian myöhäiseen kohtaan)
+		if C.esikelaus and C.alku and kello.aika < C.alku then dts = math.min(dts, C.alku - kello.aika) end
 		kello.aika += dts
 		local as = C.asetukset
 		if C.esikelaus and kello.aika >= (C.alku or 0) then
@@ -900,6 +941,21 @@ local function kaynnista()
 		if workspace:GetAttribute("ElokuvaJatka") then
 			workspace:SetAttribute("ElokuvaJatka", nil)
 			C.sulata()
+		end
+		-- ElokuvaHyppaa = t: pikakelaa äänettömästi kohtaan t ja jäädyttää kuvan siihen (taaksepäin: ajo alusta kohtaan t).
+		-- Seuraava hyppy tai ElokuvaJatka = true vapauttaa. Ei tarvitse odottaa kohtauksen alkua uudelleen.
+		local hy = workspace:GetAttribute("ElokuvaHyppaa")
+		if type(hy) == "number" and C.kaynnissa and C.kohtaus then
+			workspace:SetAttribute("ElokuvaHyppaa", nil)
+			workspace:SetAttribute("ElokuvaPysahdy", hy)
+			if hy <= kello.aika + 0.02 then
+				task.spawn(E.aja, C.kohtaus, { alku = math.max(hy, 0.01) })
+			else
+				C.sulata()
+				C.alku = hy
+				C.esikelaus = true
+				C.asetaSkaala((C.asetukset and C.asetukset.kelausnopeus) or 10)
+			end
 		end
 		while jonoI <= #jono and (jono[jonoI].ev.t or 0) <= kello.aika do
 			local x = jono[jonoI]
@@ -975,6 +1031,7 @@ function E.aja(kohtaus, opt)
 	local oma = C.ajoId
 	-- ei pysäytyksiä (asetukset.pysahdy, ElokuvaPysahdy) ennen kuin uusi ajo alkaa (esilataus voi kestää)
 	C.kaynnissa = false
+	C.kohtaus = kohtaus
 	local as = kohtaus.asetukset or {}
 	E.valmistele(kohtaus)
 	for _, tw in ipairs(tweenit) do tw.ohi = true end

@@ -2439,6 +2439,15 @@ function T.tarkista(nimi)
 	return n, viestit, pituus, varoitusMaara
 end
 
+-- sama tarkistus yhtenä tekstinä: execute_luau palauttaa vain ensimmäisen arvon, joten varoitukset katoavat helposti.
+-- Käyttö: return T.tarkistaTeksti("Kohtaus")
+function T.tarkistaTeksti(nimi)
+	local n, viestit, pituus, varoitukset = T.tarkista(nimi)
+	local out = { ("%d virhettä, %d varoitusta, pituus %.1f s"):format(n or 0, varoitukset or 0, pituus or 0) }
+	for _, s in ipairs(viestit or {}) do table.insert(out, s) end
+	return table.concat(out, "\n")
+end
+
 ---------------------------------------------------------------- valmiit lavasteet (Elokuva.Lavasteet)
 local function lavasteet()
 	local ms = RS.Elokuva:FindFirstChild("Lavasteet")
