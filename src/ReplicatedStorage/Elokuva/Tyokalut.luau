@@ -177,7 +177,12 @@ function T.piste(nimi, paikka, katso, lattiaY)
 	return p
 end
 
-function T.kamera(nimi, paikka, kohde)
+function T.kamera(nimi, paikka, kohde, opt)
+	if opt and opt.kehys then
+		local valinnat = table.clone(opt)
+		valinnat.paikka = paikka
+		return T.kameraKehys(nimi, type(opt.kehys) == "table" and opt.kehys or {kohde}, valinnat)
+	end
 	local f = kansio("Kamerat")
 	local k = f:FindFirstChild(nimi) or Instance.new("Part")
 	k.Name = nimi
@@ -188,6 +193,36 @@ function T.kamera(nimi, paikka, kohde)
 	k.CFrame = CFrame.lookAt(v3(paikka), kohdePiste(kohde))
 	k.Parent = f
 	return k
+end
+
+function T.kameraKehys(nimi, kohteet, opt)
+	opt = opt or {}
+	local E = T.elokuva()
+	local K = require(RS.Elokuva.Kehys)
+	local pisteet = K.kohteet(E.C, kohteet)
+	local keski = Vector3.zero
+	for _, p in ipairs(pisteet) do keski += p end
+	keski /= #pisteet
+	local vanha = workspace:FindFirstChild("Kamerat") and workspace.Kamerat:FindFirstChild(nimi)
+	local paikka = opt.paikka and v3(opt.paikka) or (vanha and vanha.Position) or keski+Vector3.new(0,0.5,12)
+	assert((paikka-keski).Magnitude > 0.01, "kameraKehys: kamera ja kohde ovat samassa pisteessä")
+	local cf, havainnot, d = K.laske(E.C, CFrame.lookAt(paikka,keski), kohteet,
+		{fov=opt.fov or 70, suhde=9/16, marginaali=opt.marginaali, vaista=opt.vaista})
+	if not cf then
+		warn("kameraKehys: vapaata kamerapaikkaa ei löydy; kameraa ei muutettu")
+		return nil, "VAROITUS: vapaata kamerapaikkaa ei löydy"
+	end
+	local k = T.kamera(nimi,cf.Position,cf.Position+cf.LookVector)
+	k:SetAttribute("ElokuvaKehysFov", opt.fov or 70)
+	local rivit = {("Kehys %s: 9:16, FOV %.1f°, etäisyys %.2f, kamera (%.2f, %.2f, %.2f)"):format(
+		nimi, opt.fov or 70, d, cf.Position.X,cf.Position.Y,cf.Position.Z)}
+	for _, h in ipairs(havainnot) do
+		table.insert(rivit, ("VAROITUS: %s pää %speitossa: %s"):format(
+			h.hahmo.Name, h.osittain and "osittain " or "", h.este:GetFullName()))
+	end
+	local raportti = table.concat(rivit,"\n")
+	print(raportti)
+	return k, raportti
 end
 
 -- hahmo lattialle; lahde: pohjan nimi (ServerStorage.Hahmopohjat tai Hahmot), käyttäjä-id, HumanoidDescription tai ominaisuustaulukko

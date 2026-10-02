@@ -62,6 +62,7 @@ Ryhmäkuva `kamera = { kohde = { "Kettu", "Vartija" } }` päivittyy hahmojen lii
 
 ## Hahmot (`hahmo = "Nimi"`)
 
+
 - Liike: `kavele`/`juokse` = kohde tai {"P1","P2"}, `nopeus` (8/16) tai `kesto`, `animaatio`, `lahelle = 3`, `maasto = true` | `kaanny = "X"|"kamera"|asteet (+ = oikealle)`, `kesto` | `siirra = "Piste"` (kerrosero korjataan) | `hyppaa = 3, kesto = 0.6, kohde = "Piste", poly = true` | `skaala = 2, kesto` | `piilota/nayta = true, kesto` (häivytys).
 - Animaatiot: `anim = nimi|id, looppi, kesto, animnopeus` | `lopeta = "nimi"|"kaikki"`. Nimet: idle kavely juoksu hyppy putoaminen istu vilkutus osoitus hurraus nauru tanssi tanssi2 tanssi3.
 - Poosi: `poosi = "nimi", kesto = 0.2, napakka = true (ylilyönti), tyyli, voima = 0.7, pida = 1.5 (pidä ja vapauta), dy = -0.3` | `poosi = false`. Poosi kerrostuu animaation päälle vain määritellyissä nivelissä (esim. `zombi_kadet` + `kavele`).
@@ -149,6 +150,56 @@ return T.yhteenveto()
 - Aja aina `T.tarkista` ennen testausta. Kuvakaappauksia vain kun visuaalinen tarkistus on oikeasti tarpeen (uusi poosi, kuvakulma) tai käyttäjä pyytää.
 - Pienet muutokset: muuta vain tarvittavat rivit.
 - Ehdota uutta keskustelua jokaiselle uudelle videolle.
+
+## Kameran kehystys (erä 2)
+
+Uusi `kamera.kehys=true` sovittaa kuvan todellisten Head-osien kahdeksaan kulmaan:
+`{t=0,kamera={kohde="Kettu",rajaus="lahi",kehys=true}}`. Hahmon istuminen ja käsipoosin
+vaikutus päähän huomioidaan joka kuvassa ilman `seuraa`-valintaa. Sovitus säilyttää vähintään
+rajauksen laskeman etäisyyden, keskittää kohteet ja kasvattaa etäisyyttä tarvittaessa.
+Vanha kuvaus ilman kehys-valintaa säilyy. Kehys voi siten muuttaa tarkoituksellista erittäin tiukkaa
+lähikuvaa; käytä valintaa uusiin otoksiin ja tarkista kuva.
+
+`kehys={"Kettu","Aiti","Lavaste/Monitori"}` antaa erillisen mukaan mahtuvan kohdelistan.
+Hahmosta käytetään päätä, muusta mallista GetBoundingBoxia, osasta sen kulmia.
+`marginaali=0.1` jättää 10 % puolikkaasta kuva-alasta reunoille; sallittu 0…0.45.
+Hahmorivin `kaanny`, joka alkaa enintään 0.2 s ennen/jälkeen leikkausta, määrää uuden kehyksen
+loppusuunnan. Kuvan suunta lukitaan tähän käännökseen, jolloin kamera ei kierrä hahmon mukana.
+Ruutukohtainen pään liike ja aktiivisen hypyn alku/loppu sekä kaaren korkeus mahtuvat kehykseen.
+`tarkka=true` pitää valitun kuvakulman; muuten kokeillaan myös ±15/30/60° sivukulmia.
+
+```lua
+-- Edit: luo tai päivitä kameraosa kahdelle hahmolle.
+local kamera, raportti = T.kameraKehys("K_Kaksi", {"Kettu","Aiti"},
+	{paikka=Vector3.new(0,5,-12), fov=70, marginaali=0.1})
+-- Sama olemassa olevan kamera-apurin valintana:
+T.kamera("K_Kaksi", Vector3.new(0,5,-12), "Kettu", {kehys={"Kettu","Aiti"}})
+-- Kohtaus: FOV:n pitää vastata Edit-sovitusta.
+-- asetukset = {fov=70}
+-- {t=4,kamera={kohde="Kettu",kehys={"Kettu","Aiti"},tarkka=true}}
+```
+
+`T.kameraKehys(nimi,kohteet,opt)` käyttää 9:16-kuvaa ja oletus-FOV:ta 70°.
+Ilman paikkaa se käyttää vanhan kameraosan katselusuuntaa kohteisiin, tai uusille kameroille
+suuntaa 12 nastaa kohdekeskipisteen +Z-puolelta. `vaista=false` estää sivukulmien kokeilun.
+Apuri palauttaa kameraosan ja tekstiraportin (etäisyys, paikka, FOV, peittyneet päät).
+Jos vapaata paikkaa ei löydy, se palauttaa nil + varoituksen eikä muuta kameraosaa.
+Osan ElokuvaKehysFov-attribuutti muistuttaa käytetystä arvosta; se ei vaihda kohtauksen FOV:ta.
+
+Sekä Edit- että ajonaikainen sovitus tarkistaa pään keskipisteen ja kasvojen neljä kulmaa.
+Osittainen peitto raportoidaan erikseen. Kamera ei saa jäädä osan sisään; jos vapaa mutta
+peittynyt kuva on ainoa vaihtoehto, palautetaan kuva ja VAROITUS. Meshien collision-muoto,
+hiukset ja liikkuva lavaste on tarkistettava myös kuvasta. Ohuet esteet huomioidaan
+pään viidellä säteellä sekä kameran tarkalla sisälläolokyselyllä.
+
+`T.tarkista` raportoi käytetyistä kameraosista ja kohteen sisältävistä suhteutetuista kameroista
+myös kasvojen peiton. Kameraosariville anna `kuvakohteet`. Edit-arvio käyttää lavasteen ja
+hahmojen nykyasentoja ja merkitsee sen viestiin; myöhempi siirto voi tehdä havainnosta aiheettoman.
+Ajossa kuvaraportti tarkistaa todellisen tilanteen.
+
+Kameraosan turvanosto antaa nyt varoituksen vanhasta/uudesta Y:stä ja noston määrästä.
+Ajossa turvarajan aiheuttama korkeusmuutos raportoidaan kerran leikkausta kohti. Automaattinen
+turvaraja säilyy voimassa. Testit: [ERA2_KAMERA_TESTIT.md](ERA2_KAMERA_TESTIT.md).
 
 ## Pinnat, poosit ja törmäykset (erä 1)
 

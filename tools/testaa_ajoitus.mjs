@@ -7,12 +7,14 @@ import { spawnSync } from 'node:child_process';
 const root = path.resolve(import.meta.dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const suite = process.argv[3] || 'ajoitus';
-if (!['ajoitus', 'turvarajat', 'reitinhaku', 'pinnat'].includes(suite)) throw new Error('Tuntematon testi: ' + suite);
+if (!['ajoitus', 'turvarajat', 'reitinhaku', 'pinnat', 'kehys'].includes(suite)) throw new Error('Tuntematon testi: ' + suite);
 let source = read('tools/testaa_' + suite + '.luau');
+source = source.replace('-- KEHYS', () => read('src/ReplicatedStorage/Elokuva/Kehys.luau'));
 source = source.replace('-- KIRJASTO', () => read('src/ReplicatedStorage/Elokuva/Kirjasto.luau'));
 source = source.replace('-- YDIN', () => read('src/ReplicatedStorage/Elokuva/init.luau'));
 source = source.replace('-- AJOITUS', () => read('src/ReplicatedStorage/Elokuva/Ajoitus.luau'));
-source = source.replace('-- KAMERA', () => read('src/ReplicatedStorage/Elokuva/Kamera.luau'));
+source = source.replace('-- KAMERA', () => read('src/ReplicatedStorage/Elokuva/Kamera.luau')
+	.replace('require(script.Parent.Kehys)', () => '(function()\n' + read('src/ReplicatedStorage/Elokuva/Kehys.luau') + '\nend)()'));
 source = source.replace('-- ILMAISU', () => read('src/ReplicatedStorage/Elokuva/Ilmaisu.luau'));
 source = source.replace('-- KUVATARKASTUS', () => read('src/ReplicatedStorage/Elokuva/Kuvatarkastus.luau'));
 // Moduulien oikea lähde myös testituplien ympäristössä; ei Robloxin script/requirea.

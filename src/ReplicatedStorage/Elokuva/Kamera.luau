@@ -5,6 +5,7 @@
 -- yleiskuva tilasta (kamera = { tila = "Luokka" }) ja reaktiokamera (asetukset.reaktiokamera).
 local M = {}
 local C
+local Kehys = require(script.Parent.Kehys)
 local Lighting = game:GetService("Lighting")
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
@@ -144,9 +145,35 @@ function M.tarkistaKamerat(lista, v)
 		local osuma = M.nakyvaOsuma(osa.Position, osa.CFrame.LookVector * 256)
 		if osuma and osuma.Distance < 1 then v(("kamera %s: ensimmäinen osuma alle nastan päässä (%s)"):format(osa.Name, osuma.Instance.Name)) end
 		local alas = M.nakyvaOsuma(osa.Position, Vector3.new(0, -256, 0))
+		local minY = M.lattiaraja(osa.Position)
+		if minY and osa.Position.Y < minY then
+			v(("kamera %s: turvaraja nostaisi Y %.2f → %.2f (%.2f nastaa); siirrä kameraosa käsin"):format(
+				osa.Name, osa.Position.Y, minY, minY-osa.Position.Y))
+		end
 		local katto = alas and alas.Instance
 		if katto and (katto.Name:lower():find("katto") or katto.Name:lower():find("roof") or katto:GetAttribute("Katto") == true) then
 			v(("kamera %s on katon %s yläpuolella; tarkista kuvakulma"):format(osa.Name, katto:GetFullName()))
+		end
+	end
+	for _, x in ipairs(lista) do
+		local ev = x.ev
+		if x.ohita then continue end
+		local k = ev.kamera
+		local nimet = ev.kuvakohteet or (type(k) == "table" and (type(k.kehys) == "table" and k.kehys or k.kohde))
+		local cf = type(k) == "string" and kamerat and kamerat:FindFirstChild(k)
+		cf = cf and cf.CFrame
+		if type(k) == "table" and k.kohde and not (k.pov or k.yli) then
+			local ok, tulos = pcall(M.laske, k)
+			if ok then cf = tulos end
+		end
+		if cf and nimet then
+			local ok, _, _, paat = pcall(Kehys.kohteet, C, nimet)
+			if ok then
+				for _, h in ipairs(Kehys.peitto(C, cf, paat)) do
+					v(("t=%.2f kamera: %s pää %speitossa (%s); Edit-alkuasentojen arvio"):format(
+						ev.t or 0, h.hahmo.Name, h.osittain and "osittain " or "", h.este:GetFullName()))
+				end
+			end
 		end
 	end
 end
@@ -327,7 +354,7 @@ function M.laske(spec)
 		h = C.hahmonMitat(m)
 		frameH = math.max(h * raj.h, hahmonLeveys(m) * raj.w / suhde) * (spec.vali or 1)
 		aim = ankkuri(m, raj, frameH)
-		local look = C.juuri(m).CFrame.LookVector
+		local look = spec._eteen or C.juuri(m).CFrame.LookVector
 		eteen = Vector3.new(look.X, 0, look.Z)
 	else
 		local o = C.etsiMika(kohde)
@@ -361,7 +388,7 @@ function M.laske(spec)
 	end
 	local dir = (eteen * math.cos(yaw) + oikea * math.sin(yaw)) * math.cos(pitch) + Vector3.yAxis * math.sin(pitch)
 	local pos = nostaLattialta(aim + dir * dist, minY)
-	if not spec.lapi then
+	if not spec.lapi and not spec.kehys then
 		pos = vapaaSuunta(aim, eteen, oikea, yaw, pitch, dist, ohita, spec.tarkka or spec.suunta ~= nil, minY)
 		if not pos then return nil, m, raj, nil, ohita, minY end
 		dir = (pos - aim).Magnitude > 0.01 and (pos - aim).Unit or dir
@@ -384,11 +411,42 @@ function M.laske(spec)
 		end
 	end
 	pos = nostaLattialta(pos, minY)
-	if M.sisalla(pos, ohita) then
+	if not spec.kehys and M.sisalla(pos, ohita) then
 		pos = vapaaSuunta(aim, eteen, oikea, yaw, pitch, dist, ohita, false, minY)
 		if not pos then return nil, m, raj, nil, ohita, minY end
 	end
-	return CFrame.lookAt(pos, aim), m, raj, (aim - pos).Magnitude, ohita, minY
+	local cf = CFrame.lookAt(pos, aim)
+	if spec.kehys then
+		local nimet = type(spec.kehys) == "table" and spec.kehys or kohde
+		local kuva, havainnot, d, kohteet = Kehys.laske(C, cf, nimet,
+			{ fov=S.fov, suhde=suhde, marginaali=spec.marginaali, hyppy=true, vaista=not spec.tarkka, sailytaEtaisyys=true })
+		return kuva, m, raj, d, kohteet, minY, havainnot
+	end
+	return cf, m, raj, (aim - pos).Magnitude, ohita, minY
+end
+
+-- Tuleva kääntö on opt-in-kehyksen suuntana jo leikkausruudussa.
+function M.kaannonSuunta(m, t)
+	local r = C.juuri(m)
+	if not r then return nil end
+	local d = C.data(m)
+	if d.kaannosAlku and math.abs(d.kaannosAlku-t) <= 0.2 then return d.kaannosLook end
+	for _, x in ipairs(S.rivit or {}) do
+		local ev = x.ev
+		if ev.kaanny ~= nil and type(ev.t) == "number" and math.abs(ev.t-t) <= 0.2 then
+			for _, h in ipairs(C.hahmot(ev.hahmo)) do
+				if h == m then
+					if type(ev.kaanny) == "number" then return (r.CFrame.Rotation * CFrame.Angles(0,-math.rad(ev.kaanny),0)).LookVector end
+					local p = ev.kaanny == "kamera" and C.cam.CFrame.Position or C.paikka(C.etsiMika(ev.kaanny) or ev.kaanny)
+					if p then
+						local v = (p-r.Position)*Vector3.new(1,0,1)
+						if v.Magnitude > 0.01 then return v.Unit end
+					end
+				end
+			end
+		end
+	end
+	return r.CFrame.LookVector
 end
 
 ---------------------------------------------------------------- yleiskuva tilasta (establishing shot)
@@ -547,9 +605,11 @@ local function leikkaus(ev)
 	S.elavaTapa = ((S.elavaTapa or 0) % 5) + 1
 	local liuku, tyyli = ev.liuku, ev.tyyli
 	local k = ev.kamera
+	if type(k) == "table" and k.kehys then k = table.clone(k) end
 	local oliLeikkaus = true
 	S.kohde, S.lahikuva = nil, false
 	S.fokus = nil
+	S.paikkaVaroitus = nil
 	S.turvaKohde = type(k) == "table" and (k.kohde or k.pov or k.yli) or ev.seuraa or ev.kiertaa or ev.katso
 	palautaPov()
 	if type(k) == "string" then
@@ -590,7 +650,8 @@ local function leikkaus(ev)
 			local ryhma = type(k.kohde) == "table" and k.seuraa ~= false
 			local eka, edelliset, viimeCF = true, {}, S.base
 			asetaMoodi(function()
-				local muuttui = eka or k.seuraa
+				local muuttui = eka or k.seuraa or k.kehys
+				if k.kehys and m and k._eteen == nil then k._eteen = M.kaannonSuunta(m, S.viimeLeikkaus) end
 				if ryhma then
 					for _, nimi in ipairs(k.kohde) do
 						local juuri = C.juuri(C.hahmo(nimi))
@@ -599,7 +660,11 @@ local function leikkaus(ev)
 				end
 				if muuttui then
 					-- Renderissä saman ruudun siirrot ovat jo valmistuneet.
-					local cf2, _, _, d2, oh2, minY = M.laske(k)
+					local cf2, _, _, d2, oh2, minY, peitto = M.laske(k)
+					if peitto and #peitto > 0 and not S.paikkaVaroitus then
+						warn("Elokuva VAROITUS: kehys mahtuu kuvaan, mutta kasvoja peittää " .. peitto[1].este:GetFullName())
+						S.paikkaVaroitus = true
+					end
 					if S.fokus then S.fokus.d, S.fokus.ohita, S.fokus.minY = d2, oh2, minY end
 					if not cf2 then
 						if not S.paikkaVaroitus then
@@ -612,7 +677,7 @@ local function leikkaus(ev)
 					viimeCF, eka = cf2, false
 				end
 				return viimeCF
-			end, liuku, tyyli, (k.seuraa or ryhma) and (k.pehmeys or 7) or 0)
+			end, liuku, tyyli, k.kehys and 0 or ((k.seuraa or ryhma) and (k.pehmeys or 7) or 0))
 			autoDof(m, m and raj.dof, ev)
 		end
 	elseif ev.katso then
@@ -1006,6 +1071,11 @@ local function render(dts, dt)
 	end
 	-- Koskee myös kameraosia, ratoja, liukuja ja kuvan päälle lisättyjä liikkeitä.
 	local turvallinen = M.turvallinen(cf, minY, ohita)
+	if turvallinen and turvallinen.Position.Y > cf.Position.Y + 0.01 and S.nostoLeikkaus ~= S.viimeLeikkaus then
+		S.nostoLeikkaus = S.viimeLeikkaus
+		warn(("Elokuva VAROITUS t=%.2f: kameran Y muuttui turvarajalla %.2f → %.2f; tarkista kuva"):format(
+			C.aika(), cf.Position.Y, turvallinen.Position.Y))
+	end
 	if turvallinen then cf = turvallinen cam.CFrame = cf else cf = cam.CFrame end
 	cam.FieldOfView = math.clamp(fovEff, 1, 120)
 	if dof then
@@ -1043,6 +1113,7 @@ function M.init(c)
 		reakt.jono = {}
 		S.viimeLeikkaus = nil
 		S.paikkaVaroitus = nil
+		S.nostoLeikkaus = nil
 		S.kohde, S.lahikuva = nil, false
 	end)
 
@@ -1110,6 +1181,7 @@ function M.init(c)
 	C.kun("aloita", function(kohtaus, as)
 		S.kasivara = as.kasivara or 0
 		S.fov = as.fov or 70
+		S.rivit = C.kaikkiRivit and C.kaikkiRivit(kohtaus) or {}
 	end)
 
 	C.kun("kamera", render)
@@ -1138,10 +1210,16 @@ function M.init(c)
 			if k.rajaus and not RAJAUS[k.rajaus] then v("tuntematon rajaus '" .. tostring(k.rajaus) .. "'") end
 			if k.kulma and not KULMAT[k.kulma] then v("tuntematon kulma '" .. tostring(k.kulma) .. "'") end
 			for a in pairs(k) do
-				if not ({ kohde = 1, rajaus = 1, kulma = 1, suunta = 1, korkeus = 1, etaisyys = 1, sommittelu = 1, seuraa = 1, pehmeys = 1, yli = 1, pov = 1, puoli = 1, vali = 1, lapi = 1, tarkka = 1, yla = 1, tila = 1, nurkka = 1 })[a] then
+				if not ({ kohde = 1, rajaus = 1, kulma = 1, suunta = 1, korkeus = 1, etaisyys = 1, sommittelu = 1, seuraa = 1, pehmeys = 1, yli = 1, pov = 1, puoli = 1, vali = 1, lapi = 1, tarkka = 1, yla = 1, tila = 1, nurkka = 1, kehys = 1, marginaali = 1 })[a] then
 					v("tuntematon kamera-avain '" .. tostring(a) .. "'")
 				end
 			end
+			if k.kehys ~= nil and type(k.kehys) ~= "boolean" and type(k.kehys) ~= "table" then v("kamera.kehys: true tai kohteiden lista") end
+			if type(k.kehys) == "table" then
+				if #k.kehys == 0 then v("kamera.kehys-lista on tyhjä") end
+				for _, n in ipairs(k.kehys) do if not C.etsiMika(n) then v("kamera.kehys: kohdetta ei löydy: " .. tostring(n)) end end
+			end
+			if k.marginaali ~= nil and (type(k.marginaali) ~= "number" or k.marginaali < 0 or k.marginaali > 0.45) then v("kamera.marginaali: luku 0…0.45") end
 		elseif k ~= nil then
 			v("kamera pitää olla nimi tai taulukko")
 		end
