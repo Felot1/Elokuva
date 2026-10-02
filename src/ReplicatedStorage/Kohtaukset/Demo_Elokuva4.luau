@@ -1,5 +1,7 @@
 -- Demo: Elokuva v4 -ominaisuudet (testikohtaus LastLoop-lavasteella). Toimii myös esimerkkinä uusista komennoista.
 local t = {}
+-- Kameraerä: {t=0,kamera={kohde="Max",rajaus="lahi",kehys=true,marginaali=0.1}},
+-- Edit: T.kameraKehys("K_Kaksi", {"Max","Commuter"}, {fov=70})
 -- Pinnat ja törmäykset (Edit): T.tarkistaPinnat(); T.esikatselePoosit("Max", {"antautuu_valja", "kadet_poskien_viereen"})
 -- local L = T.rakentaja("Lavaste_Koe", nil, {erotaPinnat=true})
 -- L:huone("Huone", Vector3.new(0,0,0), Vector3.new(16,10,16), {ovi={seina="etu",turvallinen=true,nimi="Ovi"}})

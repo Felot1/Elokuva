@@ -485,6 +485,7 @@ local function kaanny(m, kohde, kesto, tyyli)
 	-- pää johtaa: kaulaan lisätään jäljellä olevasta kulmasta osa (max 40°), jolloin katse ehtii ensin
 	local johto = C.Ilmaisu and C.Ilmaisu.paaJohto and C.asetukset.jatkoliike ~= false
 	local tavoiteLook = rot.LookVector
+	d.kaannosAlku, d.kaannosLook = C.aika(), tavoiteLook
 	d.kaannosTw = C.tween(function(v)
 		local rr = C.juuri(m)
 		if rr then rr.CFrame = v + rr.Position end
