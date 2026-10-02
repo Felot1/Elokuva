@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 const root = path.resolve(import.meta.dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const suite = process.argv[3] || 'ajoitus';
-if (!['ajoitus', 'turvarajat', 'reitinhaku'].includes(suite)) throw new Error('Tuntematon testi: ' + suite);
+if (!['ajoitus', 'turvarajat', 'reitinhaku', 'pinnat'].includes(suite)) throw new Error('Tuntematon testi: ' + suite);
 let source = read('tools/testaa_' + suite + '.luau');
 source = source.replace('-- KIRJASTO', () => read('src/ReplicatedStorage/Elokuva/Kirjasto.luau'));
 source = source.replace('-- YDIN', () => read('src/ReplicatedStorage/Elokuva/init.luau'));
@@ -15,7 +15,16 @@ source = source.replace('-- AJOITUS', () => read('src/ReplicatedStorage/Elokuva/
 source = source.replace('-- KAMERA', () => read('src/ReplicatedStorage/Elokuva/Kamera.luau'));
 source = source.replace('-- ILMAISU', () => read('src/ReplicatedStorage/Elokuva/Ilmaisu.luau'));
 source = source.replace('-- KUVATARKASTUS', () => read('src/ReplicatedStorage/Elokuva/Kuvatarkastus.luau'));
-source = source.replace('-- KEHO', () => read('src/ReplicatedStorage/Elokuva/Keho.luau'));
+// Moduulien oikea lähde myös testituplien ympäristössä; ei Robloxin script/requirea.
+const tormaykset = '(function()\n' + read('src/ReplicatedStorage/Elokuva/Tormaykset.luau') + '\nend)()';
+const tarkistustila = '(function()\n' + read('src/ReplicatedStorage/Elokuva/Tarkistustila.luau')
+	.replace('require(script.Parent.Tormaykset)', () => tormaykset) + '\nend)()';
+source = source.replace('-- TORMAYKSET', () => read('src/ReplicatedStorage/Elokuva/Tormaykset.luau'));
+source = source.replace('-- TARKISTUSTILA', () => read('src/ReplicatedStorage/Elokuva/Tarkistustila.luau')
+	.replace('require(script.Parent.Tormaykset)', 'Tormaykset'));
+source = source.replace('-- KEHO', () => read('src/ReplicatedStorage/Elokuva/Keho.luau')
+	.replace('require(script.Parent.Tormaykset)', () => tormaykset)
+	.replace('require(script.Parent.Tarkistustila)', () => tarkistustila));
 source = source.replace('-- LAVASTEPAKETTI', () => read('src/ReplicatedStorage/Elokuva/Lavastepaketti.luau'));
 source = source.replace('-- AANILISTA', () => read('src/ReplicatedStorage/Elokuva/Aanilista.luau'));
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'elokuva-ajoitus-'));
