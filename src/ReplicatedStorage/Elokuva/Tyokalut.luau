@@ -20,6 +20,57 @@ local T = {}
 local RS = game:GetService("ReplicatedStorage")
 local SS = game:GetService("ServerStorage")
 local Players = game:GetService("Players")
+local Tormaykset = require(RS.Elokuva.Tormaykset)
+
+local function pintakansiot(kansiot)
+	if kansiot == nil then
+		kansiot = {}
+		for _, o in ipairs(workspace:GetChildren()) do
+			if o.Name:match("^Lavaste") or o.Name == "Rekvisiitta" or o.Name == "Anomaliat" then table.insert(kansiot, o) end
+		end
+	elseif typeof(kansiot) == "Instance" or type(kansiot) == "string" then kansiot = { kansiot } end
+	local juuret = {}
+	for _, o in ipairs(kansiot) do
+		if type(o) == "string" then o = workspace:FindFirstChild(o) end
+		assert(typeof(o) == "Instance", "tarkistaPinnat: anna kansio/malli tai Workspacen lapsen nimi")
+		table.insert(juuret, o)
+	end
+	return juuret
+end
+
+function T.tarkistaPinnat(kansiot, opt)
+	opt = opt or {}
+	assert(not opt.korjaa or not game:GetService("RunService"):IsRunning(), "Pintojen korjaus tehdään Edit-tilassa")
+	local osat = Tormaykset.osat(pintakansiot(kansiot))
+	local havainnot = Tormaykset.pinnat(osat)
+	local muutokset = opt.korjaa and Tormaykset.erotaPinnat(havainnot) or {}
+	local viestit = {}
+	for _, h in ipairs(havainnot) do
+		table.insert(viestit, ("VAROITUS: pinnat %s ↔ %s: %s-%s = %.4f"):format(
+			Tormaykset.nimi(h.a), Tormaykset.nimi(h.b), h.akseli, h.puoli, h.taso))
+	end
+	for _, s in ipairs(muutokset) do
+		table.insert(viestit, ("Siirretty %s: (%.2f, %.2f, %.2f)"):format(
+			Tormaykset.nimi(s.osa), s.siirto.X, s.siirto.Y, s.siirto.Z))
+	end
+	local teksti = #viestit > 0 and table.concat(viestit, "\n") or "Pinnat: ei samantasoisia laatikkopintoja"
+	if not opt.hiljaa then print(teksti) end
+	return teksti, havainnot, muutokset
+end
+
+function T.ovenKaanto(osa, kulmat)
+	if type(osa) == "string" then osa = T.elokuva().C.etsiOsa(osa) end
+	assert(osa and osa:IsA("PVInstance"), "ovenKaanto: anna oven malli/osa tai polku")
+	local havainnot = Tormaykset.ovenKaanto(osa, kulmat)
+	local viestit = {}
+	for _, h in ipairs(havainnot) do
+		table.insert(viestit, ("VAROITUS: ovi %s ↔ %s kulmassa %.1f° (tavoite %.1f°)"):format(
+			Tormaykset.nimi(h.osa), Tormaykset.nimi(h.este), h.kulma, h.tavoite))
+	end
+	local teksti = #viestit > 0 and table.concat(viestit, "\n") or "Ovi: ei osumia tutkituissa kulmissa (näyteväli enintään 3°)"
+	print(teksti)
+	return teksti, havainnot
+end
 
 local function kansio(nimi, parent)
 	parent = parent or workspace
@@ -185,7 +236,21 @@ end
 local Rak = {}
 Rak.__index = Rak
 
-function T.rakentaja(nimi, parent)
+local odottaaPintoja = setmetatable({}, { __mode = "k" })
+local function tarkistaRakennettu(malli)
+	if odottaaPintoja[malli] then return end
+	odottaaPintoja[malli] = true
+	-- Edit-työjonon loppu: saman kutsun L:osa/L:huone on ensin ehtinyt valmistua.
+	task.defer(function()
+		odottaaPintoja[malli] = nil
+		if not malli.Parent then return end
+		local ok, teksti, havainnot = pcall(T.tarkistaPinnat, { malli }, { hiljaa = true })
+		if not ok then warn("Pintatarkistus epäonnistui: " .. tostring(teksti))
+		elseif #havainnot > 0 then warn(teksti) end
+	end)
+end
+
+function T.rakentaja(nimi, parent, opt)
 	parent = parent or workspace
 	local malli = parent:FindFirstChild(nimi)
 	if not malli then
@@ -193,7 +258,9 @@ function T.rakentaja(nimi, parent)
 		malli.Name = nimi
 		malli.Parent = parent
 	end
-	return setmetatable({ malli = malli, oletusMateriaali = Enum.Material.SmoothPlastic }, Rak)
+	tarkistaRakennettu(malli)
+	return setmetatable({ malli = malli, oletusMateriaali = Enum.Material.SmoothPlastic,
+		erotaPinnat = opt and opt.erotaPinnat == true }, Rak)
 end
 
 function Rak:ryhma(nimi)
@@ -234,6 +301,10 @@ function Rak:osa(nimi, koko, cf, v, mat, opt)
 	p.CastShadow = opt.varjo ~= false
 	if opt.heijastus then p.Reflectance = opt.heijastus end
 	p.Parent = ryhma
+	if opt.erotaPinnat == true or (opt.erotaPinnat == nil and self.erotaPinnat) then
+		Tormaykset.erotaPinnat(Tormaykset.pinnat(Tormaykset.osat({ self.malli })), p)
+	end
+	tarkistaRakennettu(self.malli)
 	return p
 end
 
@@ -268,7 +339,7 @@ function Rak:huone(nimi, keski, koko, opt)
 		if not ilman[n] then
 			local nimiS = "Seina_" .. n
 			if ovi and ovi.seina == n then
-				local ol, oh, os = ovi.leveys or 4, math.min(ovi.korkeus or 7, H), ovi.siirto or 0
+				local ol, oh, os = ovi.leveys or (ovi.turvallinen and 5.2 or 4), math.min(ovi.korkeus or 7, H), ovi.siirto or 0
 				local pituus = s[3] + ((n == "etu" or n == "taka") and pk * 2 or 0)
 				local vas = pituus / 2 + os - ol / 2
 				local oik = pituus / 2 - os - ol / 2
@@ -282,12 +353,60 @@ function Rak:huone(nimi, keski, koko, opt)
 				pala(nimiS .. "_A", vas, -pituus / 2 + vas / 2, H, H / 2)
 				pala(nimiS .. "_B", oik, pituus / 2 - oik / 2, H, H / 2)
 				pala(nimiS .. "_Yla", ol, os, H - oh, oh + (H - oh) / 2)
+				if ovi.turvallinen then
+					local kulmat = { etu = 0, taka = 180, vasen = 90, oikea = -90 }
+					local keskikohta = s[2].Position + pitkin * os - Vector3.yAxis * H / 2
+					local aukko = base * CFrame.new(keskikohta) * CFrame.Angles(0, math.rad(kulmat[n]), 0)
+					local ovivalinnat = table.clone(ovi)
+					ovivalinnat.leveys, ovivalinnat.korkeus, ovivalinnat.seinapaksuus = ol, oh, pk
+					ovivalinnat.ryhma = nimi
+					self:ovi(ovi.nimi or "Ovi", aukko, ovivalinnat)
+				end
 			else
 				lisaa(nimiS, s[1], s[2], opt.seinavari or { 245, 245, 245 }, opt.seinamateriaali)
 			end
 		end
 	end
 	return g
+end
+
+-- Aukko: lattian keskipiste, paikallinen +Z on huoneen puoli. Leveys on vapaa kulkuaukko.
+function Rak:ovi(nimi, aukko, opt)
+	opt = opt or {}
+	local leveys, korkeus = opt.leveys or 5.2, opt.korkeus or 7
+	local pk, paksuus, lista = opt.seinapaksuus or 1, opt.paksuus or 0.2, 0.18
+	local b = typeof(aukko) == "Vector3" and CFrame.new(aukko) or aukko
+	local vanhempi = opt.ryhma and self:ryhma(opt.ryhma) or self.malli
+	local karmit = vanhempi:FindFirstChild(nimi .. "_Karmit") or Instance.new("Model")
+	karmit.Name, karmit.Parent = nimi .. "_Karmit", vanhempi
+	local ovi = vanhempi:FindFirstChild(nimi) or Instance.new("Model")
+	assert(ovi:IsA("Model"), "ovi: samalla nimellä on muu kuin malli")
+	ovi.Name, ovi.Parent = nimi, vanhempi
+	local R = setmetatable({ malli = karmit }, Rak)
+	for _, merkki in ipairs({ -1, 1 }) do
+		local x = merkki * (leveys / 2 + lista / 2 + 0.02)
+		R:osa("Sisa" .. merkki, Vector3.new(lista, korkeus - 0.04, pk + 0.04), b * CFrame.new(x, korkeus / 2, 0), opt.karmivari or { 235, 235, 230 })
+		for _, puoli in ipairs({ -1, 1 }) do
+			R:osa("Lista" .. merkki .. "_" .. puoli, Vector3.new(lista * 2, korkeus + lista, 0.12),
+				b * CFrame.new(merkki * (leveys / 2 + lista), (korkeus + lista) / 2 + 0.02, puoli * (pk / 2 + 0.09)),
+				opt.karmivari or { 235, 235, 230 })
+		end
+	end
+	for _, puoli in ipairs({ -1, 1 }) do
+		R:osa("Yla" .. puoli, Vector3.new(leveys, lista, 0.12),
+			b * CFrame.new(0, korkeus + lista / 2 + 0.02, puoli * (pk / 2 + 0.09)), opt.karmivari or { 235, 235, 230 })
+	end
+	local O = setmetatable({ malli = ovi }, Rak)
+	local z = pk / 2 + 0.03 + paksuus / 2
+	O:osa("Levy", Vector3.new(leveys - 0.08, korkeus - 0.08, paksuus),
+		b * CFrame.new(0, korkeus / 2, z), opt.vari or { 150, 105, 68 }, "Wood")
+	local sarana = opt.sarana == "oikea" and 1 or -1
+	ovi.PrimaryPart = nil
+	ovi.WorldPivot = b * CFrame.new(sarana * (leveys / 2 - 0.04), 0.04, z + paksuus / 2)
+	ovi:SetAttribute("ElokuvaOvi", true)
+	ovi:SetAttribute("ElokuvaAukko", leveys)
+	tarkistaRakennettu(self.malli)
+	return ovi, karmit
 end
 
 function Rak:valo(osa, tyyppi, v, kirkkaus, kantama, pinta)
@@ -959,7 +1078,8 @@ function Rak:talo(nimi, paikka, opt)
 	local g = self:ryhma(opt.ryhma or "Talot")
 	local malli = g:FindFirstChild(nimi)
 	if malli then malli:ClearAllChildren() else malli = Instance.new("Model") malli.Name = nimi malli.Parent = g end
-	local R = setmetatable({ malli = malli, oletusMateriaali = Enum.Material.SmoothPlastic }, Rak)
+	local R = setmetatable({ malli = malli, oletusMateriaali = Enum.Material.SmoothPlastic,
+		erotaPinnat = opt.erotaPinnat == true }, Rak)
 	local W, D, n, kk = opt.leveys or 24, opt.syvyys or 20, opt.kerrokset or 2, opt.kerros or 10
 	local H = n * kk
 	local b = kanta(paikka, opt.kierto)
@@ -2418,6 +2538,14 @@ function T.tarkista(nimi)
 	local ok, kohtaus = pcall(require, ms:Clone())
 	if not ok then return 1, { "kohtaustiedosto ei käänny: " .. tostring(kohtaus) } end
 	local n, viestit, varoitusMaara = E.tarkista(kohtaus, true)
+	local okP, pintaTeksti, pinnat = pcall(T.tarkistaPinnat, nil, { hiljaa = true })
+	if not okP then
+		table.insert(viestit, "VAROITUS: pintatarkistus epäonnistui: " .. tostring(pintaTeksti))
+		varoitusMaara += 1
+	elseif #pinnat > 0 then
+		for _, viesti in ipairs(string.split(pintaTeksti, "\n")) do table.insert(viestit, viesti) end
+		varoitusMaara += #pinnat
+	end
 	local ok2, varoitukset = pcall(asettelu, E, kohtaus)
 	for _, v in ipairs(ok2 and varoitukset or { "VAROITUS: asettelun tarkistus epäonnistui: " .. tostring(varoitukset) }) do
 		table.insert(viestit, v)
@@ -2595,6 +2723,7 @@ function T.esikatselePoosit(hahmoNimi, lista, opt)
 	opt = opt or {}
 	local E = T.elokuva()
 	local Il, K = E.C.Ilmaisu, E.C.K
+	local raportti = {}
 	local m = workspace.Hahmot:FindFirstChild(hahmoNimi)
 	if not m then error("hahmoa '" .. tostring(hahmoNimi) .. "' ei löydy") end
 	T.poistaEsikatselu()
@@ -2688,10 +2817,23 @@ function T.esikatselePoosit(hahmoNimi, lista, opt)
 		l.Parent = sg
 		sg.Parent = kyltti
 		k.Parent = f
+		local tyyppi = k:FindFirstChild("Head") and k.Head:FindFirstChildOfClass("FaceControls") and "dynaaminen pää" or "klassinen pää"
+		if ok then
+			local osumat = Tormaykset.poosi(k)
+			table.insert(raportti, ("%s × %s (%s): %d osumaa"):format(nimi, hahmoNimi, tyyppi, #osumat))
+			for _, osuma in ipairs(osumat) do
+				table.insert(raportti, ("VAROITUS: %s × %s: %s ↔ %s"):format(nimi, tyyppi, osuma.a.Name, osuma.b.Name))
+			end
+		else
+			table.insert(raportti, ("VIRHE: %s × %s: %s"):format(nimi, tyyppi, tostring(P)))
+		end
 	end
 	m.Archivable = vanha
 	local keski = alku + Vector3.new(-(math.min(sarakkeet, #lista) - 1) * vali / 2, 2.5, 0)
-	return keski, lista
+	local teksti = table.concat(raportti, "\n")
+	f:SetAttribute("ElokuvaPoosiraportti", teksti)
+	print(teksti)
+	return keski, lista, teksti
 end
 
 return T

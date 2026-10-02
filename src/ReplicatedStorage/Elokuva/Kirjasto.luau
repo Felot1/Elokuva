@@ -68,12 +68,16 @@ P.polvi_maassa = { koko = true, maahan = true, oLonkka = { 85, 0, 4 }, oPolvi = 
 -- molemmat kädet
 P.kadet_ylos = { oOlka = { 0, 0, 150 }, oKyynar = { 0, 0, 10 }, vOlka = { 0, 0, -150 }, vKyynar = { 0, 0, -10 }, paa = { 15, 0, 0 } }
 P.antautuu = { oOlka = { 0, 0, 85 }, oKyynar = { 0, 0, 95 }, vOlka = { 0, 0, -85 }, vKyynar = { 0, 0, -95 } }
+-- Väljät vaihtoehdot: vanhojen kohtausten pooseja ei muuteta ilman rigikohtaista Studio-koetta.
+P.antautuu_valja = { oOlka = { 15, 0, 100 }, oKyynar = { 45, 0, 0 }, vOlka = { 15, 0, -100 }, vKyynar = { 45, 0, 0 } }
 P.kadet_levalleen = { oOlka = { 0, 0, 100 }, oKyynar = { 0, 0, 0 }, vOlka = { 0, 0, -100 }, vKyynar = { 0, 0, 0 }, paa = { 10, 0, 0 } }
 P.t_poosi = { koko = true, oOlka = { 0, 0, 90 }, vOlka = { 0, 0, -90 } }
 P.kadet_lanteille = { oKasi = { kohde = "lantio", siirto = V3(1.05, 0.2, -0.1) }, vKasi = { kohde = "lantio", siirto = V3(-1.05, 0.2, -0.1) } }
 P.ylpea = { oKasi = { kohde = "lantio", siirto = V3(1.05, 0.2, -0.1) }, vKasi = { kohde = "lantio", siirto = V3(-1.05, 0.2, -0.1) }, vartalo = { 8, 0, 0 }, paa = { 12, 0, 0 } }
 P.kadet_ristissa = { oKasi = { kohde = "rinta", siirto = V3(-0.7, -0.15, -0.65) }, vKasi = { kohde = "rinta", siirto = V3(0.7, -0.05, -0.72) } }
 P.kadet_poskille = { oKasi = { kohde = "paa", siirto = V3(0.72, -0.12, -0.3) }, vKasi = { kohde = "paa", siirto = V3(-0.72, -0.12, -0.3) }, vartalo = { 8, 0, 0 }, paa = { 6, 0, 0 } }
+P.kadet_poskien_viereen = { oKasi = { kohde = "paa", siirto = V3(1.35, -0.2, -0.65) },
+	vKasi = { kohde = "paa", siirto = V3(-1.35, -0.2, -0.65) }, vartalo = { 8, 0, 0 }, paa = { 6, 0, 0 } }
 P.peittaa_silmat = { oKasi = { kohde = "paa", siirto = V3(0.28, 0.05, -0.8) }, vKasi = { kohde = "paa", siirto = V3(-0.28, 0.05, -0.8) }, paa = { -10, 0, 0 } }
 P.korvat_kiinni = { oKasi = { kohde = "paa", siirto = V3(0.78, 0, -0.05) }, vKasi = { kohde = "paa", siirto = V3(-0.78, 0, -0.05) }, paa = { -8, 0, 0 } }
 P.rukoilee = { oKasi = { kohde = "rinta", siirto = V3(0.12, 0.3, -0.9) }, vKasi = { kohde = "rinta", siirto = V3(-0.12, 0.3, -0.9) }, paa = { -15, 0, 0 } }

@@ -1,5 +1,12 @@
 -- Demo: Elokuva v4 -ominaisuudet (testikohtaus LastLoop-lavasteella). Toimii myös esimerkkinä uusista komennoista.
 local t = {}
+-- Pinnat ja törmäykset (Edit): T.tarkistaPinnat(); T.esikatselePoosit("Max", {"antautuu_valja", "kadet_poskien_viereen"})
+-- local L = T.rakentaja("Lavaste_Koe", nil, {erotaPinnat=true})
+-- L:huone("Huone", Vector3.new(0,0,0), Vector3.new(16,10,16), {ovi={seina="etu",turvallinen=true,nimi="Ovi"}})
+-- T.ovenKaanto("Lavaste_Koe/Huone/Ovi", {-110, 110})
+-- Testiajon asetukset: tormaysvahti=true; tulos workspace:GetAttribute("ElokuvaTormaysraportti").
+-- { t=0, osa="Lavaste_Koe/Huone/Ovi", kaanna=-110, kesto=0.3 },
+-- { t=1, hahmo="Max", poosi="kadet_poskien_viereen", kesto=0.3 },
 -- VEGAS CSV: T.aanilista("Demo_Elokuva4") tulostaa kopioitavan CSV:n.
 -- { t=7.125, aaniVihje="Kolikko putoaa lattialle", aaniHaku="coin drop on tile", kesto=0.4 },
 -- Eloisuus: { t=0, hahmo="Max", persoona="hermostunut" },

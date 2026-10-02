@@ -150,6 +150,103 @@ return T.yhteenveto()
 - Pienet muutokset: muuta vain tarvittavat rivit.
 - Ehdota uutta keskustelua jokaiselle uudelle videolle.
 
+## Pinnat, poosit ja törmäykset (erä 1)
+
+`T.tarkistaPinnat(kansiot, opt)` tarkistaa akselinsuuntaiset suorakulmaiset Part-osat (myös 90° käännetyt).
+`kansiot` voi olla Instance, Workspacen lapsen nimi tai lista niistä; ilman argumenttia mukana ovat
+Workspacen `Lavaste*`, `Rekvisiitta` ja `Anomaliat`. Kahden osan saman puolen min/min- tai max/max-pinnan
+ero alle 0.005 nastaa ja positiivinen päällekkäisyys molemmilla muilla akseleilla tuottaa VAROITUKSEN.
+Lattian päällä oleva osa ja pelkkä reunan kosketus eivät varoita. Piilossa-attribuutti ja vähintään 0.95
+Transparency/LocalTransparencyModifier ohitetaan. Kiiloja, MeshParteja tai vinoja pintoja ei arvioida rajalaatikosta.
+
+```lua
+local T = require(game.ReplicatedStorage.Elokuva.Tyokalut:Clone())
+local teksti, pinnat, siirrot = T.tarkistaPinnat({"Lavaste_Piha", "Lavaste_Koti"})
+-- Vain Editissä, tarkoituksella valitulle lavasteelle:
+T.tarkistaPinnat(workspace.Lavaste_Koti, {korjaa = true})
+```
+
+Raportti nimeää osat, akselin, puolen ja tason. `korjaa=true` siirtää tilavuudeltaan pienempää osaa 0.02
+nastaa ulospäin kullakin osuneella akselilla. Tasakokoisista siirtyy nimijärjestyksessä jälkimmäinen.
+Sama osa siirtyy kullakin akselilla vain kerran; jos molemmat puolet täsmäävät, max-puoli voittaa.
+Paluuarvot ovat teksti, **ennen korjausta** löydetyt pinnat ja tehdyt siirrot. Tarkista uudelleen ja katso
+kuva korjauksen jälkeen: kyse on paikallisesta syvyyserosta, ei koko lavasteen törmäysten ratkaisusta.
+`hiljaa=true` estää apurin print-tulostuksen.
+
+`T.rakentaja` ja `L:osa` kokoavat automaattisen pintavaroituksen saman rakennuskutsujakson loppuun.
+Automaattinen tarkistus koskee rakennettua mallia; `T.tarkista("Kohtaus")` lisää myös yllä lueteltujen
+lavastekansioiden pintavaroitukset kokonaisraporttiin. Ne eivät ohita kohtausrivejä.
+Uusien osien automaattinen erottelu on valinnainen, jotta aiempia lavasteita ei siirretä vahingossa:
+
+```lua
+local L = T.rakentaja("Lavaste_Uusi", nil, {erotaPinnat = true})
+L:osa("Seina", Vector3.new(10,8,1), CFrame.new(0,4,0))
+L:osa("Paneeli", Vector3.new(3,4,1), CFrame.new(0,4,0))
+-- Valinta myös yksittäiselle osalle: L:osa(nimi, koko, cf, vari, materiaali, {erotaPinnat=true})
+-- Talon julkisivun sisäiselle rakentajalle: L:talo(nimi, paikka, {erotaPinnat=true})
+```
+
+Rakentaja siirtää vain juuri luotua/päivitettyä osaa, jos se on parin pienempi osa. Vanhempaa suurempaa
+seinää ei siirretä. Valinta ei ole oletuksena päällä vanhoissa rakennuskutsuissa.
+
+**Ovet:** `L:huone(..., {ovi={seina="etu", turvallinen=true}})` tekee oletuksena 5.2 nastan
+kulkuaukon, 7 nastan korkuisen oven ja karmit molemmille seinäpinnoille. Karmien pinnat erotetaan
+seinästä 0.02–0.03 nastalla. Ilman `turvallinen=true`-valintaa vanha aukon 4 nastan oletus ja pelkkä
+aukko säilyvät. Annetut `leveys`, `korkeus` ja `siirto` säilyvät käytettävissä.
+
+```lua
+local L = T.rakentaja("Lavaste_Ovet")
+local huone = L:huone("Huone", Vector3.new(0,0,0), Vector3.new(16,10,16),
+	{ovi={seina="etu", turvallinen=true, nimi="Ovi"}})
+T.ovenKaanto(huone.Ovi, {-110, 110})
+-- Kohtauksen tapahtumarivi: {t=0, osa="Lavaste_Ovet/Huone/Ovi", kaanna=-110, kesto=0.3}
+```
+
+`L:ovi(nimi, aukko, opt)` tekee oven myös erikseen. `aukko` on aukon lattiatason keskipisteen
+CFrame (tai Vector3); paikallinen +Z osoittaa huoneeseen. Valinnat: `leveys=5.2`, `korkeus=7`,
+`seinapaksuus=1`, `paksuus=0.2`, `sarana="vasen"` / `"oikea"`, `vari`, `karmivari`, `ryhma`.
+Palauttaa ovimallin ja erillisen `nimi_Karmit`-mallin. Pivot on levyn huoneenpuoleisessa saranakulmassa;
+vasen sarana avautuu huoneeseen negatiivisella kulmalla, oikea positiivisella. Varmista tila omassa
+lavasteessa apurilla. `T.ovenKaanto(osaTaiPolku, kulmaTaiLista)` palauttaa tekstin ja osumat:
+geometriakopio tutkitaan lähtöasennosta tavoitekulmaan enintään 3° välein ja poistetaan käytön jälkeen.
+Alkuperäistä ovea ei siirretä. Hyvin ohut este näytteiden välissä voi jäädä havaitsematta.
+
+**Reittien aikajana:** ennakkotarkistus käyttää `hyppaa + kohde` -rivin loppupistettä seuraavien
+liikkeiden lähtönä ja huomioi aiemmat `osa + kaanna/liiku/piilota/nayta/palauta` -rivit.
+Samalla `kaanna`-liikkeestä raportoidaan pyyhkäisyn osumat. Asetettujen lavasteosien CFramet, pivotit,
+CanCollide, CanQuery ja LocalTransparencyModifier palautetaan myös tarkistusvirheessä. Älä muokkaa
+lavastetta tai käynnistä toista ajoa tarkistuksen aikana; PathfindingService voi odottaa.
+Käynnissä olevaan kohtaukseen tätä tilapäistä tarkistusta ei tehdä.
+
+Tarkistus on ennakkoarvio: reitti lasketaan rivin alkuhetken lavastetilassa; sen aikana liikkuva ovi,
+kesken hypyn alkava uusi liike, fysiikka ja jatkuva `kierra/ravista` vaativat testiajon. Quad/Sine/Linear
+liikkeet huomioidaan; muut easingit arvioidaan varoituksen kanssa lineaarisesti. Piilotetut osat poistetaan
+väliaikaisesti ennakkotarkistuksen törmäyskyselyistä; ajon piilotuksen fyysisiä lippuja ei muuteta.
+Osien piilotus voi siis vaikuttaa ajon reitinhaun valitsemaan kiertoon eri tavoin.
+
+**Poosit:** `T.esikatselePoosit("Kettu", {"antautuu", "antautuu_valja", "kadet_poskille", "kadet_poskien_viereen"})`
+raportoi jokaiselle esikatselukloonille poosin, hahmon, klassisen/dynaamisen päätyypin sekä käden/käsivarren
+osumat päähän, vartaloon ja toiseen käteen. Olkapään, kyynärpään ja ranteen suorat nivelnaapurit ohitetaan.
+Kolmas paluuarvo ja `workspace.PoosiEsikatselu.ElokuvaPoosiraportti`-attribuutti sisältävät tekstin.
+Kysely käyttää GetPartsInPartia myös CanQuery=false-kehonosiin; meshien collision-geometria ei ole
+tarkka näkyvä iho. Accessory-korvat ja vaatteiden ulkonevat pinnat pitää tarkistaa kuvasta.
+Uudet väljät poosit ovat `antautuu_valja` ja `kadet_poskien_viereen`; vanhojen poosien kulmia ei muuteta.
+Testaa molemmat päätyypit ennen käyttöä — vaihtoehtoja ei ole vielä hyväksytty Studiossa.
+
+**Ajonaikainen testivahti:** `asetukset.tormaysvahti=true` tai Clientin
+`workspace:SetAttribute("ElokuvaTormaysvahti", true)` käynnistää todellisten kehonosien ja
+näkyvien lavasteosien GetPartsInPart-tarkistuksen noin 0.1 kohtaussekunnin välein PostSimulationissa.
+Oletus on pois päältä. Näkyvät CanQuery=true-osat huomioidaan myös CanCollide=false-tilassa;
+hahmot, apukansiot, kamera, piilotetut osat ja aktiivinen istuinosa ohitetaan. Vahti ei odota poosin
+asettumista, joten myös liikkeen aikaiset läpimenot löytyvät. Ragdoll ohitetaan.
+
+Output ja `workspace:GetAttribute("ElokuvaTormaysraportti")` antavat esimerkiksi
+`t=6.55 Kettu.Head ↔ Lavaste_Koti.KaappiOviV.Levy`. Jatkuvasta samasta kontaktista tulee yksi rivi,
+uudesta kontaktista uusi rivi; attribuuttiin säilytetään ensimmäiset 500 havaintoa. R nollaa raportin.
+Vahti seuraa kohtauskelloa: tauko pysäyttää näytteet. Se on näytteistys, joten alle 0.1 s läpimeno voi
+jäädä väliin. Tee lopullinen mittaus normaalinopeudella, älä pikakelauksessa.
+Studio-testit ja tarkat ajat: [ERA1_PINNAT_TORMAYKSET_TESTIT.md](ERA1_PINNAT_TORMAYKSET_TESTIT.md).
+
 ## Tarkistuksen tulokset
 
 `E.tarkista` palauttaa virhemäärän, viestit ja varoitusmäärän. `T.tarkista` säilyttää vanhat kolme paluuarvoaan (virheet, viestit, pituus) ja lisää neljänneksi varoitusmäärän. VIRHE tarkoittaa ohitettavaa riviä (esimerkiksi puuttuva t, tuntematon avain tai puuttuva kohde). VAROITUS on arvioitava havainto, joka ei estä rivin ajoa. Kamerageometria, ajoitusheuristiikka ja alun musta kuva ovat varoituksia.

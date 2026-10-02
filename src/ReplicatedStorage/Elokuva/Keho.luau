@@ -4,6 +4,8 @@
 -- asetukset.laatu = 2: hypyn ennakointi ja alastulo, idlet eri tahdissa (pehmeä kävely on aina päällä, ks. pehmeakavely).
 local M = {}
 local C
+local Tormaykset = require(script.Parent.Tormaykset)
+local Tarkistustila = require(script.Parent.Tarkistustila)
 
 local alkuCF = {}
 local ragdollit = {}
@@ -154,10 +156,10 @@ M.este = este
 -- Ennakkoarvio seuraa myös aiempia siirtoja. Ei muuta reittiä tai lavastetta.
 function M.tarkistaReitit(lista, varoita)
 	local sijainnit, params = {}, esteParams()
-	for _, x in ipairs(lista) do
+	Tarkistustila.aja(C, lista, function(x)
 		local ev=x.ev
-		local kohde=ev.siirra or ev.kavele or ev.juokse
-		if x.ohita or not kohde or not ev.hahmo then continue end
+		local kohde=ev.siirra or ev.kavele or ev.juokse or (ev.hyppaa and ev.kohde)
+		if x.ohita or not kohde or not ev.hahmo then return end
 		local hahmot=C.hahmot(ev.hahmo)
 		for i,m in ipairs(hahmot) do
 			local r=C.juuri(m)
@@ -167,11 +169,13 @@ function M.tarkistaReitit(lista, varoita)
 			local torso=m:FindFirstChild("UpperTorso")
 			local kasi=m:FindFirstChild("RightUpperArm")
 			local leveys=(torso and torso.Size.X/2 or 1)+(kasi and kasi.Size.X or 0.5)
-			if ev.siirra then
+			if ev.siirra or ev.hyppaa then
 				local p=haeKohde(kohde)
 				if p then
-					local lattia=C.lattia(p+Vector3.new(0,2,0),ohitettavat())
-					sijainnit[m]=Vector3.new(p.X,lattia and lattia+r.Position.Y-jalat or prev.Y,p.Z)
+					local lattia=C.lattia(ev.hyppaa and p or p+Vector3.new(0,2,0),ohitettavat())
+					local hum = ev.hyppaa and m:FindFirstChildOfClass("Humanoid")
+					local korkeus = ev.hyppaa and hum and (hum.HipHeight + r.Size.Y/2) or r.Position.Y-jalat
+					sijainnit[m]=Vector3.new(p.X,lattia and lattia+korkeus or prev.Y,p.Z)
 				end
 				continue
 			end
@@ -204,7 +208,7 @@ function M.tarkistaReitit(lista, varoita)
 			end
 			sijainnit[m]=prev
 		end
-	end
+	end, varoita)
 end
 
 -- korvaa esteen läpi kulkevat välit kiertoreitillä (PathfindingService); varoittaa, jos kiertoa ei löydy
@@ -1278,6 +1282,38 @@ local function joukko(ev)
 end
 
 ---------------------------------------------------------------- init
+-- Valinnainen osakohtainen testivahti: PostSimulation käyttää toteutuneita kehonosia.
+local tormaysAika, tormaysEdelliset, tormaysRaportti = -math.huge, {}, {}
+local function tormaysvahti()
+	if not C.kaynnissa or C.pysahtynyt then return end
+	if C.asetukset.tormaysvahti ~= true and workspace:GetAttribute("ElokuvaTormaysvahti") ~= true then return end
+	local nyt, id = C.aika(), C.ajoId
+	if nyt - tormaysAika < 0.1 then return end
+	tormaysAika = nyt
+	local f, ohita = C.kansio("Hahmot"), ohitettavat()
+	if C.cam then table.insert(ohita, C.cam) end
+	local nykyiset = {}
+	for _, m in ipairs(f and f:GetChildren() or {}) do
+		if id ~= C.ajoId then return end
+		if not m:IsA("Model") or not C.juuri(m) or ragdollit[m] then continue end
+		local d = C.data(m)
+		local pohja = C.Ilmaisu and C.Ilmaisu.valvontaTila and C.Ilmaisu.valvontaTila(m)
+		local tuki = (d.istuin and d.istuin.osa) or (pohja and d.valvontaIstuin)
+		for _, h in ipairs(Tormaykset.hahmoLavaste(m, ohita, tuki)) do
+			local avain = Tormaykset.nimi(h.a) .. "|" .. Tormaykset.nimi(h.b)
+			nykyiset[avain] = true
+			if not tormaysEdelliset[avain] then
+				local s = ("t=%.2f %s.%s ↔ %s"):format(nyt, m.Name, h.a.Name, Tormaykset.nimi(h.b))
+				warn("Elokuva-törmäysvahti " .. s)
+				if #tormaysRaportti < 500 then table.insert(tormaysRaportti, s) end
+			end
+		end
+	end
+	tormaysEdelliset = nykyiset
+	workspace:SetAttribute("ElokuvaTormaysraportti", table.concat(tormaysRaportti, "\n"))
+end
+M.tormaysvahti = tormaysvahti
+
 -- ajonaikainen valvonta: hahmo seinän/esineen sisällä, hahmot päällekkäin, kamera seinän sisällä
 local valvottu, seurValvonta, testiOsa = {}, 0, nil
 local havainnot = {}
@@ -1403,8 +1439,11 @@ function M.init(c)
 		end
 	end)
 	C.kun("skaala", jaadyta)
+	C.kun("jalkisim", tormaysvahti)
 
 	C.kun("palauta", function()
+		tormaysAika, tormaysEdelliset, tormaysRaportti = -math.huge, {}, {}
+		workspace:SetAttribute("ElokuvaTormaysraportti", nil)
 		table.clear(valvottu)
 		table.clear(havainnot)
 		workspace:SetAttribute("ElokuvaTarkistus", nil)

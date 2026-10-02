@@ -38,7 +38,7 @@ local PFS={CreatePath=function(_,agent)
 	return path
 end}
 local game={GetService=function(_,n) return n=="PathfindingService" and PFS or {} end}
-local workspace={FindFirstChild=function() end}
+local workspace={FindFirstChild=function() end,GetDescendants=function() return {} end}
 function workspace:Raycast(a,d)
 	-- Tarkka säde yhden laatikon läpi: myös polun sivusäteet osuvat samaan geometriaan.
 	local lo,hi=0,1
@@ -59,7 +59,7 @@ local Keho=(function()
 -- KEHO
 end)()
 local root={Position=vec(0,3,0),Size=vec(2,2,1)}
-local actor={Name="Kettu",root=root,FindFirstChild=function() end}
+local actor={Name="Kettu",root=root,FindFirstChild=function() end,FindFirstChildOfClass=function() return {HipHeight=2} end}
 local data={}
 local handlers={}
 local points={Loppu=vec(0,0,-10),Alku2=vec(12,0,0),Loppu2=vec(12,0,-10)}
@@ -119,6 +119,8 @@ C.asetukset.reitinhaku=true
 eq(#inspect({t=6,hahmo="Kettu",kavele="Loppu2"},{{ev={t=0,hahmo="Kettu",siirra="Alku2"}}}),0,
 	"ennakkoarvio aloittaa aiemman siirron kohdalta")
 same(root.Position,vec(0,3,0),"ennakkoarvio ei siirrä oikeaa juurta")
+eq(#inspect({t=6,hahmo="Kettu",kavele="Loppu2"},{{ev={t=0,hahmo="Kettu",hyppaa=3,kohde="Alku2",kesto=0.6}}}),0,
+	"hyppykohde on seuraavan reitin lähtö eikä vanha juuren sijainti")
 -- E-haaran kaarisovitus käyttää tätä samaa jatkovaihetta sekä Editissä että ajossa.
 if Keho.reitinKaaret then
 	local curved={t=6,hahmo="Kettu",kavele="Loppu",kaaret=1.2}
