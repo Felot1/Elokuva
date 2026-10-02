@@ -5,6 +5,9 @@ local E = require(game.ReplicatedStorage.Elokuva)
 local C = E.C
 local m = assert(workspace:WaitForChild("Hahmot"):FindFirstChild("Kettu"), "Tarvitaan oikea Kettu-pohja")
 assert(m:FindFirstChildOfClass("Humanoid") and m:FindFirstChild("Head"), "R15-rigi puuttuu")
+-- Vector3-siirto säilyttää ajossa korkeuden: aseta testirigi ensin testilattialle.
+local juuri, hum = m.HumanoidRootPart, m:FindFirstChildOfClass("Humanoid")
+m:PivotTo(m:GetPivot() + (Vector3.new(100, 1000 + hum.HipHeight + juuri.Size.Y/2, 0) - juuri.Position))
 assert(not workspace:FindFirstChild("Lavaste_Vahtikoe"), "Testikansio on jo olemassa")
 local f = Instance.new("Folder")
 f.Name, f.Parent = "Lavaste_Vahtikoe", workspace
