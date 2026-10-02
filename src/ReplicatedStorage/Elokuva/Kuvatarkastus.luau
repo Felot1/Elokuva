@@ -55,7 +55,7 @@ function M.jatkuvuus()
 	end
 	return rivit
 end
-local aktiiviset = {}
+local aktiiviset, viimeKohde = {}, nil
 
 function M.projisoi(piste, cf, fov)
 	local p = cf:PointToObjectSpace(piste)
@@ -83,8 +83,8 @@ local function kohteet(ev)
 	local k = type(ev.kamera) == "table" and ev.kamera or {}
 	local nimet = ev.kuvakohteet or k.kohde or ev.seuraa or ev.kiertaa or ev.katso
 	local lista = nimet and C.hahmot(nimet) or {}
-	if #lista > 0 then return lista, false end
-	-- Taustahahmoa ei päätellä pääkohteeksi ilman viimeisen kahden sekunnin hahmoriviä.
+	if #lista > 0 then viimeKohde=lista[1] return lista, false end
+	-- Suosi viimeisen 2 s aktiivista keskushahmoa. Varavalinnan havainnot ovat INFO-tasoa.
 	local ehdokkaat = {}
 	local fo = C.kansio("Hahmot")
 	for _, m in ipairs(fo and fo:GetChildren() or {}) do
@@ -98,7 +98,20 @@ local function kohteet(ev)
 		end
 	end
 	table.sort(ehdokkaat, function(a,b) return a.pisteet < b.pisteet end)
-	for i=1, math.min(2,#ehdokkaat) do table.insert(lista,ehdokkaat[i].m) end
+	if #ehdokkaat>0 then
+		viimeKohde=ehdokkaat[1].m
+	elseif not (viimeKohde and viimeKohde.Parent and viimeKohde:FindFirstChild("Head") and viimeKohde.Head.Transparency<0.5 and viimeKohde.Head.LocalTransparencyModifier<0.5 and M.nakyvaPiste(viimeKohde.Head.Position,{viimeKohde})) then
+		viimeKohde=nil
+		local paras=math.huge
+		for _,m in ipairs(fo and fo:GetChildren() or {}) do
+			local h=m:FindFirstChild("Head")
+			if h and h.Transparency<0.5 and h.LocalTransparencyModifier<0.5 and M.nakyvaPiste(h.Position,{m}) then
+				local d=(h.Position-C.cam.CFrame.Position).Magnitude
+				if d<paras then viimeKohde,paras=m,d end
+			end
+		end
+	end
+	if viimeKohde then table.insert(lista,viimeKohde) end
 	return lista, true
 end
 
@@ -128,11 +141,12 @@ function M.tarkista(ev, alku)
 		if este then
 			table.insert(rivit,m.Name .. (peitossa < #pisteet and ": pää osittain peitossa: " or ": päätä peittää ") .. este:GetFullName())
 		end
-		if ilmeet[m] and ilmeet[m] >= alku-1 and suunta.Magnitude > 0.01 and head.CFrame.LookVector:Dot(-suunta.Unit) < 0.2 then
+		if ilmeet[m] and ilmeet[m] >= alku-1 and suunta.Magnitude > 0.01 and head.CFrame.LookVector:Dot(-suunta.Unit) < -0.1 then
 			table.insert(rivit,m.Name .. ": ilme ei näy, kasvot ovat poispäin kamerasta")
 		end
 	end
 	if #lista == 0 then table.insert(rivit,"päähahmoa ei voitu päätellä; anna kuvakohteet") end
+	if arvio then for i,rivi in ipairs(rivit) do rivit[i]="INFO: "..rivi end end
 	return rivit, nimet, arvio
 end
 
@@ -152,7 +166,10 @@ local function julkaise(otos, lyhyt)
 	workspace:SetAttribute("ElokuvaKuvaraportti",txt)
 	workspace:SetAttribute("ElokuvaKuvaNumero",otos.n)
 	workspace:SetAttribute("ElokuvaKuvaAika",C.aika())
-	if #rivit > 0 then warn("Elokuva VAROITUS kuva " .. otos.n .. ": " .. huomio) end
+	local varoitus=false
+	for _,r in ipairs(rivit) do if r:sub(1,5)~="INFO:" then varoitus=true end end
+	if varoitus then warn("Elokuva VAROITUS kuva "..otos.n..": "..huomio)
+	elseif #rivit>0 then print("Elokuva INFO kuva "..otos.n..": "..huomio) end
 end
 
 function M.estaaRivin(ev)
@@ -212,6 +229,7 @@ function M.init(c)
 		nykyinen,raportti,ilmeet,numero=nil,{},{},0
 		irrotetut={}
 		table.clear(aktiiviset)
+		viimeKohde=nil
 		for _,n in ipairs({"ElokuvaKuvaraportti","ElokuvaKuvaNumero","ElokuvaKuvaAika","ElokuvaKuvasarjaSeuraava","ElokuvaKuvasarjaValmis"}) do
 			workspace:SetAttribute(n,nil)
 		end

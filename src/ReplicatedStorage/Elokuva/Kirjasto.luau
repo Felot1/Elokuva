@@ -47,6 +47,7 @@ P.vilkutus = { oOlka = { 0, 0, 125 }, oKyynar = { 0, 0, 50 } }
 P.vilkutus_b = { oOlka = { 0, 0, 125 }, oKyynar = { 0, 0, 12 } }
 P.tuuletus = { oOlka = { 0, 0, 160 }, oKyynar = { 0, 0, 25 }, paa = { 15, 0, 0 } }
 P.tuuletus_alas = { oOlka = { 35, 0, 15 }, oKyynar = { 115, 0, 0 }, vartalo = { -8, 0, 0 } }
+P.katsoo_puhelinta = { oOlka = { 35, 0, 10 }, oKyynar = { 100, 0, 0 }, paa = { -22, 0, 0 } }
 P.puhelin = { oKasi = { kohde = "paa", siirto = V3(0.75, -0.05, -0.1) }, paa = { 0, 0, -8 } }
 P.selfie = { oOlka = { 105, 0, 35 }, oKyynar = { 25, 0, 0 }, paa = { 5, -12, 0 } }
 P.facepalm = { oKasi = { kohde = "paa", siirto = V3(0.05, -0.05, -0.8) }, paa = { -20, 0, 0 } }
@@ -606,6 +607,7 @@ K.KELLUJAT = {
 ---------------------------------------------------------------- KOMBOT (kombo="nimi"): valmiit yhdistelmät, dt = viive
 -- "$nimi" = kombotapahtuman arvo (esim. "$hahmo"), "$nimi|oletus" = oletusarvolla
 K.KOMBOT = {
+	lumivyory = { { dt = 0, lumivyory = "$osa", kohde = "$kohde", kesto = "$kesto|1.2" } },
 	vineboom = { { zoomi = 1.35, kesto = 0.05, palaa = 0.7 }, { aani = "boom", voimakkuus = 1 }, { heilunta = 1.4, kesto = 0.25 } },
 	isku = { { heilunta = 2.2, kesto = 0.3 }, { aani = "isku" }, { haivytys = "valahdys", kesto = 0.12 }, { zoomi = 1.12, kesto = 0.04, palaa = 0.25 } },
 	jumpscare = { { zoomi = 1.55, kesto = 0.05 }, { heilunta = 3.5, kesto = 0.5 }, { filtteri = "punainen", kesto = 0, pois = 0.45 }, { aani = "boom", voimakkuus = 1 } },

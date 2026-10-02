@@ -137,4 +137,11 @@ Keho.reitinKaaret=function(_,list) postprocess+=1 return list end
 inspect(ev)
 handlers.kavele(actor,ev,1,1,1)
 eq(postprocess,2,"mahdollinen kaarisovitus ajetaan sekä tarkistuksessa että liikkeessä")
+C.asetukset.reitinhaku=false
+obstacle.Position=vec(0,2,-5)
+messages=inspect(ev)
+eq(messages[1]:find("VARTALO",1,true)~=nil,true,"keskelle vartaloa osuva reitti on VARTALO")
+obstacle.Position=vec(1.7,2,-5)
+messages=inspect(ev)
+eq(messages[1]:find("KÄSI",1,true)~=nil,true,"vain hahmon leveyden reuna osuu: KÄSI")
 print("Reitinhaku OK ("..count.." tarkistusta)")

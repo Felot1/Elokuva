@@ -183,7 +183,7 @@ function M.tarkistaReitit(lista, varoita)
 			local y=C.lattia(prev+Vector3.new(0,2,0),ohitettavat()) or jalat
 			local kaytaHakua=ev.esteet == true or (C.asetukset.reitinhaku ~= false and ev.reitinhaku ~= false)
 			local ilmoitetut={}
-			local function havainto(osa,a,b,eiPolkua)
+			local function havainto(osa,a,b,eiPolkua,taso)
 				if ilmoitetut[osa] then return end
 				ilmoitetut[osa]=true
 				local d=Vector3.new(b.X-a.X,0,b.Z-a.Z)
@@ -198,7 +198,7 @@ function M.tarkistaReitit(lista, varoita)
 					or "; lisää useampi välipiste"
 				local syy=eiPolkua and "reitinhaku ei löytänyt polkua osan ohi: "
 					or (kaytaHakua and "reitinhaun polku" or "suora reitti").." leikkaa hahmon leveydellä osan "
-				varoita(("t=%.2f %s: %s%s%s"):format(ev.t or 0,m.Name,syy,osa:GetFullName(),ohje))
+				varoita(("t=%.2f %s: %s%s%s"):format(ev.t or 0,m.Name,(taso or "VARTALO")..": "..syy,osa:GetFullName(),ohje))
 			end
 			local polku, matka=M.suunnitteleReitti(m,kohde,ev,i,#hahmot,{alku=prev,jalat=y,
 				virhe=function(osa,a,b) havainto(osa,a,b,true) end})
@@ -206,8 +206,9 @@ function M.tarkistaReitit(lista, varoita)
 				varoita(("t=%.2f %s: kävely vaatii yli 10 nastaa/s; pidennä kestoa tai käytä juokse"):format(ev.t,m.Name))
 			end
 			for _,p in ipairs(polku) do
-				local osa=este(prev,p,y,params,leveys)
-				if osa then havainto(osa,prev,p,false) end
+				local runko=este(prev,p,y,params,torso and torso.Size.X/2 or 1)
+				local osa=runko or este(prev,p,y,params,leveys)
+				if osa then havainto(osa,prev,p,false,runko and "VARTALO" or "KÄSI") end
 				prev=p
 			end
 			sijainnit[m]=prev
@@ -494,6 +495,7 @@ local function kaanny(m, kohde, kesto, tyyli)
 	local johto = C.Ilmaisu and C.Ilmaisu.paaJohto and C.asetukset.jatkoliike ~= false
 	local tavoiteLook = rot.LookVector
 	d.kaannosAlku, d.kaannosLook = C.aika(), tavoiteLook
+	d.kaannosKohde = kohde
 	d.kaannosTw = C.tween(function(v)
 		local rr = C.juuri(m)
 		if rr then rr.CFrame = v + rr.Position end

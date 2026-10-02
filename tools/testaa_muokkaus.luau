@@ -28,4 +28,7 @@ local function laske(x) local _,c=x:gsub('kamera =','') return c end
 ok(laske(perus)==3) ok(laske(yhdistetty)==2)
 ok(yhdistetty:find('Joo',1,true)~=nil)
 ok(not pcall(A.repliikkiMerkit,{{alku=2,loppu=1}}))
+local elava=A.runko(ajat,{elava=true})
+ok(elava:find('ele = "nyokkaa"',1,true)~=nil)
+ok(not perus:find('ele = "nyokkaa"',1,true))
 print("Muokkaus ja suorat repliikkiajat OK ("..n.." tarkistusta)")

@@ -549,7 +549,7 @@ local function sovellaKatse(m, s, r, dts)
 	s.katseJuuri = juuri and juuri.CFrame.Rotation
 	local tavoiteYaw, tavoitePitch = M.katseKulma(m, s.katse)
 	if tavoiteYaw then
-		if math.abs(tavoiteYaw) > rad(120) and not katseVaroitukset[m] then
+		if math.abs(tavoiteYaw) > rad(120) and not (kaantyy and s.katseKaanto and C.data(m).kaannosKohde==s.katse) and not katseVaroitukset[m] then
 			katseVaroitukset[m] = true
 			warn("Elokuva: " .. m.Name .. " katsoo yli 120 astetta taakse; katse rajataan 110 asteeseen (käytä tarvittaessa kaanny)")
 		end
@@ -1196,6 +1196,17 @@ function M.init(c)
 						end
 					end
 				end
+				-- Valinnainen lopullisen kaulamuunnoksen nopeusraja, myös johto/idle mukana.
+				if key=="paa" and type(C.asetukset.katseNopeus)=="number" and C.asetukset.katseNopeus>0 then
+					local d=C.data(m)
+					local edellinen=d.kaulaEdellinen or ed.pohja
+					local _,kulma=(edellinen.Rotation:Inverse()*j.Transform.Rotation):ToAxisAngle()
+					local askel=rad(C.asetukset.katseNopeus)*math.max(0,dts)
+					if math.abs(kulma)>askel and math.abs(kulma)>0.00001 then
+						j.Transform=edellinen.Rotation:Lerp(j.Transform.Rotation,askel/math.abs(kulma))+j.Transform.Position
+					end
+					d.kaulaEdellinen=j.Transform
+				end
 				ed.tulos = j.Transform
 			end
 		end
@@ -1217,6 +1228,7 @@ function M.init(c)
 		palautaKerrokset()
 		table.clear(nivelVaroitukset)
 		table.clear(katseVaroitukset)
+		for m in pairs(rigit) do if m.Parent then C.data(m).kaulaEdellinen=nil end end
 		for m, s in pairs(tilat) do
 			M.vapautaJahmetys(m)
 			C.peru(s.tw)
@@ -1337,13 +1349,23 @@ function M.init(c)
 	C.rekisteroiHahmo("suu", function(m, ev) M.puhe(m, tonumber(ev.suu) or ev.kesto or 1.5) end, { lisa = true })
 	C.rekisteroiHahmo("katse", function(m, ev, id, i, n, onLisa)
 		tila(m).kuuntelee = nil
+		tila(m).katseKaanto = ev.kaanny ~= nil and ev.kaanny == ev.katse
 		M.katse(m, ev.katse, not onLisa and ev.kesto or nil)
 	end, { lisa = true })
 	C.rekisteroiHahmo("ilme", function(m, ev, id, i, n, onLisa)
 		M.ilme(m, ev.ilme, (not onLisa and ev.kesto) or 0.15)
 	end, { lisa = true })
 
-	C.tarkistaja(function(ev, v)
+	C.tarkistaja(function(ev, v, w)
+		if w and type(ev.ilme)=="string" then
+			for _,m in ipairs(C.hahmot(ev.hahmo)) do
+				local h=m:FindFirstChild("Head")
+				local kartta=m:FindFirstChild("ElokuvaIlmeet")
+				if h and not h:FindFirstChildOfClass("FaceControls") and not (kartta and kartta:FindFirstChild(ev.ilme)) then
+					w(m.Name..": klassinen pää ei tue ilmettä "..ev.ilme.."; lisää T.ilmekartta/decal (kasvot) tai dynaaminen pää")
+				end
+			end
+		end
 		if ev.hahmo == nil then return end
 		if type(ev.poosi) == "string" and ev.poosi ~= "pois" and not K.POOSIT[ev.poosi] then v("tuntematon poosi '" .. ev.poosi .. "'") end
 		if type(ev.ele) == "string" and not K.ELEET[ev.ele] then v("tuntematon ele '" .. ev.ele .. "'") end
