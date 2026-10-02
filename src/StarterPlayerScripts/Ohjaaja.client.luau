@@ -11,10 +11,21 @@ local function hae()
 		warn("Elokuva: kohtausta '" .. KOHTAUS .. "' ei löydy kansiosta Kohtaukset")
 		return nil
 	end
-	return require(mod)
+	local kopio = mod:Clone()
+	kopio.Parent = mod.Parent
+	local ok, tulos = pcall(require, kopio)
+	kopio:Destroy()
+	if not ok then warn("Elokuva: uusi kohtaus ei lataudu: " .. tostring(tulos)) return nil end
+	return tulos
 end
 
 local kohtaus = hae()
+local function uudelleen()
+	local uusi = hae()
+	if not uusi then return end
+	kohtaus = uusi
+	Elokuva.aja(kohtaus)
+end
 if not kohtaus then return end
 task.wait(1)
 Elokuva.valmistele(kohtaus)
@@ -22,7 +33,7 @@ Elokuva.valmistele(kohtaus)
 UIS.InputBegan:Connect(function(input, gp)
 	if gp then return end
 	if input.KeyCode == Enum.KeyCode.R then
-		Elokuva.aja(kohtaus)
+		uudelleen()
 	elseif input.KeyCode == Enum.KeyCode.K then
 		Elokuva.kansikuva(kohtaus)
 	end
@@ -30,7 +41,7 @@ end)
 
 -- kohtauksen voi käynnistää alusta myös attribuutilla (testaus): workspace:SetAttribute("ElokuvaUudelleen", os.clock())
 workspace:GetAttributeChangedSignal("ElokuvaUudelleen"):Connect(function()
-	Elokuva.aja(kohtaus)
+	uudelleen()
 end)
 -- kansikuvan esikatselu attribuutilla: workspace:SetAttribute("ElokuvaKansikuva", os.clock()); valmis kun ElokuvaKansikuvaValmis = true
 workspace:GetAttributeChangedSignal("ElokuvaKansikuva"):Connect(function()

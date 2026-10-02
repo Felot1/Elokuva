@@ -412,3 +412,24 @@ T.palautaArkistosta("Video", {lavasteet={"Lavaste_Piha"}, hahmot={"Kettu"}})
 ```
 
 Muut valinnat: `pisteet`, `kamerat`, `rekvisiitta` (ryhmän lasten nimet). Valitsemattomat jäävät arkistoon; arkisto poistetaan vain tyhjänä. Olemassa oleva ei-tyhjä kohde ei korvaudu. Studio-testit: `docs/ERA3_KEHO_TESTIT.md`.
+
+
+## Testaus- ja muokkausapurit (erä 4)
+
+Playn **clientissä** (LocalScript tai Client Command Bar): `T.testiajo("Mall", {0.3, 16.3, 48.5})` ajaa jokaisen näytteen alusta pikakelaten ja palauttaa yhden tekstin: kameran XYZ/FOV, hahmojen XYZ ja lattiakorkeus, pään 9:16-rajautuminen, säteen näkyvyys sekä osakohtaiset lavasteosumat. Viimeinen näyte jää pysäytetyksi. Aika 0 näytteistetään 0.01 s kohdalla. Pikakelaus ei vastaa reaaliaikaista fysiikkatestiä. Kuvasarjatila pitää ensin poistaa; muut pysäytykset voivat estää testin. Uusi R keskeyttää vanhan testin.
+
+`T.tormaysvahti("Mall", 48, 49)` kelaa alkuun ja mittaa varsinaisen välin normaalilla kellolla noin 0.1 s välein (raportissa uudet kontaktit, enintään 500). Palauttaa yhden tekstin ja jättää loppukuvan pysäytetyksi. Käytä tätä fysiikan arviointiin. `T.pisteet()` palauttaa pisteiden korkeudet ja toisena arvona poikkeamavaroitukset; `T.nimet("Mall")` palauttaa epäselvien osa-/kyltti-/katseviitteiden täydet polut. Pisteiden ja nimien kevyt tarkistus kuuluu myös `T.tarkista`:an. `T.ovenKaanto` on erän 1 apuri.
+
+Ohjaajan R ja `ElokuvaUudelleen` lukevat nyt kohtausmoduulin tuoreesta kloonista. Päivitä **clientissä näkyvän** kohtausmoduulin Source Studio-editorilla tai Studio-oikeuksin toimivalla yhteydellä ja paina R. Tavallinen peliskripti ei saa kirjoittaa Sourcea. Serveriin tehty Source-muutos ei kaikissa Studio-työtavoissa välity käynnissä olevaan clientiin: varmista clientin sisältö. Työkalumoduulien ja lavasteen päivitykset vaativat edelleen Playn uudelleenkäynnistyksen. Rikkinäinen uusi kohtaus jättää vanhan ajon rauhaan ja varoittaa.
+
+Edit / Command Bar, omat dataa palauttavat kohtausmoduulit:
+
+```lua
+T.korvaa("Koe", 'kesto = 0.5', 'kesto = 0.8') -- tavallinen teksti, kaikki osumat
+T.poistaRivit("Koe", function(ev, i) return ev.t == 2 end)
+T.lisaaRivit("Koe", 2, {{t=1.5, hahmo="Kettu", ilme="shokki"}})
+```
+
+`ennen` on tapahtuman järjestysnumero; N+1 lisää loppuun. Poisto ja lisäys säilyttävät muun lähteen ja korjaavat tarvittavan pilkun. Ne tukevat yhtä suoraa `tapahtumat = { {...}, {...} }` -taulukkoa; laskennalliset rivit, sisäkkäiset osiot ja interpoloidut merkkijonot hylätään selityksellä. Lisättävät rivit ovat Lua-taulukoita, eivät lähdetekstiä. Uusi lähde ladataan väliaikaisena moduulina ennen tallennusta. Tämä **suorittaa moduulin** eikä ole pelkkä kääntäjä: käytä vain omia sivuvaikutuksettomia datakohtauksia. Virheessä alkuperäinen Source säilyy; onnistumisteksti kertoo osumamäärän. Se ei korvaa `T.tarkista`:n semanttisia tarkistuksia.
+
+`T.runko({{alku=0,loppu=2,teksti="Hello"}, {alku=2,loppu=2.5,teksti="Oh"}}, {yhdistaLyhyet=true})` ottaa repliikkiajat suoraan. `T.runko("Koe", ajat, opt)` tallentaa rungon Kohtaukset-kansioon. `yhdistaLyhyet=true` jättää alle 1.2 s repliikin edelliseen kuvaan; kommentti ja nimetty merkki säilyvät. Ilman valintaa vanha yksi kamera per merkki -käytös säilyy.
