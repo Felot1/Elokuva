@@ -86,6 +86,46 @@ local function tw(o, ...)
 	return t
 end
 
+-- Ohjatut lennot ja lattialle jäävä kasa: kohdehahmo ei pysäytä lentoa fysiikkatörmäykseen.
+function M.lumivyory(ev,id)
+	local lahde=assert(C.etsiOsa(ev.lumivyory),"lumivyory: lähdekansio/malli puuttuu")
+	local kohde=assert(C.kohdePiste(ev.kohde),"lumivyory: kohde puuttuu")
+	local hahmo=C.hahmo(ev.kohde)
+	local lista={}
+	for _,o in ipairs(lahde:GetChildren()) do if o:IsA("PVInstance") then table.insert(lista,o) end end
+	table.sort(lista,function(a,b) return a.Name<b.Name end)
+	assert(#lista>0 and #lista<=40,"lumivyory: lähteessä tarvitaan 1–40 erillistä esinettä (ei kaapin runkoa)")
+	for i,o in ipairs(lista) do
+		M.snap(o)
+		local k,osat=C.Keho.fysiikkaKlooni(o)
+		for _,p in ipairs(osat) do p.Anchored=true p.CanCollide=false p.CanQuery=false end
+		osaNakyvyys(o,false)
+		local alku=k:GetPivot()
+		local laatikko,koko
+		if k:IsA("BasePart") then laatikko,koko=k.CFrame,k.Size else laatikko,koko=k:GetBoundingBox() end
+		local kulma=i*2.399963
+		local sade=3+koko.Magnitude/2+0.3*math.floor((i-1)/8)
+		local p=kohde+Vector3.new(math.cos(kulma)*sade,0,math.sin(kulma)*sade)
+		local ohita={lahde,k.Parent} if hahmo then table.insert(ohita,hahmo) end
+		local lattia=C.lattia(p+Vector3.new(0,4,0),ohita)
+		local rot=CFrame.Angles(0,kulma,0)
+		local suhteessa=alku:ToObjectSpace(laatikko)
+		local minY=math.huge
+		for _,x in ipairs({-0.5,0.5}) do for _,y in ipairs({-0.5,0.5}) do for _,z in ipairs({-0.5,0.5}) do
+			minY=math.min(minY,(rot*(suhteessa*Vector3.new(x*koko.X,y*koko.Y,z*koko.Z))).Y)
+		end end end
+		local loppu=Vector3.new(p.X,lattia-minY,p.Z)
+		C.viive((i-1)*0.04,function()
+			if id~=C.ajoId or not k.Parent then return end
+			tw(k,function(a)
+				if id~=C.ajoId or not k.Parent then return end
+				local pos=alku.Position:Lerp(loppu,a)+Vector3.new(0,4*(ev.kaari or 3)*a*(1-a),0)
+				k:PivotTo(CFrame.new(pos)*alku.Rotation:Lerp(CFrame.Angles(0,kulma,0),a)*CFrame.Angles(a*(1-a)*math.pi*4,0,0))
+			end,0,1,ev.kesto or 1.2,"Linear")
+		end)
+	end
+end
+
 local function osaTapahtuma(ev, id)
 	local o = C.etsiOsa(ev.osa)
 	if not o then error("osaa '" .. tostring(ev.osa) .. "' ei löydy") end
@@ -256,11 +296,16 @@ function M.init(c)
 
 	C.parametrit({ "paikkaan", "kaari", "nayta", "piilota", "palauta", "vari", "kesto", "kierra", "akseli", "skaala", "looppi", "liiku", "kaanna", "ravista",
 		"teksti", "valkkyy", "sammuta", "sytyta", "pudota", "heita", "voima", "tyyli" })
+	C.rekisteroi("lumivyory",M.lumivyory,{prio=6})
 	C.rekisteroi("osa", osaTapahtuma, { prio = 5 })
 	C.rekisteroi("kyltti", kylttiTapahtuma, { prio = 5 })
 	C.rekisteroi("valot", valoTapahtuma, { prio = 5 })
 
 	C.tarkistaja(function(ev, v)
+		if ev.lumivyory then
+			if not C.etsiOsa(ev.lumivyory) then v("lumivyory: lähde puuttuu") end
+			if not C.kohdePiste(ev.kohde) then v("lumivyory: kohde puuttuu") end
+		end
 		if ev.paikkaan ~= nil and not M.kohdePaikka(ev.paikkaan) then v("paikkaan: kohdetta ei löydy") end
 		if ev.kaari ~= nil and type(ev.kaari) ~= "number" then v("kaari: anna korkeus numerona") end
 		for _, kentta in ipairs({ "osa", "kyltti", "valot" }) do

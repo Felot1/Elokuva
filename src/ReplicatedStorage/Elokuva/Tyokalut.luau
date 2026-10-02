@@ -369,6 +369,7 @@ function Rak:osa(nimi, koko, cf, v, mat, opt)
 	p.CastShadow = opt.varjo ~= false
 	if opt.heijastus then p.Reflectance = opt.heijastus end
 	p.Parent = ryhma
+	if opt.tausta ~= nil then p:SetAttribute("Tausta",opt.tausta) end
 	if opt.erotaPinnat == true or (opt.erotaPinnat == nil and self.erotaPinnat) then
 		Tormaykset.erotaPinnat(Tormaykset.pinnat(Tormaykset.osat({ self.malli })), p)
 	end
@@ -490,11 +491,19 @@ function Rak:valo(osa, tyyppi, v, kirkkaus, kantama, pinta)
 end
 
 function Rak:teksti(osa, teksti, pinta, v, tausta, fontti)
+	local opt=type(pinta)=="table" and pinta or nil
+	if opt then
+		pinta,v,tausta,fontti=opt.pinta,opt.vari,opt.tausta,opt.fontti
+		if v==nil then
+			local c=osa.Color
+			v=(c.R*0.2126+c.G*0.7152+c.B*0.0722)<0.5 and Color3.new(1,1,1) or Color3.fromRGB(20,20,20)
+		end
+	end
 	local sg = osa:FindFirstChildOfClass("SurfaceGui") or Instance.new("SurfaceGui")
 	sg.Face = Enum.NormalId[pinta or "Front"]
 	sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	sg.PixelsPerStud = 50
-	sg.LightInfluence = 0.3
+	sg.PixelsPerStud = opt and (opt.pikselit or 150) or 50
+	sg.LightInfluence = opt and opt.hehku and 0 or 0.3
 	local l = sg:FindFirstChildOfClass("TextLabel") or Instance.new("TextLabel")
 	l.Size = UDim2.fromScale(1, 1)
 	l.BackgroundTransparency = tausta and 0 or 1
@@ -507,6 +516,107 @@ function Rak:teksti(osa, teksti, pinta, v, tausta, fontti)
 	l.Parent = sg
 	sg.Parent = osa
 	return l
+end
+
+-- Taustojen näkyvyys on palautettavissa; ei poisteta arkistojen geometriaa.
+local taustaAlut=setmetatable({}, {__mode="k"})
+function T.taustat(nakyy,juuri)
+	juuri=juuri or workspace
+	local n=0
+	for _,o in ipairs(juuri:GetDescendants()) do
+		if o:GetAttribute("Tausta")==true then
+			local osat=o:IsA("BasePart") and {o} or o:GetDescendants()
+			for _,p in ipairs(osat) do
+				if not p:IsA("BasePart") then continue end
+				if not nakyy then
+					if not taustaAlut[p] then taustaAlut[p]={p.Transparency,p.CanCollide,p.CanQuery} end
+					p.Transparency,p.CanCollide,p.CanQuery=1,false,false
+				elseif taustaAlut[p] then
+					local a=taustaAlut[p] p.Transparency,p.CanCollide,p.CanQuery=a[1],a[2],a[3] taustaAlut[p]=nil
+				end
+				n+=1
+			end
+		end
+	end
+	print("Taustat: "..n.." osaa, näkyvyys="..tostring(nakyy))
+	return n
+end
+-- Sisätilan ympärille ohut ulkokuori ja katto; ei vanhan talo-apurin umpinaista runkoa.
+function Rak:julkisivu(nimi,paikka,opt)
+	opt=opt or {}
+	local huone=self:huone(nimi,v3(paikka),opt.koko or Vector3.new(24,10,20),{
+		katto=true,paksuus=opt.paksuus or 0.25,seinavari=opt.vari or {225,205,175},
+		ovi={seina="etu",leveys=5.2,korkeus=7,turvallinen=true},kierto=opt.kierto,
+	})
+	return huone
+end
+
+local REKVISIITTA = {
+	tietokone={Torni={ {"Runko",{1.1,2,1.8},{0,1,0}} },Monitori={ {"Naytto",{3,1.8,0.2},{2.5,1.8,0}}, {"Jalka",{0.3,0.9,0.3},{2.5,0.45,0}}, {"Pohja",{1.4,0.1,0.8},{2.5,0.05,0}} }},
+	kuulokkeet={Kuulokkeet={ {"Kaari",{1.6,0.18,0.25},{0,1.4,0}}, {"Vasen",{0.35,0.8,0.6},{-0.8,0.95,0}}, {"Oikea",{0.35,0.8,0.6},{0.8,0.95,0}} }},
+	laukku={Laukku={ {"Runko",{1.6,1.4,0.6},{0,0.7,0}}, {"Kahvaosa",{0.8,0.18,0.25},{0,1.6,0}} }},
+	puhelin={Puhelin={ {"Runko",{0.55,1,0.1},{0,0.5,0}}, {"Naytto",{0.47,0.85,0.03},{0,0.5,-0.07},{90,150,180}} }},
+	laatikko={Laatikko={ {"Runko",{2,1.5,1.5},{0,0.75,0},{155,110,65}} }},
+	pelikonsoli={Konsoli={ {"Runko",{2,0.4,1.4},{0,0.2,0}} },Ohjain={ {"Runko",{1.2,0.25,0.65},{0,0.15,-1.4}} }},
+}
+function T.rekvisiitta(tyyppi,cf,opt)
+	opt=opt or {}
+	local malli=assert(REKVISIITTA[tyyppi],"Tuntematon rekvisiitta: "..tostring(tyyppi))
+	local parent=kansio("Rekvisiitta")
+	local nimi=opt.nimi or tyyppi
+	assert(not parent:FindFirstChild(nimi),"Rekvisiitta on jo olemassa: "..nimi.."; anna eri opt.nimi")
+	cf=typeof(cf)=="CFrame" and cf or CFrame.new(v3(cf))
+	local ryhma=Instance.new("Folder") ryhma.Name=nimi ryhma.Parent=parent
+	local tulos={}
+	for n,osat in pairs(malli) do
+		local L=T.rakentaja(n,ryhma)
+		local ensimmainen
+		for _,p in ipairs(osat) do
+			local o=L:osa(p[1],Vector3.new(unpack(p[2])),cf*CFrame.new(unpack(p[3])),p[4] or {40,40,45},"SmoothPlastic",{tormays=false})
+			ensimmainen=ensimmainen or o
+		end
+		local a=Instance.new("Attachment") a.Name="Kahva" a.Parent=ensimmainen
+		L.malli.PrimaryPart=ensimmainen
+		tulos[n]=L.malli
+		print("Rekvisiitta: "..L.malli:GetFullName())
+	end
+	return tulos,ryhma
+end
+function T.jaaMalli(malli,nimet)
+	if type(malli)=="string" then malli=T.elokuva().C.etsiOsa(malli) end
+	assert(malli and malli:IsA("Model"),"jaaMalli: anna malli")
+	local valitut,lista={},{}
+	for _,n in ipairs(nimet) do
+		local o=malli:FindFirstChild(n)
+		assert(o and o:IsA("PVInstance"),"jaaMalli: suora osa/malli puuttuu: "..n)
+		assert(not malli.Parent:FindFirstChild(n),"jaaMalli: kohdenimi on varattu: "..n)
+		if not valitut[o] then valitut[o]=true table.insert(lista,o) end
+	end
+	local function ryhma(p)
+		for o in pairs(valitut) do if p and (p==o or p:IsDescendantOf(o)) then return o end end
+		return nil
+	end
+	for _,d in ipairs(malli:GetDescendants()) do
+		local a,b
+		if d:IsA("JointInstance") or d:IsA("WeldConstraint") then a,b=d.Part0,d.Part1
+		elseif d:IsA("Constraint") then
+			local ok=pcall(function() a=d.Attachment0 and d.Attachment0.Parent b=d.Attachment1 and d.Attachment1.Parent end)
+			if not ok then a,b=nil,nil end
+		end
+		assert(not (a and b and ryhma(a)~=ryhma(b)),"jaaMalli: osien välinen liitos "..d.Name.." on irrotettava ensin")
+	end
+	local out={}
+	for _,o in ipairs(lista) do
+		if o:IsA("Model") then o.Parent=malli.Parent out[o.Name]=o
+		else
+			local uusi=Instance.new("Model") uusi.Name=o.Name uusi.Parent=malli.Parent
+			o.Parent=uusi uusi.PrimaryPart=o
+			if not o:FindFirstChild("Kahva") then local a=Instance.new("Attachment") a.Name="Kahva" a.Parent=o end
+			out[uusi.Name]=uusi
+		end
+		print("Jaettu: "..o.Name)
+	end
+	return out
 end
 
 ---------------------------------------------------------------- valmiit kalusteet ja ympäristö
@@ -2762,10 +2872,10 @@ end
 T.asettelu = asettelu
 
 ---------------------------------------------------------------- äänilista VEGAS Pro -editointiin
-function T.aanilista(nimi)
+function T.aanilista(nimi, opt)
 	local ms = RS.Kohtaukset:FindFirstChild(nimi)
 	if not ms then error("kohtausta '" .. tostring(nimi) .. "' ei löydy") end
-	local csv = T.elokuva().C.Aanilista.luo(require(ms:Clone()))
+	local csv = T.elokuva().C.Aanilista.luo(require(ms:Clone()), opt)
 	print(csv)
 	return csv
 end
@@ -2791,6 +2901,12 @@ function T.tarkista(nimi)
 		table.insert(viestit,viesti) varoitusMaara+=1
 	end
 	-- Kaksoisnimien kevyt tarkistus on jo E.tarkista:ssa; T.nimet antaa täydet polut.
+	local okOhjaus, ohjaus = pcall(function()
+		return require(RS.Elokuva.Ohjaustarkistus).tarkista(E.C,E.C.kaikkiRivit(kohtaus))
+	end)
+	for _,viesti in ipairs(okOhjaus and ohjaus or {"VAROITUS: ohjaustarkistus epäonnistui: "..tostring(ohjaus)}) do
+		table.insert(viestit,viesti) varoitusMaara+=1
+	end
 	local ok2, varoitukset = pcall(asettelu, E, kohtaus)
 	for _, v in ipairs(ok2 and varoitukset or { "VAROITUS: asettelun tarkistus epäonnistui: " .. tostring(varoitukset) }) do
 		table.insert(viestit, v)
@@ -2867,6 +2983,21 @@ function T.hahmoLavasteeseen(nimi,rooli,opt)
 	print((vanha and "Korvattu: " or "Luotu: ").."Hahmot/"..kohdenimi.."; pohja: Hahmopohjat/"
 		..spec.pohja.."; rooli: "..rooli.."; piste: "..paikka.Name)
 	return m
+end
+
+function T.ilmetuki(nimi)
+	local C=T.elokuva().C
+	local m=assert(C.hahmo(nimi),"ilmetuki: hahmo puuttuu")
+	local head=m:FindFirstChild("Head")
+	local dynaaminen=head and head:FindFirstChildOfClass("FaceControls")
+	local kartta=m:FindFirstChild("ElokuvaIlmeet")
+	local out={}
+	for ilme in pairs(C.K.ILMEET) do
+		local tila=dynaaminen and "FaceControls; varmista näkyvä tulos Studiossa" or (kartta and kartta:FindFirstChild(ilme)) and "decal-kartta" or "EI TUKEA: lisää kasvot/decal-kartta"
+		table.insert(out,ilme..": "..tila)
+	end
+	table.sort(out)
+	return m.Name.."\n"..table.concat(out,"\n")
 end
 
 function T.ilmekartta(malli,kartta)

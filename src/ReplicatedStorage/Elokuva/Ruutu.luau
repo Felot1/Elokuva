@@ -1166,7 +1166,13 @@ function M.reaktio(m, ev, onLisa)
 	l.TextScaled = true
 	l.Font = Enum.Font.LuckiestGuy
 	l.Text = spec[1]
+	if ev.reaktiotyyli=="sarjakuva2d" then
+		l.Font=Enum.Font.GothamBlack
+		l.Text=({hiki="|||",["!"]="!",["!!"]="!!",["?"]="?"})[ev.reaktio] or tostring(ev.reaktio)
+		l.Rotation=ev.reaktio=="hiki" and -15 or 0
+	end
 	l.TextColor3 = C.vari(spec[2], Color3.new(1, 1, 1))
+	if ev.reaktiotyyli=="sarjakuva2d" then l.TextColor3=ev.reaktio=="hiki" and Color3.fromRGB(90,205,255) or Color3.new(1,1,1) end
 	l.ZIndex = 6
 	l.Parent = C.ui.ruutu
 	local st = Instance.new("UIStroke") st.Thickness = math.max(3, ruutuKoko().Y * 0.004) st.Parent = l
@@ -1318,7 +1324,7 @@ function M.init(c)
 	-- kuplat ja reaktiot sijoitetaan kameran päivityksen jälkeen, ettei ne laahaa
 	task.defer(function() C.kun("kamera", paivitaKuplat) end)
 
-	C.parametrit({ "kesto", "paikka", "koko", "ylin", "pop", "tyyli", "kirjoitus", "vari", "tekstivari", "fontti",
+	C.parametrit({ "reaktiotyyli", "kesto", "paikka", "koko", "ylin", "pop", "tyyli", "kirjoitus", "vari", "tekstivari", "fontti",
 		"huuto", "ajatus", "tekstitys", "nimi", "voima", "heilu", "maara", "teksti", "siansaksa", "puoli", "sanoittain", "tahti", "korostus", "lahettaja", "oma" })
 
 	C.rekisteroiHahmo("puhu", function(m, ev, id, i, n) M.puhu(m, ev, i, n) end)

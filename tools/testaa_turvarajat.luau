@@ -191,7 +191,16 @@ eq(#inferred,1,"vain äskettäin toiminut hahmo päätellään kohteeksi")
 eq(inferred[1],"A","taustanukke ohitetaan")
 shotTime=10.1
 local _, stale=Q.tarkista({},10)
-eq(#stale,0,"yli kaksi sekuntia vanha hahmorivi ei riitä pääkohteeksi")
+eq(#stale,1,"hiljaisessa otoksessa käytetään näkyvää varakohdetta")
+eq(stale[1],"A","varakohde säilyttää etualan hahmon")
+shotTime=10.2
+callbacks.rivi({hahmo="A",ilme="shokki"})
+local info=Q.tarkista({},10)
+eq(info[1]:sub(1,5),"INFO:","pääteltyjen kohteiden huomio on INFO")
+local vanhaLook=head.CFrame.LookVector
+head.CFrame.LookVector=vec(1,0,0)
+eq(#Q.tarkista({kuvakohteet={"A"}},10),0,"profiili ei anna ilme-ei-näy-varoitusta")
+head.CFrame.LookVector=vanhaLook
 workspace.Raycast=function(_,p,d) return math.abs(p.X)>1 and {Instance=solid} or nil end
 eq(Keho.este(vec(),vec(0,0,-10),0,{}),nil,"keskisäde mahtuu kasvin ohi")
 eq(Keho.este(vec(),vec(0,0,-10),0,{},1.5),solid,"hahmon leveys paljastaa kasviin osuvan reitin")

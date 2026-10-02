@@ -1,3 +1,8 @@
+-- Viimeistely: asetukset.katseNopeus=180; T.runko(ajat,{elava=true})
+-- {t=0,hahmo="Max",poosi="katsoo_puhelinta"},
+-- {t=1,hahmo="Max",reaktio="hiki",reaktiotyyli="sarjakuva2d"},
+-- {t=3,lumivyory="Lavaste/Irtotavarat",kohde="Max",kesto=1.2},
+-- T.rekvisiitta("puhelin",CFrame.new(0,1,0)); L:teksti(osa,"HELLO",{hehku=true})
 -- Testaus: T.testiajo("Demo_Elokuva4", {0.3, 3.3}); T.tormaysvahti("Demo_Elokuva4", 0, 4) clientissä.
 -- Runko: T.runko({{alku=0,loppu=2,teksti="Hello"}}, {yhdistaLyhyet=true})
 -- Demo: Elokuva v4 -ominaisuudet (testikohtaus LastLoop-lavasteella). Toimii myös esimerkkinä uusista komennoista.

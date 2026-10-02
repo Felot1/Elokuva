@@ -275,7 +275,7 @@ local csv, cues=C.Aanilista.luo({asetukset={merkit={Ding=1.125}},tapahtumat={
 	{t=10,kamera="K1",siirtyma="musta"},
 	{t=11,zoomi=1.4,kesto=0.15},
 	{osio="Vihje",t=12,tapahtumat={{t=0.1,aaniVihje='Kettu; sanoi "ei"',aaniHaku="coin drop"}}},
-}})
+}}, {yhdista=false})
 eq(C.asetukset,savedSettings,"CSV ei muuta asetuksia")
 eq(csv:match("^([^\n]*)"),"aika_s;kesto_s;nimi;hakusana_en;huomio","CSV-otsake")
 local function cue(n)
@@ -298,4 +298,16 @@ eq(csv:find('"kuva; Kettu; sanoi ""ei"""',1,true)~=nil,true,"CSV suojaa puolipis
 eq(csv:find("1.126;0.000",1,true)~=nil,true,"millisekunnin päässä oleva ääni ei katoa deduplikoinnissa")
 local bad=pcall(function() C.Aanilista.luo({tapahtumat={{t="@Puuttuu",aani="ding"}}}) end)
 eq(bad,false,"CSV ei siirrä tuntematonta merkkiä aikaan nolla")
+local merged,group=C.Aanilista.luo({tapahtumat={
+	{t=0,aani="ding",ilme="shokki",pituus=0.5},
+	{t=0.02,zoomi=1.4,kesto=0.2},
+	{t=0.09,heilunta=1,kesto=0.8},
+	{t=0.11,aaniVihje="seuraava",aaniHaku="door close"},
+}})
+eq(#group,2,"0.1 s ikkuna ei ketjuunnu loputtomasti")
+eq(group[1].t,0,"koosteen alku säilyy")
+eq(math.abs(group[1].d-0.89)<0.00001,true,"koosteen kesto kattaa myöhäisimmän lopun")
+eq(group[1].h:find("bass hit",1,true)~=nil,true,"kamera-iskun hakusana säilyy")
+eq(group[1].h:find("rumble impact",1,true)~=nil,true,"tärähdyksen hakusana säilyy")
+eq(group[1].n:find("ilme:",1,true),nil,"ilme ei tuota vihjettä äänirivin päälle")
 print("Ajoitustestit OK (" .. count .. " tarkistusta)")

@@ -433,3 +433,48 @@ T.lisaaRivit("Koe", 2, {{t=1.5, hahmo="Kettu", ilme="shokki"}})
 `ennen` on tapahtuman järjestysnumero; N+1 lisää loppuun. Poisto ja lisäys säilyttävät muun lähteen ja korjaavat tarvittavan pilkun. Ne tukevat yhtä suoraa `tapahtumat = { {...}, {...} }` -taulukkoa; laskennalliset rivit, sisäkkäiset osiot ja interpoloidut merkkijonot hylätään selityksellä. Lisättävät rivit ovat Lua-taulukoita, eivät lähdetekstiä. Uusi lähde ladataan väliaikaisena moduulina ennen tallennusta. Tämä **suorittaa moduulin** eikä ole pelkkä kääntäjä: käytä vain omia sivuvaikutuksettomia datakohtauksia. Virheessä alkuperäinen Source säilyy; onnistumisteksti kertoo osumamäärän. Se ei korvaa `T.tarkista`:n semanttisia tarkistuksia.
 
 `T.runko({{alku=0,loppu=2,teksti="Hello"}, {alku=2,loppu=2.5,teksti="Oh"}}, {yhdistaLyhyet=true})` ottaa repliikkiajat suoraan. `T.runko("Koe", ajat, opt)` tallentaa rungon Kohtaukset-kansioon. `yhdistaLyhyet=true` jättää alle 1.2 s repliikin edelliseen kuvaan; kommentti ja nimetty merkki säilyvät. Ilman valintaa vanha yksi kamera per merkki -käytös säilyy.
+
+
+## Viimeistely ja raporttien tarkennukset (erä 5)
+
+Kuvatarkastus valitsee päätellyksi kohteeksi yhden keskellä olevan äskettäin aktiivisen hahmon. Ilman aktiivisia hahmoja käytetään näkyvää edellistä kohdetta tai lähintä näkyvää hahmoa. Pääteltyjen kohteiden huomiot ovat **INFO**; anna `kuvakohteet={"Kettu","Aiti"}` saadaksesi molempien varsinaiset varoitukset. Profiili ei enää tuota ilmevaroitusta: kasvot–kamera-pistetulon raja on −0.1. Jatkuvuushavainnot ovat edelleen varoituksia.
+
+Reittitarkistus merkitsee leveysarvion osumat `VARTALO` (torso) tai `KÄSI` (vain ulompi leveys). Tämä on ennakkoarvio; toteutunut kehonosa näkyy `T.tormaysvahti`:ssa. `T.tarkista` varoittaa myös kameraosien 180°-puolenvaihdosta saman liikkeen aikana sekä nopeista poosinvaihdoista. Suhteutetun/liikkuvan kameran ja kaarevan reitin ruutusuunta on tarkistettava kuvasta. Pidä alle 2 s otoksessa enintään yksi käsipoosin vaihto; käytä napakkaa vain isoon reaktioon.
+
+`asetukset.katseNopeus=180` rajoittaa lopullisen kaulakierron muutosta 180 asteeseen kohtaussekunnissa, myös johto- ja idle-kerrosten jälkeen. Ilman valintaa aiempi nopeus säilyy. Saman rivin `kaanny` ja `katse` samaan kohteeseen eivät tuota taakse katsomisen varoitusta käännöksen aikana.
+
+`T.aanilista("Mall")` yhdistää oletuksena 0.1 s sisällä alkavat vihjeet: ensimmäinen aika, viimeisin loppu, kaikki nimet/hakusanat/huomiot. Ikkuna lasketaan ryhmän ensimmäisestä ajasta, ei ketjuttamalla. Ilme ei tee lisävihjettä riville, jolla on ääni tai oma äänivihje. CSV-rakenne ja VEGAS-tuonti säilyvät. `T.aanilista("Mall", {yhdista=false})` säilyttää erilliset vihjerivit.
+
+```lua
+local L = T.rakentaja("Lavaste_Uusi")
+L:teksti(naytto, "12:34", {vari={255,255,255}, fontti="GothamBold", hehku=true})
+-- Valintataulukko: oletuksena kontrastiväri ja PixelsPerStud=150; pikselit= voi muuttaa.
+-- Vanha positional-kutsu säilyttää aiemman 50:n ja värin.
+L:osa("Taivas", Vector3.new(40,22,0.2), CFrame.new(0,11,20), {20,20,30}, nil, {tausta=true})
+T.taustat(false, L.malli) -- piilottaa Tausta=true-osat; true palauttaa tämän T-instanssin muistamat liput
+L:julkisivu("Talo", Vector3.new(0,0,0), {koko=Vector3.new(24,10,20)})
+```
+
+`julkisivu` tekee ohuet ulkoseinät, lattian, katon ja 5.2 nastan kulkuaukon karmeineen. Se ei korjaa vanhan arkiston taloa automaattisesti. Merkitse vanha Taivas-seinä `Tausta=true` ennen piilotusta. `T.taustat` ei poista osia; palautus käyttää saman ladatun Tyokalut-moduulin muistia (tallenna place ennen Edit-muutoksia).
+
+```lua
+{t=0, hahmo="Kettu", poosi="katsoo_puhelinta"},
+{t=1, hahmo="Kettu", reaktio="hiki", reaktiotyyli="sarjakuva2d"},
+{t=3, lumivyory="Lavaste/Kaappi/Irtotavarat", kohde="Aiti", kesto=1.2, kaari=3},
+-- Sama nimettynä kombona:
+{t=3, kombo="lumivyory", osa="Lavaste/Kaappi/Irtotavarat", kohde="Aiti", kesto=1.2},
+```
+
+Puhelinpoosi pitää käden rinnalla ja katseen alaspäin. 2D-tyyli käyttää pään vieressä selkeitä typografisia !/?-merkkejä ja sinisiä vinoviivoja hikipisaran sijaan; aiemmat reaktiot/efektit säilyvät. **Älä lisää reaktioita ilman pyyntöä.** Uusi tyyli vaatii käyttäjän kuva-arvion ennen tuotantokäyttöä.
+
+Lumivyöryn lähde on 1–40 erillisestä esineestä koostuva kansio/malli, ei kaapin runko. Se tekee porrastetut, pyörivät lennot kohteen ympärille ja lattialle jäävän kasan. Lennot ovat ohjattuja ja ilman fysiikkatörmäyksiä; ne voivat kulkea muiden lavasteosien läpi. Valitse avoin lentoreitti ja tarkista kuva. Alkuperäiset piilotetaan; R palauttaa ne ja poistaa kloonit. Kesto koskee yhtä lentoa, viimeinen alkaa 0.04*(N−1) s myöhemmin.
+
+`T.runko(ajat, {elava=true})` lisää yli 1.5 s repliikkikuvaan pienen nyökkäyseleen ja vapautuksen. Se on muokattava ehdotus, ei jokaiselle repliikille sopiva lopullinen ohjaus. Ilman valintaa vanha runko säilyy. `T.ilmetuki("Aiti")` antaa ilmeittäin FaceControls/decal/ei tukea -taulukon; FaceControlsin olemassaolo ei takaa näkyvää ilmettä kaikilla päillä. Tarkistus varoittaa puuttuvasta klassisen pään decal-kartasta; käytä `T.ilmekartta`-apuria hyväksytyillä omilla kuvilla.
+
+```lua
+local osat, kansio = T.rekvisiitta("tietokone", CFrame.new(0,1,0), {nimi="PC"})
+-- osat.Torni ja osat.Monitori ovat erillisiä malleja; kummassakin Kahva-attachment.
+local irrotetut = T.jaaMalli(malli, {"Torni"})
+```
+
+Pohjat: `tietokone`, `kuulokkeet`, `laukku`, `puhelin`, `laatikko`, `pelikonsoli`. Ne ovat nimettyjä Roblox-perusosista tehtyjä pohjia ilman ulkoisia assetteja. `opt.nimi` erottaa kopiot; nimiristiriita ei korvaa vanhaa. `jaaMalli` siirtää valitut suorat lapset sisarusmalleiksi, säilyttää maailman CFramet ja lisää osalle Kahvan. Kohdenimiristiriita tai osien välinen weld/constraint estää jaon ennen siirtoja; irrota liitos tietoisesti ensin.

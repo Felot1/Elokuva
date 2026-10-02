@@ -8,7 +8,8 @@ function M.kentta(s)
 	return s
 end
 
-function M.luo(kohtaus)
+function M.luo(kohtaus, opt)
+	opt=opt or {}
 	local vanha=C.asetukset
 	C.asetukset=kohtaus.asetukset or {}
 	local ok,lista=pcall(C.kaikkiRivit,kohtaus)
@@ -39,7 +40,7 @@ function M.luo(kohtaus)
 		end
 		for _,kentta in ipairs({"reaktio","ilme","ele","efekti"}) do
 			local s=type(ev[kentta])=="string" and V[kentta][ev[kentta]]
-			if s then cue(kentta..": "..ev[kentta],s,ev.kesto) end
+			if s and not (kentta=="ilme" and (ev.aani or ev.aaniVihje)) then cue(kentta..": "..ev[kentta],s,ev.kesto) end
 		end
 		if ev.ravista then cue("ovi / ravistus","door rattle, handle shake",tonumber(ev.ravista) or ev.kesto) end
 		if ev.sammuta then cue("valo pois","light switch off, electrical click",0) end
@@ -86,6 +87,19 @@ function M.luo(kohtaus)
 		end
 	end
 	table.sort(out,function(a,b) return a.t==b.t and a.jarj<b.jarj or a.t<b.t end)
+	if opt.yhdista ~= false then
+		local kooste={}
+		for _,r in ipairs(out) do
+			local ed=kooste[#kooste]
+			if ed and r.t-ed.t<=0.100001 then
+				ed.d=math.max(ed.d,r.t+r.d-ed.t)
+				ed.n=ed.n.." + "..r.n
+				if not ed.h:find(r.h,1,true) then ed.h=ed.h..", "..r.h end
+				if not ed.huomio:find(r.huomio,1,true) then ed.huomio=ed.huomio.." / "..r.huomio end
+			else table.insert(kooste,table.clone(r)) end
+		end
+		out=kooste
+	end
 	local rivit={"aika_s;kesto_s;nimi;hakusana_en;huomio"}
 	for _,r in ipairs(out) do table.insert(rivit,("%.3f;%.3f;%s;%s;%s"):format(r.t,r.d,M.kentta(r.n),M.kentta(r.h),M.kentta(r.huomio))) end
 	return table.concat(rivit,"\n"),out

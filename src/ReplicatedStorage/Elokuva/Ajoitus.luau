@@ -87,6 +87,10 @@ function A.runko(merkit, opt, sanat)
 		else
 		table.insert(out, ("\t\t{ t = %q, kamera = { kohde = %q, rajaus = %q, seuraa = true } },")
 			:format("@" .. r.nimi, opt.hahmo or "Kettu", rajaus))
+		if opt.elava==true and loppu and loppu-r.alku>1.5 then
+			table.insert(out,("\t\t{ t = %q, hahmo = %q, ele = \"nyokkaa\" },"):format("@"..r.nimi.."+0.3",opt.hahmo or "Kettu"))
+			table.insert(out,("\t\t{ t = %q, hahmo = %q, ele = false },"):format("@"..r.nimi.."+1.2",opt.hahmo or "Kettu"))
+		end
 		end
 	end
 	table.insert(out, "\t},\n}\n")
