@@ -42,7 +42,7 @@ function M.aja(C, lista, kasittele, varoita)
 			local s = osuus
 			if a.tyyli == "Quad" then s = 1 - (1 - s)^2
 			elseif a.tyyli == "Sine" then s = math.sin(s * math.pi / 2) end
-			o:PivotTo(a.alku:Lerp(a.loppu, s))
+			o:PivotTo(a.alku:Lerp(a.loppu, s) + Vector3.new(0,4*(a.kaari or 0)*s*(1-s),0))
 			if osuus >= 1 then liikkeet[o] = nil end
 		end
 		for o, a in pairs(nakyvyydet) do
@@ -84,10 +84,16 @@ function M.aja(C, lista, kasittele, varoita)
 				elseif ev.palauta and s.pivot then
 					liikkeet[o] = nil
 					o:PivotTo(s.pivot)
-				elseif (ev.kaanna or ev.liiku) and s.pivot then
+				elseif (ev.kaanna or ev.liiku or ev.paikkaan) and s.pivot then
 					local alku = o:GetPivot()
-					local kesto = ev.kesto or (ev.kaanna and 0.3 or 0)
-					local loppu = ev.kaanna and (alku * CFrame.Angles(0, math.rad(ev.kaanna), 0)) or (alku + ev.liiku)
+					local kesto = ev.kesto or (ev.kaanna and 0.3 or ev.paikkaan and 0.5 or 0)
+					local loppu
+					if ev.paikkaan then
+						local p = C.Lavaste.kohdePaikka(ev.paikkaan)
+						if not p then error("paikkaan: kohdetta ei löydy") end
+						loppu = alku.Rotation+p
+						if type(ev.paikkaan) == "string" then varoita("paikkaan: ennakkotarkistus käyttää kohteen Edit-sijaintia; tarkista liikkuva kohde ajossa") end
+					else loppu = ev.kaanna and (alku * CFrame.Angles(0, math.rad(ev.kaanna), 0)) or (alku + ev.liiku) end
 					if ev.kaanna then
 						for _, h in ipairs(Tormaykset.ovenKaanto(o, ev.kaanna)) do
 							varoita(("t=%.2f kaanna: %s ↔ %s kulmassa %.1f° (tavoite %.1f°)"):format(
@@ -99,7 +105,7 @@ function M.aja(C, lista, kasittele, varoita)
 						varoita(("t=%.2f %s: ennakkotarkistus arvioi %s-liikkeen lineaarisesti"):format(ev.t, tostring(ev.osa), tyyli))
 					end
 					if kesto <= 0 then o:PivotTo(loppu)
-					else liikkeet[o] = { t = ev.t, kesto = kesto, alku = alku, loppu = loppu, tyyli = tyyli } end
+					else liikkeet[o] = { t = ev.t, kesto = kesto, alku = alku, loppu = loppu, tyyli = tyyli, kaari = ev.paikkaan and ev.kaari } end
 				end
 			end
 			if ev.kavele or ev.juokse then

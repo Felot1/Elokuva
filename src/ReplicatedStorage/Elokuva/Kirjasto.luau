@@ -70,6 +70,7 @@ P.kadet_ylos = { oOlka = { 0, 0, 150 }, oKyynar = { 0, 0, 10 }, vOlka = { 0, 0, 
 P.antautuu = { oOlka = { 0, 0, 85 }, oKyynar = { 0, 0, 95 }, vOlka = { 0, 0, -85 }, vKyynar = { 0, 0, -95 } }
 -- Väljät vaihtoehdot: vanhojen kohtausten pooseja ei muuteta ilman rigikohtaista Studio-koetta.
 P.antautuu_valja = { oOlka = { 15, 0, 100 }, oKyynar = { 45, 0, 0 }, vOlka = { 15, 0, -100 }, vKyynar = { 45, 0, 0 } }
+P.kadet_rauhalliset = { oOlka = { 5, 0, 8 }, vOlka = { 5, 0, -8 }, oKyynar = { 12, 0, 0 }, vKyynar = { 12, 0, 0 } }
 P.kadet_levalleen = { oOlka = { 0, 0, 100 }, oKyynar = { 0, 0, 0 }, vOlka = { 0, 0, -100 }, vKyynar = { 0, 0, 0 }, paa = { 10, 0, 0 } }
 P.t_poosi = { koko = true, oOlka = { 0, 0, 90 }, vOlka = { 0, 0, -90 } }
 P.kadet_lanteille = { oKasi = { kohde = "lantio", siirto = V3(1.05, 0.2, -0.1) }, vKasi = { kohde = "lantio", siirto = V3(-1.05, 0.2, -0.1) } }

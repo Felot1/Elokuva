@@ -57,6 +57,15 @@ end
 
 function C.etsiMika(nimi) return C.etsi(nimi) or C.etsiOsa(nimi) end
 
+function C.nimiosumat(nimi)
+	local tulos = {}
+	if type(nimi) ~= "string" or nimi == "kamera" or nimi:find("/",1,true) then return tulos end
+	for _, o in ipairs(workspace.GetDescendants and workspace:GetDescendants() or {}) do
+		if o.Name == nimi then table.insert(tulos,o) end
+	end
+	return tulos
+end
+
 function C.hahmo(nimi)
 	if typeof(nimi) == "Instance" then return nimi end
 	local f = C.kansio("Hahmot")
@@ -826,6 +835,12 @@ function E.tarkista(kohtaus, hiljaa, tarkistettavat)
 		end
 		local function w(teksti)
 			kirjaa(("Tapahtuma #%d: %s"):format(i, teksti), false)
+		end
+		for _, avain in ipairs({"osa","kyltti","katse"}) do
+			local osumat = C.nimiosumat(ev[avain])
+			if #osumat > 1 then
+				w(avain .. " '" .. ev[avain] .. "' löytyy " .. #osumat .. " kertaa; käytä polkua (esim. Lavaste/Huone/Osa)")
+			end
 		end
 		if ev.kombo ~= nil then v("komboa ei voitu laajentaa (tuntematon nimi tai yli 5 sisäkkäistä komboa)") end
 		if ev.osio ~= nil then v("virheellinen osio: tarkista nimi, t, tapahtumat, osion avaimet ja enintään 8 sisäkkäistä osiota") end

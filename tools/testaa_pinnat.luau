@@ -8,7 +8,7 @@ function V.__sub(a, b) return v(a.X-b.X, a.Y-b.Y, a.Z-b.Z) end
 function V.__mul(a, b) return v(a.X*b, a.Y*b, a.Z*b) end
 function V.__div(a, b) return a*(1/b) end
 function V:Abs() return v(math.abs(self.X), math.abs(self.Y), math.abs(self.Z)) end
-local Vector3 = { zero = v(), xAxis = v(1,0,0), yAxis = v(0,1,0), zAxis = v(0,0,1) }
+local Vector3 = { new = v, zero = v(), xAxis = v(1,0,0), yAxis = v(0,1,0), zAxis = v(0,0,1) }
 local F = {}
 F.__index = F
 local function cf(p, kulma)
