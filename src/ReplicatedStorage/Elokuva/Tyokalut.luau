@@ -1,4 +1,4 @@
--- Elokuva.Tyokalut – Edit-tilan apurit (execute_luau / Command Bar). EI käytetä Play-tilassa.
+-- Elokuva.Tyokalut – Edit-apurit; testiajo ja tormaysvahti ajetaan Playn clientissä.
 -- local T = require(game.ReplicatedStorage.Elokuva.Tyokalut)
 --   T.hahmo(nimi, lahde, paikka, katso)   lahde: "Kettu" (ServerStorage.Hahmopohjat) | käyttäjä-id | HumanoidDescription | {ominaisuudet}
 --   T.piste(nimi, paikka, katso) / T.kamera(nimi, paikka, kohde)
@@ -2028,7 +2028,13 @@ end
 
 ---------------------------------------------------------------- kohtaukset
 function T.tuoMerkit(teksti) return T.elokuva().C.Ajoitus.tuoMerkit(teksti) end
-function T.runko(merkit, opt)
+function T.runko(merkit, opt, valinnat)
+	if type(merkit)=="string" then
+		local nimi, ajat = merkit, opt
+		local lahde = T.runko(ajat,valinnat)
+		T.kohtaus(nimi,lahde)
+		return lahde
+	end
 	local C = T.elokuva().C
 	return C.Ajoitus.runko(merkit, opt, C.K.AJOITUSSANAT)
 end
@@ -2043,6 +2049,172 @@ function T.kohtaus(nimi, lahde)
 	end
 	ms.Source = lahde
 	return ms
+end
+
+-- Väliaikaisen moduulin require tarkistaa syntaksin JA suorittaa kohtausmoduulin.
+-- Käytä vain omia datakohtauksia (sama vaatimus kuin T.tarkista:ssa).
+local function kohtausModuuli(nimi)
+	local m=typeof(nimi)=="Instance" and nimi or RS.Kohtaukset:FindFirstChild(nimi)
+	assert(m and m:IsA("ModuleScript"),"Kohtausmoduuli puuttuu: "..tostring(nimi))
+	return m
+end
+local function lataaKopio(ms, lahde)
+	local k=ms:Clone()
+	local ok,tulos=pcall(function()
+		if lahde then k.Source=lahde end
+		k.Parent=ms.Parent
+		return require(k)
+	end)
+	k:Destroy()
+	assert(ok,"Kohtaus ei lataudu; alkuperäinen säilyi: "..tostring(tulos))
+	assert(type(tulos)=="table" and type(tulos.tapahtumat)=="table","Kohtaus tarvitsee tapahtumat-taulukon")
+	return tulos
+end
+local function tallennaMuutos(ms, lahde, maara)
+	if maara==0 then return "0 muutosta; lähde säilyi",0 end
+	lataaKopio(ms,lahde)
+	ms.Source=lahde
+	local viesti=("%s: %d muutosta, lataustesti OK"):format(ms.Name,maara)
+	print(viesti)
+	return viesti,maara
+end
+function T.korvaa(nimi,vanha,uusi)
+	local ms=kohtausModuuli(nimi)
+	local s,n=require(RS.Elokuva.KohtausMuokkaus).korvaa(ms.Source,vanha,uusi)
+	return tallennaMuutos(ms,s,n)
+end
+function T.poistaRivit(nimi,ehto)
+	assert(type(ehto)=="function","poistaRivit: ehto(rivi,numero) palauttaa true")
+	local ms=kohtausModuuli(nimi)
+	local M=require(RS.Elokuva.KohtausMuokkaus)
+	local data=lataaKopio(ms)
+	assert(#M.rivit(ms.Source)==#data.tapahtumat,"Muokkaus vaatii suorat tapahtumarivit")
+	local valitut,n={},0
+	for i,ev in ipairs(data.tapahtumat) do if ehto(ev,i) then valitut[i]=true n+=1 end end
+	return tallennaMuutos(ms,M.poista(ms.Source,valitut),n)
+end
+function T.lisaaRivit(nimi,ennen,rivit)
+	local ms=kohtausModuuli(nimi)
+	local M=require(RS.Elokuva.KohtausMuokkaus)
+	local out={}
+	for _,ev in ipairs(rivit) do
+		assert(type(ev)=="table" and ev.t~=nil,"lisaaRivit: anna lista tapahtumista, joilla on t")
+		table.insert(out,M.arvo(ev)..",\n\t\t")
+	end
+	return tallennaMuutos(ms,M.lisaa(ms.Source,ennen,table.concat(out)),#out)
+end
+
+function T.pisteet()
+	local out,huomiot={},{}
+	local f=workspace:FindFirstChild("Pisteet")
+	for _,p in ipairs(f and f:GetDescendants() or {}) do
+		if not p:IsA("BasePart") then continue end
+		local pohja=T.pistelattia(p.Position)
+		local ero=p.Position.Y-p.Size.Y/2-pohja
+		local r=("%s: Y=%.3f lattia=%.3f ero=%.3f"):format(p.Name,p.Position.Y,pohja,ero)
+		table.insert(out,r)
+		if math.abs(ero)>0.5 then table.insert(huomiot,"VAROITUS: piste "..r) end
+	end
+	table.sort(out)
+	return table.concat(out,"\n"),huomiot
+end
+function T.nimet(nimi)
+	local data=type(nimi)=="table" and nimi or lataaKopio(kohtausModuuli(nimi))
+	local C=T.elokuva().C
+	local out,nahty={},{}
+	for _,x in ipairs(C.kaikkiRivit(data)) do
+		for _,key in ipairs({"osa","kyltti","katse"}) do
+			local n=x.ev[key]
+			if type(n)~="string" or nahty[n] then continue end
+			nahty[n]=true
+			local osumat=C.nimiosumat(n)
+			if #osumat>1 then
+				local polut={} for _,o in ipairs(osumat) do table.insert(polut,o:GetFullName()) end
+				table.sort(polut)
+				table.insert(out,"VAROITUS: "..n..": "..table.concat(polut,", "))
+			end
+		end
+	end
+	return #out>0 and table.concat(out,"\n") or "Nimet: ei epäselviä viitteitä",out
+end
+
+local function testiKonteksti(nimi)
+	local run=game:GetService("RunService")
+	assert(run:IsRunning() and run:IsClient(),"Testiajo ajetaan Playn clientissä (LocalScript/Client Command Bar)")
+	local E=require(RS.Elokuva) -- Sama moottori kuin Ohjaajassa, ei T.elokuva-kloonia.
+	local data=type(nimi)=="table" and nimi or lataaKopio(kohtausModuuli(nimi))
+	local kopio=table.clone(data)
+	kopio.asetukset=table.clone(data.asetukset or {})
+	kopio.asetukset.kuvasarja=false
+	assert(workspace:GetAttribute("ElokuvaKuvasarja")~=true,"Poista kuvasarjatila ennen testiajoa")
+	return E,kopio
+end
+local function odotaTestia(E,id,t)
+	local C,raja=E.C,os.clock()+60
+	while not C.kaynnissa or C.esikelaus or C.aika()<t do
+		assert(C.ajoId==id,"Testiajo keskeytettiin uudella ajolla")
+		assert(os.clock()<raja,"Testiajon 60 s odotusraja: poista muut pysäytykset")
+		C.odota(0.02,true)
+	end
+	C.odota(0.05,true)
+	assert(C.ajoId==id,"Testiajo keskeytettiin")
+end
+local function testikuva(E)
+	local C,out=E.C,{}
+	local function xyz(p) return ("(%.3f, %.3f, %.3f)"):format(p.X,p.Y,p.Z) end
+	table.insert(out,("t=%.3f kamera=%s FOV=%.1f"):format(C.aika(),xyz(C.cam.CFrame.Position),C.cam.FieldOfView))
+	local ohita=ohitettavat() table.insert(ohita,C.cam)
+	local f=workspace:FindFirstChild("Hahmot")
+	for _,m in ipairs(f and f:GetChildren() or {}) do
+		local r,h=m:FindFirstChild("HumanoidRootPart"),m:FindFirstChild("Head")
+		if not r or not h then continue end
+		local kuvassa=C.Kuvatarkastus.paaKuvassa(h,C.cam.CFrame,C.cam.FieldOfView)
+		local este=C.Kamera.nakyvaOsuma(C.cam.CFrame.Position,h.Position-C.cam.CFrame.Position,{m})
+		table.insert(out,("  %s paikka=%s korkeus=%.3f paa9:16=%s nakyvyys=%s"):format(m.Name,xyz(r.Position),r.Position.Y-C.lattia(r.Position),tostring(kuvassa),este and este.Instance:GetFullName() or "vapaa"))
+		local d=C.data(m)
+		for _,osuma in ipairs(Tormaykset.hahmoLavaste(m,ohita,d.istuin and d.istuin.osa or d.valvontaIstuin)) do
+			table.insert(out,"  OSUMA "..m.Name.."."..osuma.a.Name.." ↔ "..osuma.b:GetFullName())
+		end
+	end
+	return table.concat(out,"\n")
+end
+function T.testiajo(nimi,ajat)
+	local E,data=testiKonteksti(nimi)
+	local out={}
+	for _,t in ipairs(ajat) do
+		assert(type(t)=="number" and t>=0 and t<math.huge,"testiajo: ajat ovat äärellisiä sekunteja")
+		local tavoite=math.max(0.01,t)
+		data.asetukset.pysahdy=tavoite
+		E.aja(data,{alku=tavoite})
+		odotaTestia(E,E.C.ajoId,tavoite)
+		table.insert(out,testikuva(E))
+	end
+	local teksti=table.concat(out,"\n") print(teksti) return teksti
+end
+function T.tormaysvahti(nimi,alku,loppu)
+	assert(type(alku)=="number" and type(loppu)=="number" and alku>=0 and loppu>=alku and loppu<math.huge,"tormaysvahti: 0 <= alku <= loppu")
+	local E,data=testiKonteksti(nimi)
+	data.asetukset.tormaysvahti=true
+	data.asetukset.tormaysAlku=alku
+	data.asetukset.pysahdy=math.max(0.01,loppu)
+	E.aja(data,{alku=alku})
+	local id=E.C.ajoId
+	-- Esikelaus vain alkuun; varsinainen mittausväli etenee normaalilla kohtauskellolla.
+	local raja=os.clock()+math.max(60,(loppu-alku)*10+60)
+	while E.C.aika()<data.asetukset.pysahdy do
+		assert(id==E.C.ajoId,"Törmäysvahti keskeytettiin")
+		assert(os.clock()<raja,"Törmäysvahdin odotusraja ylittyi")
+		E.C.odota(0.05,true)
+	end
+	E.C.odota(0.05,true)
+	assert(id==E.C.ajoId,"Törmäysvahti keskeytettiin")
+	local out={}
+	for r in (workspace:GetAttribute("ElokuvaTormaysraportti") or ""):gmatch("[^\n]+") do
+		local t=tonumber(r:match("^t=([%d.]+)"))
+		if t and t>=alku and t<=loppu then table.insert(out,r) end
+	end
+	local teksti=#out>0 and table.concat(out,"\n") or "Törmäysvahti: ei osumia mittausvälillä"
+	print(teksti) return teksti
 end
 
 ---------------------------------------------------------------- kohtauspohjat (käsikirjoitusrakenne valmiina, vaihda repliikit)
@@ -2614,6 +2786,11 @@ function T.tarkista(nimi)
 		for _, viesti in ipairs(string.split(pintaTeksti, "\n")) do table.insert(viestit, viesti) end
 		varoitusMaara += #pinnat
 	end
+	local okPisteet, _, pisteVaroitukset = pcall(T.pisteet)
+	for _, viesti in ipairs(okPisteet and pisteVaroitukset or {"VAROITUS: pisteiden tarkistus epäonnistui"}) do
+		table.insert(viestit,viesti) varoitusMaara+=1
+	end
+	-- Kaksoisnimien kevyt tarkistus on jo E.tarkista:ssa; T.nimet antaa täydet polut.
 	local ok2, varoitukset = pcall(asettelu, E, kohtaus)
 	for _, v in ipairs(ok2 and varoitukset or { "VAROITUS: asettelun tarkistus epäonnistui: " .. tostring(varoitukset) }) do
 		table.insert(viestit, v)

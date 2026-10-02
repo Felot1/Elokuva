@@ -1318,6 +1318,7 @@ local function tormaysvahti()
 	if not C.kaynnissa or C.pysahtynyt then return end
 	if C.asetukset.tormaysvahti ~= true and workspace:GetAttribute("ElokuvaTormaysvahti") ~= true then return end
 	local nyt, id = C.aika(), C.ajoId
+	if nyt < (C.asetukset.tormaysAlku or 0) then return end
 	if nyt - tormaysAika < 0.1 then return end
 	tormaysAika = nyt
 	local f, ohita = C.kansio("Hahmot"), ohitettavat()

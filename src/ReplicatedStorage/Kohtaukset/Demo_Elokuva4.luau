@@ -1,3 +1,5 @@
+-- Testaus: T.testiajo("Demo_Elokuva4", {0.3, 3.3}); T.tormaysvahti("Demo_Elokuva4", 0, 4) clientissä.
+-- Runko: T.runko({{alku=0,loppu=2,teksti="Hello"}}, {yhdistaLyhyet=true})
 -- Demo: Elokuva v4 -ominaisuudet (testikohtaus LastLoop-lavasteella). Toimii myös esimerkkinä uusista komennoista.
 local t = {}
 -- Liike-erä: {t=0,hahmo="Max",kavele="Alku",esteet=true,kadet="rauhallinen",askelNopeus=8},

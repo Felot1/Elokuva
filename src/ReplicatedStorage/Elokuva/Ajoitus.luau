@@ -41,9 +41,20 @@ function A.tuoMerkit(teksti)
 	return merkit, jarjestys
 end
 
+-- Suorat repliikkiajat: {{alku=0,loppu=1,teksti="..."}, ...}.
+function A.repliikkiMerkit(ajat)
+	local merkit = {}
+	for i, r in ipairs(ajat) do
+		assert(type(r)=="table" and A.alku(r) and r.alku>=0 and A.alku(r.loppu) and r.loppu>=r.alku, "runko: virheellinen repliikkiaika #"..i)
+		merkit["Rivi_"..i] = {alku=r.alku,loppu=r.loppu,teksti=r.teksti or "Repliikki "..i}
+	end
+	return merkit
+end
+
 function A.runko(merkit, opt, sanat)
 	assert(type(merkit) == "table", "runko: anna merkkitaulukko")
 	opt, sanat = opt or {}, sanat or {}
+	if #merkit > 0 then merkit = A.repliikkiMerkit(merkit) end
 	local lista = {}
 	for nimi, arvo in pairs(merkit) do
 		assert(type(nimi) == "string" and nimi:match("^[%w_]+$"), "runko: merkin nimessä saa olla kirjaimia, numeroita ja alaviivoja")
@@ -62,15 +73,21 @@ function A.runko(merkit, opt, sanat)
 		table.insert(out, ("\t\t[%q] = %s,"):format(r.nimi, arvo))
 	end
 	table.insert(out, "\t} },\n\ttapahtumat = {")
-	for _, r in ipairs(lista) do
+	for i, r in ipairs(lista) do
 		local sanatRivilla = {}
 		for sana in r.teksti:lower():gmatch("[%w_]+") do sanatRivilla[sana] = true end
 		local rajaus = "puoli"
 		for _, sana in ipairs(sanat.toiminta or {}) do if sanatRivilla[sana] then rajaus = "laaja" break end end
 		for _, sana in ipairs(sanat.tunne or {}) do if sanatRivilla[sana] then rajaus = "lahi" break end end
 		table.insert(out, "\t\t-- " .. r.teksti:gsub("[\r\n]", " "))
+		local loppu = type(r.arvo)=="table" and r.arvo.loppu or (lista[i+1] and lista[i+1].alku)
+		local yhdista = opt.yhdistaLyhyet == true and i>1 and loppu and loppu-r.alku<1.2
+		if yhdista then
+			table.insert(out, "\t\t-- Jatkuu edellisessä kuvassa: @" .. r.nimi)
+		else
 		table.insert(out, ("\t\t{ t = %q, kamera = { kohde = %q, rajaus = %q, seuraa = true } },")
 			:format("@" .. r.nimi, opt.hahmo or "Kettu", rajaus))
+		end
 	end
 	table.insert(out, "\t},\n}\n")
 	return table.concat(out, "\n")
