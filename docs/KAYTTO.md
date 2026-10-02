@@ -384,3 +384,31 @@ Samanaikaiset saman tyypin merkit yhdistetään samaan alkukohtaan: nimet säily
 Repliikeille vie Audacitystä Label-tekstit (alku TAB loppu TAB teksti). Aja samalla tavalla **tools/vegas/Tuo_repliikit.cs**, valitse .txt ja sama alkusiirto. Jokainen aikaväli tulee Regioniksi repliikin tekstillä. Repliikillä pitää olla loppu > alku; pelkälle pistemerkille ei arvata puheen kestoa. Eri alkuhetkillä päällekkäiset repliikit säilyvät erillisinä. Samasta alusta alkavat yhdistetään edellä kuvatusti.
 
 C#-skriptit ajetaan vain VEGASissa. Ne käyttävät ScriptPortal.Vegas-rajapintaa ja .NETin vakiokirjastoja; asennuksia tai ulkoisia paketteja ei tarvita. Parserit ja käännös voidaan testata `powershell -File tools/vegas/testaa.ps1`. Toteutus on käännetty paikallisen VEGAS Pro 23:n DLL:ää vasten; Marker/Region-perusta kuvataan myös [valmistajan API-ohjeessa](https://help.magix-hub.com/video/vegas/22/en/content/topics/external/vegasscriptapi.html). Studio- ja VEGAS-testin tarkat ajat: docs/F_VEGAS_TESTIT.md.
+
+
+## Keho- ja rakentaja-apurit (erä 3)
+
+Uudet liikevalinnat ovat valinnaisia. Vanha kävelyn askelmitta säilyy; `asetukset.askelNopeus = 8` tai rivin `askelNopeus = 8` sovittaa animaation toteutuneeseen nopeuteen / 8. Kävely yli 10 nastaa/s varoittaa tarkistuksessa. Animaatio käynnistetään ennen paikan muuttamista.
+
+```lua
+{ t = 0, hahmo = "Kettu", kavele = "Ovi", esteet = true, kadet = "rauhallinen", askelNopeus = 8 },
+{ t = 2, hahmo = "Kettu", pitele = "Rekvisiitta/Torni", asento = "vyotaro", kasi = "auto" },
+{ t = 3, hahmo = "Kettu", irrota = true, pudota = true },
+{ t = 4, osa = "Rekvisiitta/Torni", paikkaan = "Kettu.Kasi", kaari = 2, kesto = 0.8 },
+```
+
+`esteet=true` pakottaa saman reitinhaun myös asetuksella `reitinhaku=false`. `T.reitti(alku, loppu, {hahmo="Kettu"})` palauttaa reittipisteet ja tekstiraportin; tarkista ehdotus lavasteessa. `kadet="rauhallinen"` pitää käsivarsissa hillityn poosin ja vapauttaa sen liikkeen jälkeen; se ei vaihda hahmon animaatioassetia.
+
+`pitele.asento` on `vyotaro`, `kainalo` tai `olka`: vartaloon suhteutettu kantopaikka. `kasi="auto"` valitsee aloitushetkellä kamerasta kauemman käden. Isolle esineelle ei voida taata vapaita kasvoja: tarkista kuvaraportti. `pudota=true` irrotuksessa tekee fysiikkakloonin ja piilottaa alkuperäisen; R palauttaa alkuperäisen. Tavallinen `irrota` säilyy paikalleen jättävänä ja varoittaa leijumisesta.
+
+`paikkaan` on absoluuttinen Vector3, CFrame, osapolku tai `Kettu.RightHand` / `Kettu.Kasi`. String-kohdetta seurataan liikkeen ajan. `kaari` on lisänousu nastoina kaaren keskellä; vanha `liiku` pysyy suhteellisena. Edit-reittitarkistus arvioi liikkuvan kohteen Edit-paikasta ja kertoo rajoituksen.
+
+`T.piste` ohittaa Piilossa-, näkymättömät, CanCollide=false- ja Sotku/Rekvisiitta-osat lattiakorkeudessa. Anna erikseen `lattiaY`, jos tarvitset poikkeavan tason. Paljas toistuva osa-/kyltti-/katsenimi varoittaa; käytä yksilöllistä nimeä tai slash-polkua kuten `Lavaste/Sotku/Tyyny`.
+
+`T.arkistoi("Video")` siirtää kaikki workspace-tason Lavaste-alkuiset kansiot/mallit sekä tavalliset arkistoryhmät. `T.palautaArkistosta("Video")` palauttaa myös käsin arkistoidut lapset. Kohteen nimiristiriita keskeyttää ennen ensimmäistä siirtoa. Valikoiva palautus:
+
+```lua
+T.palautaArkistosta("Video", {lavasteet={"Lavaste_Piha"}, hahmot={"Kettu"}})
+```
+
+Muut valinnat: `pisteet`, `kamerat`, `rekvisiitta` (ryhmän lasten nimet). Valitsemattomat jäävät arkistoon; arkisto poistetaan vain tyhjänä. Olemassa oleva ei-tyhjä kohde ei korvaudu. Studio-testit: `docs/ERA3_KEHO_TESTIT.md`.

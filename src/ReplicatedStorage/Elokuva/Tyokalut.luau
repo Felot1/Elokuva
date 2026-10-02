@@ -126,6 +126,19 @@ local function v3(p)
 end
 T.v3 = v3
 
+-- Pisteiden alusta: näkyvä törmäävä lavaste, ei piilotettu/irtorekvisiitta.
+function T.pistelattia(pos)
+	local ohita = ohitettavat()
+	for _, p in ipairs(workspace:GetDescendants()) do
+		if p:IsA("BasePart") and not Tormaykset.nakyva(p,true) then table.insert(ohita,p) end
+		if p.Name == "Sotku" or p.Name == "Rekvisiitta" then table.insert(ohita,p) end
+	end
+	local params = RaycastParams.new()
+	params.FilterType, params.FilterDescendantsInstances, params.RespectCanCollide = Enum.RaycastFilterType.Exclude,ohita,true
+	local r = workspace:Raycast(pos+Vector3.new(0,3,0),Vector3.new(0,-200,0),params)
+	return r and r.Position.Y or 0
+end
+
 -- katsekohde kameralle: hahmolle pää, pisteelle +2.5
 local function kohdePiste(k)
 	if typeof(k) == "Vector3" then return k end
@@ -169,11 +182,12 @@ function T.piste(nimi, paikka, katso, lattiaY)
 	p.Color = Color3.fromRGB(255, 220, 0)
 	p.Transparency = 0.3
 	local q = v3(paikka)
-	local y = (lattiaY or T.lattia(q)) + 0.1
+	local y = (lattiaY or T.pistelattia(q)) + 0.1
 	local pos = Vector3.new(q.X, y, q.Z)
 	local k = katso and v3(katso)
 	p.CFrame = (k and (Vector3.new(k.X, y, k.Z) - pos).Magnitude > 0.01) and CFrame.lookAt(pos, Vector3.new(k.X, y, k.Z)) or CFrame.new(pos)
 	p.Parent = f
+	if lattiaY and lattiaY-T.pistelattia(q) > 0.5 then warn("Piste " .. nimi .. ": annettu korkeus on yli 0.5 nastaa alustan yläpuolella") end
 	return p
 end
 
@@ -223,6 +237,25 @@ function T.kameraKehys(nimi, kohteet, opt)
 	local raportti = table.concat(rivit,"\n")
 	print(raportti)
 	return k, raportti
+end
+
+function T.reitti(alku, loppu, opt)
+	opt = opt or {}
+	local C = T.elokuva().C
+	local m = assert(C.hahmo(opt.hahmo or "Kettu"), "reitti: anna opt.hahmo tai lisää Kettu")
+	local r = C.juuri(m)
+	local _, jalat = C.hahmonMitat(m)
+	local p = v3(alku)
+	local lattia = C.lattia(p) or jalat
+	local lahto = Vector3.new(p.X,lattia+r.Position.Y-jalat,p.Z)
+	local viestit = {}
+	local ev = {esteet=true,kaaret=opt.kaaret,lahelle=opt.lahelle}
+	local polku = C.Keho.suunnitteleReitti(m,loppu,ev,1,1,{alku=lahto,jalat=lattia,
+		virhe=function(osa) table.insert(viestit,"VAROITUS: polkua ei löytynyt ohi osan " .. osa:GetFullName()) end})
+	for i,q in ipairs(polku) do table.insert(viestit,("P%d = Vector3.new(%.3f, %.3f, %.3f)"):format(i,q.X,q.Y,q.Z)) end
+	local raportti = table.concat(viestit,"\n")
+	print(raportti)
+	return polku,raportti
 end
 
 -- hahmo lattialle; lahde: pohjan nimi (ServerStorage.Hahmopohjat tai Hahmot), käyttäjä-id, HumanoidDescription tai ominaisuustaulukko
@@ -2719,32 +2752,56 @@ function T.arkistoi(nimi)
 	kohde = Instance.new("Folder")
 	kohde.Name = "Video_" .. nimi
 	kohde.Parent = SS
-	for _, n in ipairs(ARKISTOITAVAT) do
-		local o = workspace:FindFirstChild(n)
-		if o then o.Parent = kohde end
+	for _, o in ipairs(workspace:GetChildren()) do
+		if o.Name:match("^Lavaste") or table.find(ARKISTOITAVAT,o.Name) then o.Parent = kohde end
 	end
 	for _, n in ipairs({ "Pisteet", "Kamerat", "Hahmot" }) do kansio(n) end
 	return kohde
 end
 
-function T.palautaArkistosta(nimi)
+function T.palautaArkistosta(nimi, opt)
 	local lahde = SS:FindFirstChild("Video_" .. nimi)
 	if not lahde then error("ServerStorage.Video_" .. nimi .. " puuttuu") end
-	for _, n in ipairs(ARKISTOITAVAT) do
-		local nyk = workspace:FindFirstChild(n)
-		if nyk and #nyk:GetChildren() > 0 and lahde:FindFirstChild(n) then
-			error("workspace." .. n .. " ei ole tyhjä – arkistoi nykyinen ensin")
+	local siirrot, korvattavat = {}, {}
+	local function lisaa(o, kohde, ryhma)
+		local nyk = kohde and kohde:FindFirstChild(o.Name)
+		if nyk then
+			if not ryhma and nyk:IsA("Folder") and #nyk:GetChildren() == 0 then
+				table.insert(korvattavat,nyk)
+			else error("palautus: " .. nyk:GetFullName() .. " on jo olemassa; mitään ei siirretty") end
 		end
+		table.insert(siirrot,{osa=o,kohde=kohde,ryhma=ryhma})
 	end
-	for _, n in ipairs(ARKISTOITAVAT) do
-		local o = lahde:FindFirstChild(n)
-		if o then
-			local nyk = workspace:FindFirstChild(n)
-			if nyk then nyk:Destroy() end
-			o.Parent = workspace
+	if opt then
+		for avain in pairs(opt) do
+			assert(({lavasteet=true,hahmot=true,pisteet=true,kamerat=true,rekvisiitta=true})[avain], "palautus: tuntematon valinta " .. tostring(avain))
 		end
+		local mukana = {}
+		for _, nimiL in ipairs(opt.lavasteet or {}) do
+			local o = lahde:FindFirstChild(nimiL)
+			assert(o and o.Name:match("^Lavaste"), "palautus: lavaste puuttuu arkistosta: " .. nimiL)
+			if not mukana[o] then lisaa(o,workspace) mukana[o]=true end
+		end
+		for _, pari in ipairs({{"hahmot","Hahmot"},{"pisteet","Pisteet"},{"kamerat","Kamerat"},{"rekvisiitta","Rekvisiitta"}}) do
+			local f = lahde:FindFirstChild(pari[2])
+			local kohde = workspace:FindFirstChild(pari[2])
+			for _, n in ipairs(opt[pari[1]] or {}) do
+				local o = f and f:FindFirstChild(n)
+				assert(o, "palautus: " .. pari[2] .. "/" .. n .. " puuttuu arkistosta")
+				if not mukana[o] then lisaa(o,kohde,pari[2]) mukana[o]=true end
+			end
+		end
+	else
+		-- Myös arkistoon käsin siirretyt tuntemattomat lapset säilyvät.
+		for _, o in ipairs(lahde:GetChildren()) do lisaa(o,workspace) end
 	end
-	lahde:Destroy()
+	for _, o in ipairs(korvattavat) do o:Destroy() end
+	for _, s in ipairs(siirrot) do
+		s.osa.Parent = s.kohde or kansio(s.ryhma)
+		print("Palautettu " .. s.osa:GetFullName())
+	end
+	if #lahde:GetChildren() == 0 then lahde:Destroy() end
+	return #siirrot
 end
 
 ---------------------------------------------------------------- poosien esikatselu (Edit-tila)

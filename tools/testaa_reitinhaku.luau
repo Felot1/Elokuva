@@ -115,6 +115,7 @@ eq(#messages,1,"ilman reitinhakua suora osuma varoittaa")
 C.asetukset.reitinhaku=false
 eq(#inspect(ev),1,"asetusten false ohittaa reitinhaun")
 eq(#requests,calls,"ei palvelukutsua asetusten ollessa false")
+eq(#inspect({t=6,hahmo="Kettu",kavele="Loppu",esteet=true}),0,"esteet=true ottaa reitinhaun käyttöön asetuksen false yli")
 C.asetukset.reitinhaku=true
 eq(#inspect({t=6,hahmo="Kettu",kavele="Loppu2"},{{ev={t=0,hahmo="Kettu",siirra="Alku2"}}}),0,
 	"ennakkoarvio aloittaa aiemman siirron kohdalta")

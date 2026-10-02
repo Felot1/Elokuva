@@ -1,5 +1,9 @@
 -- Demo: Elokuva v4 -ominaisuudet (testikohtaus LastLoop-lavasteella). Toimii myös esimerkkinä uusista komennoista.
 local t = {}
+-- Liike-erä: {t=0,hahmo="Max",kavele="Alku",esteet=true,kadet="rauhallinen",askelNopeus=8},
+-- {t=2,hahmo="Max",pitele="Lavaste/Laatikko",asento="vyotaro",kasi="auto"},
+-- {t=3,hahmo="Max",irrota=true,pudota=true},
+-- {t=4,osa="Lavaste/Laatikko",paikkaan="Max.Kasi",kaari=2,kesto=1},
 -- Kameraerä: {t=0,kamera={kohde="Max",rajaus="lahi",kehys=true,marginaali=0.1}},
 -- Edit: T.kameraKehys("K_Kaksi", {"Max","Commuter"}, {fov=70})
 -- Pinnat ja törmäykset (Edit): T.tarkistaPinnat(); T.esikatselePoosit("Max", {"antautuu_valja", "kadet_poskien_viereen"})

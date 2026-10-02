@@ -56,6 +56,7 @@ local function pysayta(m)
 	local d = C.data(m)
 	C.peru(d.asentoTw)
 	d.asentoTw = nil
+	if d.liike and d.liike.kasiPoosi and C.Ilmaisu and C.Ilmaisu.poosiNimi(m) == d.liike.kasiPoosi then C.Ilmaisu.vapauta(m,0.25) end
 	d.liike = nil
 	d.liikeNopeus = 0
 	d.vierella = nil
@@ -180,7 +181,7 @@ function M.tarkistaReitit(lista, varoita)
 				continue
 			end
 			local y=C.lattia(prev+Vector3.new(0,2,0),ohitettavat()) or jalat
-			local kaytaHakua=C.asetukset.reitinhaku ~= false and ev.reitinhaku ~= false
+			local kaytaHakua=ev.esteet == true or (C.asetukset.reitinhaku ~= false and ev.reitinhaku ~= false)
 			local ilmoitetut={}
 			local function havainto(osa,a,b,eiPolkua)
 				if ilmoitetut[osa] then return end
@@ -199,8 +200,11 @@ function M.tarkistaReitit(lista, varoita)
 					or (kaytaHakua and "reitinhaun polku" or "suora reitti").." leikkaa hahmon leveydellä osan "
 				varoita(("t=%.2f %s: %s%s%s"):format(ev.t or 0,m.Name,syy,osa:GetFullName(),ohje))
 			end
-			local polku=M.suunnitteleReitti(m,kohde,ev,i,#hahmot,{alku=prev,jalat=y,
+			local polku, matka=M.suunnitteleReitti(m,kohde,ev,i,#hahmot,{alku=prev,jalat=y,
 				virhe=function(osa,a,b) havainto(osa,a,b,true) end})
+			if ev.kavele and ((ev.kesto and matka/math.max(ev.kesto,0.001)) or ev.nopeus or 8) > 10 then
+				varoita(("t=%.2f %s: kävely vaatii yli 10 nastaa/s; pidennä kestoa tai käytä juokse"):format(ev.t,m.Name))
+			end
 			for _,p in ipairs(polku) do
 				local osa=este(prev,p,y,params,leveys)
 				if osa then havainto(osa,prev,p,false) end
@@ -253,7 +257,7 @@ function M.suunnitteleReitti(m,kohteet,ev,i,n,opt)
 	local alku=opt.alku or C.juuri(m).Position
 	local lista,matka,y=reitti(m,kohteet,ev,i,n,alku)
 	if matka<0.05 then return lista,matka,y end
-	if C.asetukset.reitinhaku ~= false and ev.reitinhaku ~= false then lista=kierra(m,lista,y,opt) end
+	if ev.esteet == true or (C.asetukset.reitinhaku ~= false and ev.reitinhaku ~= false) then lista=kierra(m,lista,y,opt) end
 	-- Liikkeen mahdollinen kaarisovitus kuuluu myös tarkistettavaan lopulliseen polkuun.
 	if M.reitinKaaret then lista=M.reitinKaaret(m,lista,ev,alku,opt.jalat) end
 	matka=0
@@ -320,12 +324,15 @@ local function liiku(m, kohteet, perusnopeus, ev, animNimi, i, n, valmis)
 	local d = C.data(m)
 	pysayta(m)
 	local h=C.hahmonMitat(m)
-	local jako = ev.askelNopeus or ((animNimi == "juoksu" and 16 or 10)*math.clamp(h/5.5,0.4,3))
+	local jako = ev.askelNopeus or C.asetukset.askelNopeus or ((animNimi == "juoksu" and 16 or 10)*math.clamp(h/5.5,0.4,3))
 	local animKerroin = nop / jako
 	local t = C.soita(m, ev.animaatio or animNimi, true, animKerroin, Enum.AnimationPriority.Movement)
 	d.kavelyAnim = t
 	if kt and C.Ilmaisu then C.Ilmaisu.poosi(m, kt[1], 0.3, "Sine") end
+	local kasiPoosi = ev.kadet == "rauhallinen" and "kadet_rauhalliset" or nil
+	if kasiPoosi and C.Ilmaisu then C.Ilmaisu.poosi(m,kasiPoosi,0.2,"Sine") end
 	d.liike = { pisteet = lista, i = 1, nop = nop, y = y, anim = t, maasto = ev.maasto, alku = C.aika(), tyyliPoosi = kt and kt[1],
+		kasiPoosi=kasiPoosi,
 		jako=jako,matka=matka,kesto=ev.kesto,kuljettu=0,animNop=animKerroin,
 		pehmea = C.asetukset.pehmeakavely ~= false and ev.pehmea ~= false, valmis = valmis }
 end
@@ -397,6 +404,7 @@ local function paivitaLiikkeet(dts)
 					d.liikeNopeus=0
 					d.liike = nil
 					if L.tyyliPoosi and C.Ilmaisu and C.Ilmaisu.poosiNimi(m) == L.tyyliPoosi then C.Ilmaisu.vapauta(m, 0.35) end
+					if L.kasiPoosi and C.Ilmaisu and C.Ilmaisu.poosiNimi(m) == L.kasiPoosi then C.Ilmaisu.vapauta(m,0.25) end
 					if L.anim then L.anim:Stop(0.25) end
 					if d.kavelyAnim == L.anim then d.kavelyAnim = nil end
 					if L.valmis then task.spawn(L.valmis) end
@@ -1039,6 +1047,10 @@ local function pitele(m, ev)
 	if not (o and o:IsA("PVInstance")) then error("pitele: '" .. tostring(ev.pitele) .. "' ei löydy") end
 	if C.Lavaste then C.Lavaste.snap(o) C.Lavaste.nakyvyys(o, true) end
 	local vasen = ev.kasi == "vasen"
+	if ev.kasi == "auto" then
+		local r = C.juuri(m)
+		vasen = (C.cam.CFrame.Position-r.Position):Dot(r.CFrame.RightVector) >= 0
+	end
 	local kasi = m:FindFirstChild(vasen and "LeftHand" or "RightHand") or m:FindFirstChild(vasen and "Left Arm" or "Right Arm")
 	local grip = kasi and kasi:FindFirstChild(vasen and "LeftGripAttachment" or "RightGripAttachment")
 	if not grip then error("pitele: kädestä puuttuu GripAttachment") end
@@ -1046,7 +1058,11 @@ local function pitele(m, ev)
 	local kahva = o:FindFirstChild("Kahva", true)
 	if kahva and kahva:IsA("Attachment") then offset = kahva.WorldCFrame:ToObjectSpace(o:GetPivot()) end
 	if typeof(ev.siirto) == "CFrame" then offset = ev.siirto * offset end
-	pitelyt[o] = { grip = grip, offset = offset, m = m }
+	local sivu = vasen and -1 or 1
+	local asennot = { vyotaro=Vector3.new(sivu*1.3,-0.5,-0.7), kainalo=Vector3.new(sivu*1.5,0.6,0), olka=Vector3.new(sivu*1.3,1.4,0) }
+	local asento = ev.asento and asennot[ev.asento]
+	if ev.asento and not asento then error("pitele.asento: vyotaro, kainalo tai olka") end
+	pitelyt[o] = { grip = grip, offset = offset, m = m, vartalo = asento and CFrame.new(asento) }
 	if C.Kuvatarkastus then C.Kuvatarkastus.nostettu(o) end
 end
 
@@ -1112,7 +1128,20 @@ local function irrota(m, ev)
 				end
 			end
 			pitelyt[o] = nil
-			if C.Kuvatarkastus then C.Kuvatarkastus.irrotettu(o,ev) end
+			if ev.pudota and not ev.piilota then
+				local k = M.fysiikkaKlooni(o)
+				if C.Lavaste then C.Lavaste.nakyvyys(o,false) end
+				if C.Kuvatarkastus then C.Kuvatarkastus.irrotettu(k,ev) end
+			else
+				if C.Kuvatarkastus then C.Kuvatarkastus.irrotettu(o,ev) end
+				if not ev.piilota then
+					local cf, koko
+					if o:IsA("BasePart") then cf,koko=o.CFrame,o.Size else cf,koko=o:GetBoundingBox() end
+					local ala = cf.Position.Y - (math.abs(cf.RightVector.Y)*koko.X+math.abs(cf.UpVector.Y)*koko.Y+math.abs(cf.LookVector.Y)*koko.Z)/2
+					local y = C.lattia(cf.Position,{m,o})
+					if y and ala-y > 0.5 then warn(("Elokuva VAROITUS t=%.2f: irrotettu %s leijuu %.2f nastaa; käytä pudota=true"):format(C.aika(),o.Name,ala-y)) end
+				end
+			end
 		end
 	end
 end
@@ -1428,7 +1457,10 @@ function M.init(c)
 	C.kun("jalkisim", function()
 		for o, p in pairs(pitelyt) do
 			if o.Parent and p.grip.Parent then
-				if p.pysty then
+				if p.vartalo then
+					local r = C.juuri(p.m)
+					if r then o:PivotTo(r.CFrame*p.vartalo*p.offset) end
+				elseif p.pysty then
 					local r = C.juuri(p.m)
 					o:PivotTo(CFrame.new(p.grip.WorldPosition) * (r and r.CFrame.Rotation or CFrame.identity) * p.offset)
 				elseif p.kasiOsa then
@@ -1514,7 +1546,7 @@ function M.init(c)
 	end)
 
 	M.hyppaa=hyppaa
-	C.parametrit({ "kaaret", "askelNopeus", "nopeus", "kesto", "looppi", "animnopeus", "animaatio", "lahelle", "hajonta", "maasto", "reitinhaku", "pehmea", "kavelytyyli", "taso", "kohde", "asento",
+	C.parametrit({ "esteet", "kadet", "kaaret", "askelNopeus", "nopeus", "kesto", "looppi", "animnopeus", "animaatio", "lahelle", "hajonta", "maasto", "reitinhaku", "pehmea", "kavelytyyli", "taso", "kohde", "asento",
 		"poly", "isku", "voima", "paikalleen", "kasi", "siirto", "esine", "lapinakyvyys", "valahdys", "maara", "sade", "muoto", "vali",
 		"kohti", "siemen", "piilotapohja", "hajontakulma", "tyyli", "vari", "paikka", "tauko" })
 
@@ -1558,6 +1590,9 @@ function M.init(c)
 	C.rekisteroi("joukko", joukko)
 
 	C.tarkistaja(function(ev, v)
+		if ev.askelNopeus ~= nil and (type(ev.askelNopeus) ~= "number" or ev.askelNopeus <= 0) then v("askelNopeus: positiivinen luku") end
+		if ev.kadet ~= nil and ev.kadet ~= "rauhallinen" then v("kadet: rauhallinen") end
+		if ev.pitele and ev.asento and not ({vyotaro=true,kainalo=true,olka=true})[ev.asento] then v("pitele.asento: vyotaro, kainalo tai olka") end
 		if ev.hahmo == nil then
 			if ev.joukko and not C.hahmo(ev.joukko) then v("joukko: pohjahahmoa '" .. tostring(ev.joukko) .. "' ei löydy") end
 			return

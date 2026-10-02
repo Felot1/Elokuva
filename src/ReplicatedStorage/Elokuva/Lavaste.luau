@@ -7,6 +7,16 @@ local osaSnap = {}
 local pyorijat = {}
 local osaTweenit = {}
 
+function M.kohdePaikka(kohde)
+	if typeof(kohde) == "Vector3" then return kohde end
+	if typeof(kohde) == "CFrame" then return kohde.Position end
+	local n = type(kohde) == "string" and (kohde:gsub("%.","/"):gsub("/Kasi$","/RightHand")) or kohde
+	local o = C.etsiOsa(n)
+	if o and o:IsA("Attachment") then return o.WorldPosition end
+	if o and o:IsA("PVInstance") then return o:GetPivot().Position end
+	return nil
+end
+
 local function kaikki(o)
 	local t = o:GetDescendants()
 	table.insert(t, o)
@@ -125,6 +135,16 @@ local function osaTapahtuma(ev, id)
 		else
 			tw(o, function(v) o:ScaleTo(v) end, o:GetScale(), s.skaala * ev.skaala, ev.kesto or 0.01, "Sine")
 		end
+	elseif ev.paikkaan then
+		local alku = o:GetPivot()
+		if not M.kohdePaikka(ev.paikkaan) then error("paikkaan: kohdetta ei löydy: " .. tostring(ev.paikkaan)) end
+		tw(o, function(s)
+			if id ~= C.ajoId or not o.Parent then return end
+			local kohde = M.kohdePaikka(ev.paikkaan)
+			if not kohde then return end
+			local pos = alku.Position:Lerp(kohde,s) + Vector3.new(0,4*(ev.kaari or 0)*s*(1-s),0)
+			o:PivotTo(alku.Rotation+pos)
+		end,0,1,ev.kesto or 0.5,ev.tyyli or "Sine")
 	elseif ev.liiku then
 		local kohde = o:GetPivot() + ev.liiku
 		if ev.kesto and ev.kesto > 0 then
@@ -234,13 +254,15 @@ function M.init(c)
 		end
 	end)
 
-	C.parametrit({ "nayta", "piilota", "palauta", "vari", "kesto", "kierra", "akseli", "skaala", "looppi", "liiku", "kaanna", "ravista",
+	C.parametrit({ "paikkaan", "kaari", "nayta", "piilota", "palauta", "vari", "kesto", "kierra", "akseli", "skaala", "looppi", "liiku", "kaanna", "ravista",
 		"teksti", "valkkyy", "sammuta", "sytyta", "pudota", "heita", "voima", "tyyli" })
 	C.rekisteroi("osa", osaTapahtuma, { prio = 5 })
 	C.rekisteroi("kyltti", kylttiTapahtuma, { prio = 5 })
 	C.rekisteroi("valot", valoTapahtuma, { prio = 5 })
 
 	C.tarkistaja(function(ev, v)
+		if ev.paikkaan ~= nil and not M.kohdePaikka(ev.paikkaan) then v("paikkaan: kohdetta ei löydy") end
+		if ev.kaari ~= nil and type(ev.kaari) ~= "number" then v("kaari: anna korkeus numerona") end
 		for _, kentta in ipairs({ "osa", "kyltti", "valot" }) do
 			if ev[kentta] and not C.etsiOsa(ev[kentta]) then v(kentta .. ": '" .. tostring(ev[kentta]) .. "' ei löydy lavasteesta") end
 		end
