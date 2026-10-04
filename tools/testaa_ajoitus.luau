@@ -341,7 +341,7 @@ eq(C.esikelaus,false,"ennen esikelauskohdetta pysäytetty ajo ei jää ikuiseen 
 eq(type(C.esikelausVirhe),"string","iteraatioraja ilmoittaa syyn")
 -- t=0 näkyy jo ennen ensimmäistä renderiä ja siirto tehdään ennen istumista.
 table.clear(calls)
-E.aja({asetukset={aloitaMustasta=false},tapahtumat={
+E.aja({asetukset={aloitaMustasta=false,alkukuva=true},tapahtumat={
  {t=0,hahmo="Kettu",poosi="istuu"}, {t=0,hahmo="Kettu",siirra="P1"},
 }})
 eq(calls[#calls-1],"siirra:P1","alkukuva siirtää ensin")
@@ -349,6 +349,42 @@ eq(calls[#calls],"poosi:istuu","alkukuva istuu siirron jälkeen")
 local ennen=occurrences("siirra:P1")
 signals.render(0.01)
 eq(occurrences("siirra:P1"),ennen,"ensimmäinen render ei vapauta istumista siirrolla")
+-- #97: aito E.aja, juurivarasto ja sovitus tässä testituplia.
+-- Valmistelukaan ei saa saada edellisen ajon lopputilaa eikä kirjoittaa varastoa uudelleen.
+local alut, juuri, sovituksia, palautuksia, loppu = nil, 120, 0, 0, false
+modules.Keho.tallennaAlut=function() if not alut then alut=juuri end end
+modules.Keho.palautaAlut=function() juuri=alut palautuksia+=1 end
+C.kun("valmistele",function() if not loppu then eq(juuri,120,"valmistelu näkee absoluuttisen alkujuuren") end end)
+C.kun("palauta",function() if not loppu then juuri=-999 end end) -- myös skaalauksen purun jälkeen palautetaan
+C.kun("rivi",function(ev)
+ if loppu then return end
+ if ev.siirra then juuri=juuri+3 end
+ if ev.poosi then juuri=juuri-0.49 sovituksia+=1 end
+end)
+local koe={asetukset={aloitaMustasta=false,alkukuva=true},tapahtumat={
+ {t=0,hahmo="Kettu",poosi="istuu"},{t=0,hahmo="Kettu",siirra="P1"},
+}}
+local vertailu
+for _,pysahdy in ipairs({0,0.5,10,22}) do
+ if pysahdy>0 then signals.render(pysahdy) C.jaadyta() juuri=1000+pysahdy end
+ local ennenSovitus=sovituksia
+ E.aja(koe)
+ eq(alut,120,"alkuvarasto ei muutu uudelleenkäynnistyksessä")
+ eq(sovituksia-ennenSovitus,1,"alkupoosi ja sovitus ajetaan vain kerran")
+ signals.render(0.5)
+ vertailu=vertailu or juuri
+ eq(juuri,vertailu,"0.5 s juuri sama pysäytyskohdasta "..pysahdy)
+ eq(sovituksia-ennenSovitus,1,"ensimmäinen render ei sovita uudelleen")
+end
+eq(palautuksia,4,"jokaisessa ajossa yksi lopullinen absoluuttinen palautus")
+koe.asetukset.alkukuva=nil
+local ennenSovitus=sovituksia
+E.aja(koe)
+eq(sovituksia,ennenSovitus,"vanha kohtaus ei aja alkurivejä valmistelussa")
+signals.render(0.5)
+eq(sovituksia,ennenSovitus+1,"vanha kohtaus ajaa alkurivit alkuperäisellä aikajanalla")
+loppu=true
+modules.Keho.tallennaAlut=nil modules.Keho.palautaAlut=nil
 local talteen=C.kelloTila()
 C.asetaSkaala(0.25) C.jaadyta()
 C.palautaKello(talteen)

@@ -19,7 +19,7 @@ local ok,virhe=xpcall(function()
 			repeat R.Heartbeat:Wait() until C.aika()>=1.6 or os.clock()>deadline
 			assert(C.aika()>=1.6,"Vanha ajo ei edennyt 1,6 s:iin")
 			local id=C.ajoId
-			local token=game:GetService("HttpService"):GenerateGUID(false)
+			local token=("pysaytys96:%d:%.9f"):format(n,os.clock())
 			if ensin then workspace:SetAttribute("ElokuvaPysahdy",0.7) end
 			workspace:SetAttribute("ElokuvaUudelleen",token)
 			if not ensin then workspace:SetAttribute("ElokuvaPysahdy",0.7) end

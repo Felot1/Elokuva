@@ -593,7 +593,7 @@ function M.elo(as, ev)
 	if ev and ev.drift ~= nil then return ev.drift == false and 0 or ev.drift end
 	if type(as.kameraElo) == "number" and as.kameraElo == as.kameraElo then return math.clamp(as.kameraElo, 0, 1) end
 	if as.elavakamera ~= nil then return as.elavakamera == false and 0 or (type(as.elavakamera) == "number" and as.elavakamera or 0.35) end
-	return 0.35
+	return 0
 end
 
 function M.kameraAvaimet(ev)
@@ -710,6 +710,7 @@ local function leikkaus(ev)
 	S.viimeLeikkaus = C.aika()
 	S.liikkumaton = nil
 	S.elo = M.elo(C.asetukset, ev)
+	S.uusiElo = ev.drift ~= nil or C.asetukset.kameraElo ~= nil
 	S.otosKesto = math.huge
 	for _, x in ipairs(S.rivit or {}) do
 		if C.onKameranvaihto(x.ev) and x.ev.t > S.viimeLeikkaus then S.otosKesto = math.min(S.otosKesto, x.ev.t - S.viimeLeikkaus) end
@@ -724,7 +725,7 @@ local function leikkaus(ev)
 	S.fokus = nil
 	S.kameraosa = type(k) == "string" and k or nil
 	S.paikkaVaroitus = nil
-	S.turvaKohde = type(k) == "table" and (k.kohde or k.pov or k.yli) or ev.kuvakohteet or ev.seuraa or ev.kiertaa or ev.katso
+	S.turvaKohde = type(k) == "table" and (k.kohde or k.pov or k.yli) or (C.asetukset.kameraTurva == true and ev.kuvakohteet) or ev.seuraa or ev.kiertaa or ev.katso
 	palautaPov()
 	if type(k) == "string" then
 		local kf = C.kansio("Kamerat")
@@ -818,7 +819,7 @@ local function leikkaus(ev)
 		asetaMoodi(function()
 			local r = C.juuri(m)
 			return CFrame.lookAt((r.CFrame * CFrame.new(off)).Position, C.paa(m))
-		end, liuku, tyyli, ev.seuranta and 1/(ev.seurantaViive or 0.18) or 6, not liuku)
+		end, ev.seuranta and liuku or nil, ev.seuranta and tyyli or nil, ev.seuranta and 1/(ev.seurantaViive or 0.18) or 6, not liuku)
 		if ev.seuranta then S.moodi.eksponentiaalinen = true end
 	elseif ev.rata then
 		-- kamerarata kameraosien kautta ("kamera" = nykyinen kuva)
@@ -935,7 +936,7 @@ local function kameraTapahtuma(ev, id)
 	elseif leikkaa then
 		leikkaus(ev)
 	end
-	if ev.drift ~= nil then S.elo = M.elo(C.asetukset, ev) end
+	if ev.drift ~= nil then S.elo, S.uusiElo = M.elo(C.asetukset, ev), true end
 	if ev.fov then
 		peruTw("fov")
 		local l = ev.liuku or 0
@@ -964,8 +965,19 @@ local function kameraTapahtuma(ev, id)
 		local k = math.clamp(tonumber(ev.vertigo) or 1.8, 0.25, 4)
 		S.vertigoFov = S.vertigoFov or S.fov
 		-- Etäisyys otetaan vasta uuden kameran ja saman ajan siirtojen ratkettua renderissä.
-		S.vertigo = { alku=C.aika(), kesto=ev.kesto or 1.2, kerroin=k, ajo0=S.ajo, fov0=S.fov,
-			kohde=ev.kohde, tyyli=ev.tyyli, suunta=ev.suunta, nopeusramppi=ev.nopeusramppi }
+		if ev.dollyZoom then
+			S.vertigo = { alku=C.aika(), kesto=ev.kesto or 1.2, kerroin=k, ajo0=S.ajo, fov0=S.fov,
+				kohde=ev.kohde, tyyli=ev.tyyli, suunta=ev.suunta, nopeusramppi=ev.nopeusramppi }
+		else
+			-- Vanhan vertigo-rivin lähtöetäisyys ja tweenin ajoitus säilyvät.
+			S.vertigo = nil
+			local d0, ajo0 = kohdeEtaisyys(S.base * S.ajo, ev.kohde), S.ajo
+			local fov0 = S.fov
+			S.tw.vertigo = C.tween(function(e)
+				local d, fov = M.dollyArvot(d0, fov0, k, e)
+				S.ajo, S.fov = ajo0 * CFrame.new(0, 0, d-d0), fov
+			end, 0, 1, ev.kesto or 1.2, ev.tyyli or "Sine", Enum.EasingDirection.InOut)
+		end
 	end
 	if ev.kasivara then
 		peruTw("kasivara")
@@ -995,7 +1007,8 @@ local function kameraTapahtuma(ev, id)
 	-- nimetty kameraliike kuvan ajaksi (etäisyys kohteeseen lasketaan ensimmäisessä ruudussa); leikkaus lopettaa
 	if ev.liike ~= nil then
 		S.liike = ev.liike ~= false and { tapa = ev.liike, alku = C.aika(), kesto = ev.kesto or 2.5, maara = ev.maara, kohde = ev.kohde,
-			tyyli = ev.tyyli, suunta = ev.suunta, nopeusramppi = ev.nopeusramppi } or nil
+			tyyli = (ev.pushIn or ev.pullOut or ev.kaariajo or ev.suunta or ev.nopeusramppi) and ev.tyyli or nil,
+			suunta = ev.suunta, nopeusramppi = ev.nopeusramppi } or nil
 	end
 end
 
@@ -1132,7 +1145,8 @@ local function render(dts, dt)
 	end
 	-- elävä kamera: jokaisessa kuvassa hidas liike (työntö / sivuttaisliuku / nosto / veto) leikkauksesta alkaen
 	local ek = S.elo or M.elo(C.asetukset)
-	if ek > 0 and (S.otosKesto or math.huge) > 1 and not L and not S.vertigoFov and next(S.piilotetut) == nil then
+	local uusiElo = S.uusiElo or C.asetukset.kameraElo ~= nil
+	if ek > 0 and (not uusiElo or ((S.otosKesto or math.huge) > 1 and not S.vertigoFov)) and not L and next(S.piilotetut) == nil then
 		local nopeus = type(ek) == "number" and ek or 0.35
 		local x = math.max(0, C.aika() - (S.viimeLeikkaus or 0))
 		local m = nopeus * x * x / (x + 0.6) -- pehmeä alku
@@ -1161,7 +1175,7 @@ local function render(dts, dt)
 		end
 	end
 	if S.kasivara > 0 then
-		local t = C.aika()
+		local t = C.asetukset.kasivaraKello == true and C.aika() or os.clock()
 		local a = S.kasivara
 		cf = cf * CFrame.new(math.noise(t * 0.5, 11.3) * 0.08 * a, math.noise(t * 0.45, 23.1) * 0.06 * a, 0)
 			* CFrame.Angles(math.rad(math.noise(t * 0.4, 5.7) * 2.2 * a), math.rad(math.noise(t * 0.35, 9.2) * 2.8 * a), math.rad(math.noise(t * 0.3, 1.9) * 1.6 * a))
@@ -1349,7 +1363,7 @@ function M.init(c)
 		S.vertigoFov = nil
 		S.vertigo = nil
 		S.liike = nil
-		S.elo, S.otosKesto = nil, nil
+		S.elo, S.otosKesto, S.uusiElo = nil, nil, nil
 		S.liikkumaton = nil
 		S.fokus = nil
 		S.kameraosa = nil

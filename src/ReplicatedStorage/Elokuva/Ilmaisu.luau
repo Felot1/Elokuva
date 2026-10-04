@@ -143,11 +143,12 @@ local function ik(r, puoli, spec, T0)
 	local sgn = puoli == "o" and 1 or -1
 	local ut = r.koko.vartalo or Vector3.new(2, 1.7, 1)
 	local hand = r.koko[ra] or Vector3.new(0.5, 0.5, 0.5)
-	local vara = math.max(hand.X, hand.Z) / 2 + 0.08 * r.skaala
+	local turva = C.asetukset.ikTurva == true
+	local vara = turva and (math.max(hand.X, hand.Z) / 2 + 0.08 * r.skaala) or 0.05
 	local hx, hy, hz = ut.X / 2 + vara, ut.Y / 2 + vara, ut.Z / 2 + vara
 	local headCF = r.a0.paa and (r.a0.paa * (T0.paa or I) * r.a1.paa:Inverse())
 	local function paanSisalla(p)
-		if not headCF or not r.koko.paa then return 0 end
+		if not turva or not headCF or not r.koko.paa then return 0 end
 		local q, h = headCF:PointToObjectSpace(p), r.koko.paa / 2
 		return math.max(0, math.min(h.X + vara - math.abs(q.X), h.Y + vara - math.abs(q.Y), h.Z + vara - math.abs(q.Z)))
 	end
@@ -164,9 +165,9 @@ local function ik(r, puoli, spec, T0)
 		local d = (g - tavoite).Magnitude
 		local keski = (kyynar.Position + g) / 2
 		local pen = (sisalla(g) ^ 2 + sisalla(keski) ^ 2 + sisalla(kyynar.Position) ^ 2
-			+ paanSisalla(g) ^ 2 + paanSisalla(keski) ^ 2) * 24
+			+ paanSisalla(g) ^ 2 + paanSisalla(keski) ^ 2) * (turva and 24 or 8)
 		-- Rinnan edessä kyynärpää pysyy alhaalla; ulos on tietoinen vaihtoehto.
-		local alas = spec.kyynarpaa == "alas" or (spec.kyynarpaa == nil and tavoite.Z < -hz)
+		local alas = spec.kyynarpaa == "alas" or (turva and spec.kyynarpaa == nil and tavoite.Z < -hz)
 		if alas then
 			pen += math.max(0, math.abs(kyynar.Position.X) - (ut.X / 2 + 0.45 * r.skaala)) ^ 2 * 0.3
 			pen += math.max(0, kyynar.Position.Y - tavoite.Y) ^ 2 * 0.3
@@ -214,11 +215,17 @@ local function ik(r, puoli, spec, T0)
 	return { paras[1], paras[2], paras[3] }, { paras[4], 0, paras[5] }, math.sqrt(parasArvo)
 end
 
+local function poosikuvaus(nimi)
+	if type(nimi) == "table" then return nimi end
+	return (C.asetukset.poosiversio == 2 and K.POOSIT2 and K.POOSIT2[nimi]) or K.POOSIT[nimi]
+end
+
 -- laskee poosin nivelmuunnokset hahmolle (välimuistissa)
 local function laske(m, nimi)
 	laskut[m] = laskut[m] or {}
-	if type(nimi) == "string" and laskut[m][nimi] then return laskut[m][nimi] end
-	local P = type(nimi) == "table" and nimi or K.POOSIT[nimi]
+	local avain = type(nimi) == "string" and (tostring(C.asetukset.poosiversio or 1) .. ":" .. tostring(C.asetukset.ikTurva == true) .. ":" .. nimi)
+	if avain and laskut[m][avain] then return laskut[m][avain] end
+	local P = poosikuvaus(nimi)
 	if not P then error("tuntematon poosi: " .. tostring(nimi)) end
 	local r = rigi(m)
 	local q, w = {}, {}
@@ -270,7 +277,7 @@ local function laske(m, nimi)
 		T.lantio = muunna(r, "lantio", q.lantio)
 	end
 	local tulos = { T = T, w = w, ilme = P.ilme }
-	if type(nimi) == "string" then laskut[m][nimi] = tulos end
+	if avain then laskut[m][avain] = tulos end
 	return tulos
 end
 M.laske = laske
@@ -347,15 +354,15 @@ function M.poosi(m, nimi, kesto, tyyli, voima, suunta, lomitus, pohjaksi, sailyt
 	if not r.kelpaa then return end
 	local P = laske(m, nimi)
 	local s = tila(m)
-	local kuvaus = type(nimi) == "table" and nimi or K.POOSIT[nimi]
+	local kuvaus = poosikuvaus(nimi)
 	if pohjaksi == nil then
 		pohjaksi = (type(nimi) == "string" and nimi:sub(1, 4) == "istu")
 			or (kuvaus.koko and kuvaus.lantio and (kuvaus.lantio.dy or 0) < 0)
 	end
 	if pohjaksi then s.pohja, s.pohjaNimi = P, nimi end
 	local A, wA = nykyinen(s)
-	-- Osittainen poosi säilyttää edelliset tavoitteet, myös kesken siirtymän.
-	local jatka = sailyta ~= false and not kuvaus.koko
+	-- PR #20:n vapautus on oletus; uusi säilytys vaatii riville sailyta=true.
+	local jatka = sailyta == true and not kuvaus.koko
 	local B, wB = jatka and table.clone(s.B) or {}, jatka and table.clone(s.wB) or {}
 	for key, T in pairs(P.T) do
 		B[key] = T
@@ -408,7 +415,7 @@ function M.pohjaNimi(m)
 	return tilat[m] and tilat[m].pohjaNimi
 end
 
--- Ensimmäinen näkyvä ruutu ei odota Motor6D:n seuraavaa simulointia.
+-- Esiaseta vain niveliä. Osien CFrame-kirjoitukset siirtävät koko kytkettyä rigiä.
 function M.alkukuva()
 	for m, s in pairs(tilat) do
 		local r = rigi(m)
@@ -417,13 +424,6 @@ function M.alkukuva()
 			local cf, w = arvo(s, key)
 			T[key] = cf and I:Lerp(cf, w) or I
 			if r.nivel[key] then r.nivel[key].Transform = T[key] end
-		end
-		local juuri = C.juuri(m)
-		if juuri then
-			for key, cf in pairs(fk(r, T)) do
-				local osa = OSAT[key] and m:FindFirstChild(OSAT[key])
-				if osa then osa.CFrame = juuri.CFrame * cf end
-			end
 		end
 	end
 end
@@ -571,7 +571,7 @@ end
 function M.katse(m, kohde, kesto, opt)
 	local s = tila(m)
 	opt = opt or {}
-	s.katseRaja = math.clamp(tonumber(opt.raja) or 110, 0, 110)
+	s.katseRaja = opt.raja ~= nil and math.clamp(tonumber(opt.raja) or 110, 0, 110) or nil
 	s.katseVartalo = opt.vartalo ~= false
 	C.peru(s.kwTw)
 	if kohde == false or kohde == nil then
@@ -610,7 +610,8 @@ local function sovellaKatse(m, s, r, dts)
 	local k = math.min(1, dts * 12)
 	s.yaw += ((s.tyaw or 0) - s.yaw) * k
 	s.pitch += ((s.tpitch or 0) - s.pitch) * k
-	local yaw, vyaw = math.clamp(s.yaw, -katseraja, katseraja), 0
+	local uusiRaja = s.katseRaja and katseraja or rad(110)
+	local yaw, vyaw = math.clamp(s.yaw, -uusiRaja, uusiRaja), 0
 	local raja = rad(kaantyy and 60 or 70)
 	if s.katseVartalo ~= false and math.abs(yaw) > raja then
 		vyaw = math.clamp(yaw - raja * math.sign(yaw), -rad(40), rad(40))
@@ -627,7 +628,7 @@ local function sovellaKatse(m, s, r, dts)
 		w.Transform = w.Transform:Lerp(muunna(r, "vartalo", tavoite), s.kw)
 		yaw = math.clamp(math.clamp(s.yaw, -rad(110), rad(110)) - uusiY, -raja, raja)
 	end
-	yaw = math.clamp(yaw, -katseraja, katseraja)
+	if s.katseRaja then yaw = math.clamp(yaw, -katseraja, katseraja) end
 	local pitch = math.clamp(s.pitch, -rad(45), rad(45))
 	local neck = r.nivel.paa
 	neck.Transform = neck.Transform:Lerp(muunna(r, "paa", CFrame.fromEulerAnglesYXZ(pitch, yaw, 0)), s.kw)
@@ -1356,7 +1357,7 @@ function M.init(c)
 		end
 		local nimi = ev.poosi
 		if ev.dy and type(nimi) == "string" then
-			local P = table.clone(K.POOSIT[nimi] or {})
+			local P = table.clone(poosikuvaus(nimi) or {})
 			local l = P.lantio and table.clone(P.lantio) or { 0, 0, 0 }
 			l.dy = (l.dy or 0) + ev.dy
 			P.lantio = l

@@ -911,6 +911,12 @@ function E.tarkista(kohtaus, hiljaa, tarkistettavat)
 	end
 	-- aloitaMustasta (oletus päällä): kuva pysyy mustana, kunnes häivytys avaa sen
 	local as = kohtaus and kohtaus.asetukset
+	for _, key in ipairs({ "istuinsovitus", "poosiversio" }) do
+		if as and as[key] ~= nil and as[key] ~= 1 and as[key] ~= 2 then kirjaa("asetukset." .. key .. ": 1 tai 2", true) end
+	end
+	for _, key in ipairs({ "alkukuva", "sailytaIstuminen", "ikTurva", "kameraTurva", "kasivaraKello" }) do
+		if as and as[key] ~= nil and type(as[key]) ~= "boolean" then kirjaa("asetukset." .. key .. ": true tai false", true) end
+	end
 	if as and as.kameraElo ~= nil then
 		local x = as.kameraElo
 		if type(x) ~= "number" or x ~= x or x < 0 or x > 1 then kirjaa("asetukset.kameraElo: luku 0…1", true) end
@@ -982,7 +988,6 @@ local function suorita(ev, n, id)
 end
 
 local function alkuasennot(kohtaus)
-	if C.Keho and C.Keho.tallennaAlut then C.Keho.tallennaAlut() end
 	local lista = kaikkiRivit(kohtaus)
 	E.tarkista(kohtaus, true, lista)
 	C.ajoitaSiirrot(lista)
@@ -991,9 +996,12 @@ local function alkuasennot(kohtaus)
 		for _, x in ipairs(lista) do
 			local ev = x.ev
 			if not x.ohita and ev.t == 0 and ev.hahmo and ev[avain] ~= nil then
-				local rivi = { hahmo = ev.hahmo, [avain] = ev[avain], kesto = 0, t = 0,
-					pohja = ev.pohja, dy = ev.dy, voima = ev.voima, taso = ev.taso,
-					automaattiIstuin = ev.automaattiIstuin, sailyta = ev.sailyta }
+				local rivi = table.clone(ev)
+				-- Parametrit säilyvät, mutta saman rivin lisät kuuluvat vain aikajonoon.
+				for _, rek in ipairs(HAHMO) do
+					if rek.avain ~= avain and rek.avain ~= "pohja" then rivi[rek.avain] = nil end
+				end
+				rivi.kesto = 0
 				suorita(rivi, x.n, C.ajoId)
 			end
 		end
@@ -1104,6 +1112,8 @@ function E.valmistele(kohtaus)
 	if not C.tarkistaAjonJuuret() then return false end
 	local as = (kohtaus and kohtaus.asetukset) or {}
 	C.asetukset = as
+	-- Talteen ennen ensimmäistäkään poosia, sovitusta tai valmistelukoukkua.
+	if C.Keho and C.Keho.tallennaAlut then C.Keho.tallennaAlut() end
 	if type(as.kellonaika) == "number" then game:GetService("Lighting").ClockTime = as.kellonaika end
 	pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.All, false) end)
 	task.spawn(function()
@@ -1133,8 +1143,6 @@ function E.valmistele(kohtaus)
 			if d:IsA("BasePart") or d:IsA("Decal") then d.LocalTransparencyModifier = 1 end
 		end
 	end
-	alkuasennot(kohtaus)
-	if not C.tarkistaAjonJuuret() then return false end
 	ajaKoukut(HOOK.valmistele, kohtaus, as)
 	if not C.tarkistaAjonJuuret() then return false end
 	kaynnista()
@@ -1154,7 +1162,8 @@ function E.aja(kohtaus, opt)
 	C.kaynnissa = false
 	C.kohtaus = kohtaus
 	local as = kohtaus.asetukset or {}
-	if E.valmistele(kohtaus) == false or C.ajovirhe then return false end
+	C.asetukset = as
+	if C.Keho and C.Keho.tallennaAlut then C.Keho.tallennaAlut() end
 	for _, tw in ipairs(tweenit) do tw.ohi = true end
 	table.clear(viiveet)
 	jono, jonoI = {}, 1
@@ -1166,7 +1175,11 @@ function E.aja(kohtaus, opt)
 		local ok, err = pcall(f)
 		if not ok then warn("Elokuva (palauta): " .. tostring(err)) end
 	end
-	alkuasennot(kohtaus) -- myös esilatauksen aikana näkyvä kuva on valmis
+	-- Palautuskoukut purkavat vanhat liikkeet, poosikerrokset ja skaalaukset.
+	-- Viimeinen juurikirjoitus on absoluuttinen: ei riippuvuutta lopputilasta.
+	if C.Keho and C.Keho.palautaAlut then C.Keho.palautaAlut() end
+	if E.valmistele(kohtaus) == false or C.ajovirhe then return false end
+	if as.alkukuva == true then alkuasennot(kohtaus) end
 	if not C.tarkistaAjonJuuret() then return false end
 	-- esilataus (TTS-puheet): koukku saa odottaa, uusi käynnistys (R) keskeyttää odotuksen
 	for _, f in ipairs(HOOK.esilataa) do
@@ -1189,10 +1202,9 @@ function E.aja(kohtaus, opt)
 	end
 	C.ajoitaSiirrot(lista)
 	kello.aika = 0
-	alkuasennot(kohtaus)
 	if not C.tarkistaAjonJuuret() then return false end
 	for _, x in ipairs(lista) do
-		if x.ev.t == 0 and x.ev.hahmo and (x.ev.siirra ~= nil or x.ev.poosi ~= nil) then
+		if as.alkukuva == true and x.ev.t == 0 and x.ev.hahmo and (x.ev.siirra ~= nil or x.ev.poosi ~= nil) then
 			x.ev = table.clone(x.ev)
 			x.ev.siirra, x.ev.poosi = nil, nil -- lisät ajetaan, alkuasentoa ei vapauteta uudelleen
 			if not valitse(HAHMO,x.ev) then x.ohita=true end

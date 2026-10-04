@@ -2,7 +2,7 @@
 -- Testi ei palauta alkuperäistä geometriaa: muuttumaton tarkoittaa 0 kirjoitusta.
 assert(not game:GetService("RunService"):IsRunning(), "Aja Edit-tilassa")
 local RS = game:GetService("ReplicatedStorage")
-local tunnus = "Koe95_" .. game:GetService("HttpService"):GenerateGUID(false):gsub("-", "")
+local tunnus = ("Koe95_%.9f"):format(os.clock()):gsub("%.", "_")
 local luodut, yhteydet = {}, {}
 local function luo(luokka, nimi, parent)
 	local o = Instance.new(luokka)

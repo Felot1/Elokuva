@@ -1,3 +1,8 @@
+-- PR #21: vanhat oletukset säilyvät. Uusien poosien/istumisen kokeessa lisää asetuksiin:
+-- istuinsovitus=2, poosiversio=2, ikTurva=true, sailytaIstuminen=true, alkukuva=true
+-- Uusi kameraelo: kameraElo=0.35; kelloon sidottu käsivara: kasivaraKello=true
+-- Kameraosan turvakohde: kameraTurva=true + riville kuvakohteet={"Max"}
+-- Osittainen poosi säilyttäen: {t=1,hahmo="Max",poosi={paa={15,0,0}},sailyta=true},
 -- Viimeistely: asetukset.katseNopeus=180; T.runko(ajat,{elava=true})
 -- {t=0,hahmo="Max",poosi="katsoo_puhelinta"},
 -- {t=1,hahmo="Max",reaktio="hiki",reaktiotyyli="sarjakuva2d"},

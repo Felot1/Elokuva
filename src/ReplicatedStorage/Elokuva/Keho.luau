@@ -578,12 +578,18 @@ local function istuinPaikka(m, osa, asento, look)
 	local reuna = osa.CFrame * Vector3.new(0, 0, -osa.Size.Z / 2)
 	local paikka = reuna - rot:VectorToWorldSpace(polvet)
 	local lantio = rot * cf.lantio
-	local alin = math.huge
-	for _, key in ipairs({ "oLonkka", "vLonkka" }) do
-		local reisi, koko = rot * cf[key], rigi.koko[key]
-		local puolikas = (math.abs(reisi.RightVector.Y) * koko.X + math.abs(reisi.UpVector.Y) * koko.Y
-			+ math.abs(reisi.LookVector.Y) * koko.Z) / 2
-		alin = math.min(alin, reisi.Position.Y - puolikas)
+	local koko = rigi.koko.lantio
+	local puolikas = (math.abs(lantio.RightVector.Y) * koko.X + math.abs(lantio.UpVector.Y) * koko.Y
+		+ math.abs(lantio.LookVector.Y) * koko.Z) / 2
+	local alin = lantio.Position.Y - puolikas -- PR #20:n lantiosovitus on oletus.
+	if C.asetukset.istuinsovitus == 2 then
+		alin = math.huge
+		for _, key in ipairs({ "oLonkka", "vLonkka" }) do
+			local reisi, mitta = rot * cf[key], rigi.koko[key]
+			local puoli = (math.abs(reisi.RightVector.Y) * mitta.X + math.abs(reisi.UpVector.Y) * mitta.Y
+				+ math.abs(reisi.LookVector.Y) * mitta.Z) / 2
+			alin = math.min(alin, reisi.Position.Y - puoli)
+		end
 	end
 	local param = RaycastParams.new()
 	param.FilterType = Enum.RaycastFilterType.Include
@@ -615,7 +621,7 @@ function M.istuimenVierus(osa, lahto, leveys)
 end
 
 function M.istuimenEtaisyys(osa, paikka)
-	if not osa:IsA("BasePart") or (osa.Transparency >= 0.95 and osa:GetAttribute("ElokuvaIstuin") ~= true) then return nil end
+	if not osa:IsA("BasePart") or (osa.Transparency >= 0.95 and not (C.asetukset.istuinsovitus == 2 and osa:GetAttribute("ElokuvaIstuin") == true)) then return nil end
 	local nimi = osa.Name:lower()
 	if not (osa:IsA("Seat") or osa:IsA("VehicleSeat") or nimi:find("istuin",1,true)
 		or osa:GetAttribute("ElokuvaIstuin") == true) then return nil end
@@ -1533,6 +1539,13 @@ function M.init(c)
 		end
 	end
 
+	function M.palautaAlut()
+		for m, cf in pairs(alkuCF) do
+			local r = m.Parent and C.juuri(m)
+			if r then r.CFrame = cf end
+		end
+	end
+
 	C.kun("paivitys", function(dts)
 		paivitaLiikkeet(dts)
 		paivitaVierella(dts)
@@ -1605,8 +1618,6 @@ function M.init(c)
 				d.hyppy = nil
 				d.persoona = nil
 				C.peru(d.kaannosTw)
-				if not alkuCF[m] then alkuCF[m] = r.CFrame end
-				r.CFrame = alkuCF[m]
 				d.istuin = nil
 				d.kyyti = nil
 				d.valvontaIstuin = nil
@@ -1648,7 +1659,7 @@ function M.init(c)
 	C.rekisteroiHahmo("juokse", function(m, ev, id, i, n) poisPohjasta(m) liiku(m, ev.juokse, 16, ev, "juoksu", i, n) end)
 	C.rekisteroiHahmo("kaanny", function(m, ev) kaanny(m, ev.kaanny, ev.kesto, ev.tyyli) end)
 	C.rekisteroiHahmo("siirra", function(m, ev)
-		local pohja = ev.leikkauksessa and ev.pohja ~= false and C.Ilmaisu.pohjaNimi(m)
+		local pohja = C.asetukset.sailytaIstuminen == true and ev.leikkauksessa and ev.pohja ~= false and C.Ilmaisu.pohjaNimi(m)
 		local istuva = pohja and type(pohja) == "string" and pohja:sub(1, 4) == "istu"
 		if not istuva then poisPohjasta(m) end
 		C.data(m).kyyti = nil

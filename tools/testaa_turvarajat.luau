@@ -99,7 +99,9 @@ local C={ tyyli=function(x) return x end, suunta=function(x,default) return x or
 K.init(C)
 
 -- Uudet kameratoiminnot: päätepisteet, aikakäyrä ja vanha poiskytkentä.
-near(K.elo({},{}),0.35,"drift on oletuksena maltillinen")
+near(K.elo({},{}),0,"uusi drift ei muuta vanhaa kohtausta")
+near(K.elo({kameraElo=0.35},{}),0.35,"drift vaatii valinnan")
+near(K.elo({elavakamera=true},{}),0.35,"vanha eksplisiittinen elavakamera säilyy")
 near(K.elo({elavakamera=false},{}),0,"vanha false säilyy")
 near(K.elo({kameraElo=0.8},{drift=false}),0,"otos ohittaa globaalin elon")
 near(K.elo({kameraElo=0},{}),0,"globaali poiskytkentä")

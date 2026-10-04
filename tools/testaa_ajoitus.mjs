@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 const root = path.resolve(import.meta.dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const suite = process.argv[3] || 'ajoitus';
-if (!['ajoitus', 'turvarajat', 'reitinhaku', 'pinnat', 'kehys', 'muokkaus', 'studiokorjaukset'].includes(suite)) throw new Error('Tuntematon testi: ' + suite);
+if (!['ajoitus', 'turvarajat', 'reitinhaku', 'pinnat', 'kehys', 'muokkaus', 'studiokorjaukset', 'poosit'].includes(suite)) throw new Error('Tuntematon testi: ' + suite);
 let source = read('tools/testaa_' + suite + '.luau');
 source = source.replace('-- MUOKKAUS', () => read('src/ReplicatedStorage/Elokuva/KohtausMuokkaus.luau'));
 source = source.replace('-- KEHYS', () => read('src/ReplicatedStorage/Elokuva/Kehys.luau'));
