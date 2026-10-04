@@ -597,6 +597,26 @@ local function palautaValaistus()
 end
 
 -- kasvovalo: pehmeä täytevalo kasvojen eteen + viileä reunavalo takaa (hahmo irtoaa taustasta)
+local kasvovalot, kasvovaloAika, kasvovaloVaroitus = {}, -math.huge, false
+local function tasaaKasvovalot()
+	if C.aika()-kasvovaloAika < 0.1 then return end
+	kasvovaloAika = C.aika()
+	local paat = {}
+	for l,s in pairs(kasvovalot) do
+		if not l.Parent or not s.head.Parent then kasvovalot[l] = nil else paat[s.head] = true end
+	end
+	for l,s in pairs(kasvovalot) do
+		local n = 0
+		for head in pairs(paat) do
+			if (head.Position-s.head.Position).Magnitude <= l.Range*2 then n += 1 end
+		end
+		l.Brightness = s.kirkkaus/math.max(1,n)
+		if n >= 5 and not kasvovaloVaroitus then
+			kasvovaloVaroitus = true
+			warn("Elokuva: lähekkäisten hahmojen kasvovalojen kirkkautta pienennettiin ("..n.." hahmoa)")
+		end
+	end
+end
 local function kasvovalo(m, v)
 	local head = m:FindFirstChild("Head")
 	if not head then return end
@@ -618,6 +638,7 @@ local function kasvovalo(m, v)
 		l.Shadows = false
 		l.Parent = a
 		a.Parent = head
+		kasvovalot[l] = { head=head, kirkkaus=kirkkaus }
 		table.insert(luodut, a)
 	end
 	tee("ElokuvaKasvovalo", Vector3.new(0.7, 0.5, -3.2), o.kirkkaus or 0.8, o.kantama or 7, C.vari(o.vari, Color3.fromRGB(255, 242, 228)))
@@ -662,6 +683,7 @@ function M.init(c)
 	K = C.K
 
 	C.kun("paivitys", function()
+		tasaaKasvovalot()
 		for p, s in pairs(seurattavat) do
 			if p.Parent and s.osa.Parent then
 				if s.cf then p.CFrame = s.osa.CFrame * s.cf else p.CFrame = CFrame.new(s.osa.Position + s.siirto) end
@@ -687,6 +709,8 @@ function M.init(c)
 	end)
 
 	C.kun("palauta", function()
+		table.clear(kasvovalot)
+		kasvovaloAika, kasvovaloVaroitus = -math.huge, false
 		for _, p in ipairs(luodut) do if p.Parent then p:Destroy() end end
 		table.clear(luodut)
 		table.clear(emitterit)

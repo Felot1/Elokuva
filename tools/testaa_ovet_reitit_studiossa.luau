@@ -1,3 +1,6 @@
+-- Siivoa vain tässä ajossa luodut testiosat, myös assert-virheen jälkeen.
+local ennen={} for _,o in ipairs(workspace:GetDescendants()) do ennen[o]=true end
+local onnistui,virhe=xpcall(function()
 -- Aja Edit-Command Barissa erillisessä testiplacessa, Elokuva-moduulit asennettuina.
 assert(not game:GetService("RunService"):IsRunning(), "Aja Edit-tilassa")
 local T = require(game.ReplicatedStorage.Elokuva.Tyokalut:Clone())
@@ -99,3 +102,7 @@ end
 m:Destroy()
 moduulit:Destroy()
 print("OVI/REITTIKOE OK: vanha 4, uusi 5.2, sarana, pyyhkäisy, avaus/piilotus/näyttäminen, hyppykohde, virhepalautus ja oikea PFS")
+
+end,debug.traceback)
+for _,o in ipairs(workspace:GetDescendants()) do if not ennen[o] and o.Parent then o:Destroy() end end
+if not onnistui then error(virhe,0) end

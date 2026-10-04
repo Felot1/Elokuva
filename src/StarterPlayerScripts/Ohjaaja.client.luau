@@ -49,7 +49,10 @@ workspace:GetAttributeChangedSignal("ElokuvaKansikuva"):Connect(function()
 end)
 
 local auto = kohtaus.asetukset and kohtaus.asetukset.automaattinen
-if auto then
-	task.wait(auto)
-	Elokuva.aja(kohtaus)
+if auto == nil then auto = 2 end
+if auto ~= false then
+	local id = Elokuva.C.ajoId
+	Elokuva.C.viive(type(auto) == "number" and math.max(0,auto) or 2, function()
+		if Elokuva.C.ajoId == id then Elokuva.aja(kohtaus) end
+	end, true)
 end

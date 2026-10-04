@@ -108,7 +108,7 @@ function M.sisalla(pos, ohita)
 	if not sisaOsa or not sisaOsa.Parent then
 		sisaOsa = C.cam:FindFirstChild("ElokuvaKamerakysely") or Instance.new("Part")
 		sisaOsa.Name, sisaOsa.Shape = "ElokuvaKamerakysely", Enum.PartType.Ball
-		sisaOsa.Size = Vector3.new(0.4, 0.4, 0.4)
+		sisaOsa.Size = Vector3.new(0.01, 0.01, 0.01)
 		sisaOsa.Anchored, sisaOsa.CanCollide, sisaOsa.CanTouch, sisaOsa.CanQuery = true, false, false, false
 		sisaOsa.Transparency, sisaOsa.Parent = 1, C.cam
 	end
@@ -291,6 +291,7 @@ end
 -- spec: kohde (nimi tai lista = ryhmäkuva), rajaus, kulma, suunta (astetta, + = hahmon oikealle), korkeus (astetta), etaisyys,
 -- sommittelu ("vasen"/"oikea"). Palauttaa CFrame, päähahmo, rajaus, etäisyys kohteeseen.
 function M.laske(spec)
+	spec = M.lahikuvaKehys(spec)
 	local kohde = spec.kohde
 	local ryhma = type(kohde) == "table" and kohde or nil
 	local m = not ryhma and C.hahmo(kohde) or nil
@@ -423,6 +424,20 @@ function M.laske(spec)
 		return kuva, m, raj, d, kohteet, minY, havainnot
 	end
 	return cf, m, raj, (aim - pos).Magnitude, ohita, minY
+end
+
+-- Istuma-asennossa päätä ei voi päätellä HRP:n ja seisomakorkeuden perusteella.
+function M.lahikuvaKehys(spec)
+	local raj = RAJAUS[spec.rajaus or "puoli"]
+	local m = type(spec.kohde) == "string" and C.hahmo(spec.kohde)
+	local d = m and C.data(m)
+	local istuu = d and (d.istuin or d.valvontaIstuin)
+	if not istuu and m and C.Ilmaisu and C.Ilmaisu.valvontaTila then istuu = C.Ilmaisu.valvontaTila(m) end
+	if spec.kehys == nil and raj and raj.kohta == "paa" and istuu and not spec.pov and not spec.yli then
+		spec = table.clone(spec)
+		spec.kehys = true
+	end
+	return spec
 end
 
 -- Tuleva kääntö on opt-in-kehyksen suuntana jo leikkausruudussa.
@@ -605,10 +620,12 @@ local function leikkaus(ev)
 	S.elavaTapa = ((S.elavaTapa or 0) % 5) + 1
 	local liuku, tyyli = ev.liuku, ev.tyyli
 	local k = ev.kamera
+	if type(k) == "table" then k = M.lahikuvaKehys(k) end
 	if type(k) == "table" and k.kehys then k = table.clone(k) end
 	local oliLeikkaus = true
 	S.kohde, S.lahikuva = nil, false
 	S.fokus = nil
+	S.kameraosa = type(k) == "string" and k or nil
 	S.paikkaVaroitus = nil
 	S.turvaKohde = type(k) == "table" and (k.kohde or k.pov or k.yli) or ev.seuraa or ev.kiertaa or ev.katso
 	palautaPov()
@@ -646,7 +663,7 @@ local function leikkaus(ev)
 			local raj = RAJAUS[k.rajaus or (ryhmalista and "amerikkalainen" or "puoli")] or RAJAUS.puoli
 			if type(k.kohde) ~= "table" then S.kohde, S.lahikuva = m, raj.kohta == "paa" end
 			-- liike (kaari...) kiertää kuvan omaa kohdetta ja väistää esteitä (ei, jos lapi = true)
-			S.fokus = { lapi = k.lapi }
+			S.fokus = { lapi = k.lapi or k.kehys }
 			local ryhma = type(k.kohde) == "table" and k.seuraa ~= false
 			local eka, edelliset, viimeCF = true, {}, S.base
 			asetaMoodi(function()
@@ -668,7 +685,7 @@ local function leikkaus(ev)
 					if S.fokus then S.fokus.d, S.fokus.ohita, S.fokus.minY = d2, oh2, minY end
 					if not cf2 then
 						if not S.paikkaVaroitus then
-							warn("Elokuva VAROITUS: kameralle ei löydy vapaata paikkaa; säilytetään viimeinen toimiva kuva")
+							warn("Elokuva VAROITUS: kameralle ei löydy vapaata paikkaa; säilytetään viimeinen toimiva kuva. Käytä ahtaassa lavasteessa nimettyä kameraosaa.")
 							S.paikkaVaroitus = true
 						end
 						eka = true -- yritetään uudelleen, kun geometria tai hahmot liikkuvat
@@ -1071,6 +1088,15 @@ local function render(dts, dt)
 	end
 	-- Koskee myös kameraosia, ratoja, liukuja ja kuvan päälle lisättyjä liikkeitä.
 	local turvallinen = M.turvallinen(cf, minY, ohita)
+	if S.kameraosa then
+		-- Nimetty leikkaus on tekijän valinta. Viallinen osa ei saa jättää edellistä otosta ruutuun.
+		turvallinen = cf.Rotation + nostaLattialta(cf.Position, minY)
+		local osa = M.sisalla(turvallinen.Position, ohita)
+		if osa and not S.paikkaVaroitus then
+			warn(("Elokuva VAROITUS t=%.2f: kamera %s on osan %s sisällä; leikkaus tehtiin"):format(C.aika(),S.kameraosa,osa:GetFullName()))
+			S.paikkaVaroitus = true
+		end
+	end
 	if turvallinen and turvallinen.Position.Y > cf.Position.Y + 0.01 and S.nostoLeikkaus ~= S.viimeLeikkaus then
 		S.nostoLeikkaus = S.viimeLeikkaus
 		warn(("Elokuva VAROITUS t=%.2f: kameran Y muuttui turvarajalla %.2f → %.2f; tarkista kuva"):format(
@@ -1173,6 +1199,7 @@ function M.init(c)
 		S.vertigoFov = nil
 		S.liike = nil
 		S.fokus = nil
+		S.kameraosa = nil
 		S.turvaKohde = nil
 		if blur then blur.Size = 0 end
 		palautaPov()

@@ -22,8 +22,9 @@ local function same(a,b,n) assert((a-b).Magnitude<1e-6,n) count+=1 end
 local obstacle={Name="Kasvi",Transparency=0,Position=vec(0,2,-5),Size=vec(1,4,1),
 	GetFullName=function() return "Kasvi" end}
 local mode,requests="kierto",{}
+local odotettuSade=2
 local PFS={CreatePath=function(_,agent)
-	eq(agent.AgentRadius,1.4,"sama AgentRadius")
+	eq(agent.AgentRadius,odotettuSade,"hahmon leveydestä laskettu AgentRadius")
 	eq(agent.AgentHeight,5,"sama AgentHeight")
 	eq(agent.AgentCanJump,false,"sama AgentCanJump")
 	eq(agent.WaypointSpacing,3,"sama WaypointSpacing")
@@ -33,6 +34,7 @@ local PFS={CreatePath=function(_,agent)
 		if mode=="virhe" then error("PFS-koevirhe") end
 		local x=mode=="kapea" and -1 or -4
 		self.points={{Position=a},{Position=vec(x,1,-3)},{Position=vec(x,1,-7)},{Position=b}}
+		if mode=="viimekulma" then self.points[#self.points]=nil end
 	end
 	function path:GetWaypoints() return self.points end
 	return path
@@ -144,4 +146,16 @@ eq(messages[1]:find("VARTALO",1,true)~=nil,true,"keskelle vartaloa osuva reitti 
 obstacle.Position=vec(1.7,2,-5)
 messages=inspect(ev)
 eq(messages[1]:find("KÄSI",1,true)~=nil,true,"vain hahmon leveyden reuna osuu: KÄSI")
+C.asetukset.reitinhaku=true
+obstacle.Position=vec(0,2,-5)
+odotettuSade=3
+actor.FindFirstChild=function(_,n)
+	if n=="UpperTorso" then return {Size=vec(2,2,1)} end
+	if n=="RightUpperArm" then return {Size=vec(0.8,2,0.8)} end
+end
+mode="viimekulma"
+local viime=Keho.suunnitteleReitti(actor,"Loppu",{kaaret=false},1,1,{alku=vec(0,3,0),jalat=0})
+eq(#viime,3,"viimeistä PFS-kiertokulmaa ei korvata kohteella")
+same(viime[2],vec(-4,3,-7),"PFS:n viimeinen kulma säilyy")
+same(viime[3],vec(0,3,-10),"varsinainen päätepiste lisätään")
 print("Reitinhaku OK ("..count.." tarkistusta)")

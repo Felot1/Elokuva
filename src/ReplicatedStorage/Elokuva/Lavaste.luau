@@ -6,6 +6,7 @@ local C
 local osaSnap = {}
 local pyorijat = {}
 local osaTweenit = {}
+local valoAjot = {}
 
 function M.kohdePaikka(kohde)
 	if typeof(kohde) == "Vector3" then return kohde end
@@ -61,6 +62,7 @@ end
 local osaNakyvyys = M.nakyvyys
 
 local function palautaOsat()
+	table.clear(valoAjot)
 	for _, tw in ipairs(osaTweenit) do C.peru(tw) end
 	osaTweenit = {}
 	table.clear(pyorijat)
@@ -241,9 +243,12 @@ local function valoTapahtuma(ev, id)
 	if not o then error("valoja '" .. tostring(ev.valot) .. "' ei löydy") end
 	M.snap(o)
 	local osat, valot = {}, {}
+	local tunnus = {}
 	for _, d in ipairs(kaikki(o)) do
-		if d:IsA("BasePart") and d.Material == Enum.Material.Neon then table.insert(osat, d) end
+		local alku = osaSnap[o].varit[d]
+		if d:IsA("BasePart") and (d.Material == Enum.Material.Neon or (alku and alku[2] == Enum.Material.Neon)) then table.insert(osat, d) end
 		if d:IsA("Light") then table.insert(valot, d) end
+		valoAjot[d] = tunnus
 	end
 	if ev.vari then
 		local vari = C.vari(ev.vari, Color3.new(1, 1, 1))
@@ -255,17 +260,27 @@ local function valoTapahtuma(ev, id)
 		for p, v in pairs(s.varit) do p.Color = v[1] p.Material = v[2] end
 		for l, v in pairs(s.valot) do l.Color = v[1] l.Brightness = v[2] l.Enabled = v[3] end
 	end
-	if ev.valkkyy then
-		local loppu = os.clock() + ev.valkkyy
+	if ev.valkkyy and not ev.sammuta and not ev.sytyta then
+		local loppu = C.aika() + ev.valkkyy
+		local alku = {}
+		for _,p in ipairs(osat) do alku[p] = p.Material end
+		for _,l in ipairs(valot) do alku[l] = l.Enabled end
 		task.spawn(function()
-			while os.clock() < loppu and C.ajoId == id do
+			while C.aika() < loppu and C.ajoId == id do
 				local paalla = math.random() > 0.45
-				for _, p in ipairs(osat) do p.Material = paalla and Enum.Material.Neon or Enum.Material.SmoothPlastic end
-				for _, l in ipairs(valot) do l.Enabled = paalla end
-				task.wait(0.04 + math.random() * 0.12)
+				local elossa = false
+				for _, p in ipairs(osat) do
+					if p.Parent and valoAjot[p] == tunnus then p.Material = paalla and Enum.Material.Neon or Enum.Material.SmoothPlastic elossa = true end
+				end
+				for _, l in ipairs(valot) do
+					if l.Parent and valoAjot[l] == tunnus then l.Enabled = paalla elossa = true end
+				end
+				if not elossa then return end
+				C.odota(0.04 + math.random() * 0.12)
 			end
-			for _, p in ipairs(osat) do p.Material = Enum.Material.Neon end
-			for _, l in ipairs(valot) do l.Enabled = true end
+			if C.ajoId ~= id then return end
+			for _, p in ipairs(osat) do if p.Parent and valoAjot[p] == tunnus then p.Material = alku[p] end end
+			for _, l in ipairs(valot) do if l.Parent and valoAjot[l] == tunnus then l.Enabled = alku[l] end end
 		end)
 	end
 	if ev.sammuta then
