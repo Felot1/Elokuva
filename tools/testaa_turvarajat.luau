@@ -44,7 +44,7 @@ CFrame.identity=frame()
 local running, live, count = false, 0, 0
 local function eq(a,b,label) assert(a==b,label..": "..tostring(a).." ~= "..tostring(b)) count+=1 end
 local function near(a,b,label) assert(math.abs(a-b)<1e-6,label) count+=1 end
-local Enum = { RaycastFilterType={ Include=1, Exclude=2 }, PartType={ Ball=1 } }
+local Enum = { EasingDirection={In="In",Out="Out",InOut="InOut"}, RaycastFilterType={ Include=1, Exclude=2 }, PartType={ Ball=1 } }
 local OverlapParams = { new=function() return {} end }
 local RaycastParams = { new=function() return {} end }
 local Instance = { new=function()
@@ -75,6 +75,7 @@ local workspace = {
 	FindFirstChild=function(_,n) return folders[n] end,
 }
 local game={ GetService=function(_,name)
+	if name=="TweenService" then return {GetValue=function(_,x) return x end} end
 	return name=="RunService" and { IsRunning=function() return running end } or {}
 end }
 local function warn() end
@@ -91,11 +92,33 @@ local Keho = (function()
 -- KEHO
 end)()
 local actors={}
-local C={ cam=cam, asetukset={}, kansio=function(n) return folders[n] end, kun=function() end,
+local C={ tyyli=function(x) return x end, suunta=function(x,default) return x or default end, cam=cam, asetukset={}, kansio=function(n) return folders[n] end, kun=function() end,
 	parametrit=function() end, rekisteroi=function() end, tarkistaja=function() end,
 	hahmo=function(n) return actors[n] end, juuri=function(m) return m.root end,
 	hahmonMitat=function() return 6,1000 end }
 K.init(C)
+
+-- Uudet kameratoiminnot: päätepisteet, aikakäyrä ja vanha poiskytkentä.
+near(K.elo({},{}),0.35,"drift on oletuksena maltillinen")
+near(K.elo({elavakamera=false},{}),0,"vanha false säilyy")
+near(K.elo({kameraElo=0.8},{drift=false}),0,"otos ohittaa globaalin elon")
+near(K.elo({kameraElo=0},{}),0,"globaali poiskytkentä")
+near(K.edistyma(0,"Linear","In",{alku=0.2,loppu=2}),0,"ramppi alkaa nollasta")
+near(K.edistyma(1,"Linear","In",{alku=0.2,loppu=2}),1,"ramppi saavuttaa kohteen")
+near(K.edistyma(0.5,"Linear","In",{alku=0.2,loppu=2}),0.325/1.1,"ramppi integroi nopeuden")
+local aa,bb=frame(vec()),frame(vec(10,0,0))
+near(K.liukuCF(aa,bb,0,3).Position.Magnitude,0,"kaari alkaa lähtöpisteestä")
+near(K.liukuCF(aa,bb,1,3).Position.X,10,"kaari päättyy kohteeseen")
+near(K.liukuCF(aa,bb,0.5,3).Position.Y,3,"kaaren korkeus keskellä")
+local alkuAvain={pushIn=0.2}
+local uusiAvain=K.kameraAvaimet(alkuAvain)
+eq(uusiAvain.liike,"tyonto","pushIn käyttää samaa liikerataa")
+eq(alkuAvain.liike,nil,"normalisointi ei muuta kohtausdataa")
+eq(K.kameraAvaimet({kaariajo=-30}).liike,"kaari_vasen","kaaren suunta")
+near(K.liikeCF(frame(),{tapa="tyonto",alku=2,kesto=2,d0=10,maara=0.2},4).Position.Z,-2,"push-in loppuetäisyys")
+local dollyD,dollyFov=K.dollyArvot(10,70,1.5,1)
+near(dollyD,15,"dolly saavuttaa uuden etäisyyden")
+near(dollyD*math.tan(math.rad(dollyFov)/2),10*math.tan(math.rad(70)/2),"dolly säilyttää kohdetason kuvakoon")
 
 local axis=vec(0.2,0.8,0.4)
 local pose=frame(vec(1,2,3),axis,math.rad(150))

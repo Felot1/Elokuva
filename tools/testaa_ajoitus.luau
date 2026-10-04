@@ -339,4 +339,21 @@ E.aja({asetukset={aloitaMustasta=false,pysahdy=0.1},tapahtumat={}}, {alku=1})
 for _=1,3002 do signals.render(0.01) end
 eq(C.esikelaus,false,"ennen esikelauskohdetta pysäytetty ajo ei jää ikuiseen kelaukseen")
 eq(type(C.esikelausVirhe),"string","iteraatioraja ilmoittaa syyn")
+-- t=0 näkyy jo ennen ensimmäistä renderiä ja siirto tehdään ennen istumista.
+table.clear(calls)
+E.aja({asetukset={aloitaMustasta=false},tapahtumat={
+ {t=0,hahmo="Kettu",poosi="istuu"}, {t=0,hahmo="Kettu",siirra="P1"},
+}})
+eq(calls[#calls-1],"siirra:P1","alkukuva siirtää ensin")
+eq(calls[#calls],"poosi:istuu","alkukuva istuu siirron jälkeen")
+local ennen=occurrences("siirra:P1")
+signals.render(0.01)
+eq(occurrences("siirra:P1"),ennen,"ensimmäinen render ei vapauta istumista siirrolla")
+local talteen=C.kelloTila()
+C.asetaSkaala(0.25) C.jaadyta()
+C.palautaKello(talteen)
+eq(C.aika(),talteen.aika,"mittaus palauttaa kellon")
+eq(C.pysahtynyt,talteen.pysahtynyt,"mittaus palauttaa pysäytyksen")
+local virheita=E.tarkista({asetukset={kameraElo="vaara"},tapahtumat={}},true)
+eq(virheita>0,true,"virheellinen kameraElo ilmoitetaan")
 print("Ajoitustestit OK (" .. count .. " tarkistusta)")

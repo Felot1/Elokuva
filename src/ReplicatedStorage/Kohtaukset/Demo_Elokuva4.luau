@@ -243,6 +243,26 @@ L({
 	{ t = "+0", haivytys = "mustaan", kesto = 0.8 },
 })
 
+-- Kameraliikkeet 2026-10-05: kaikki käyttävät kohtauskelloa; uusi leikkaus lopettaa liikkeen.
+L({
+	{ t = "+1", haivytys = "auki", kesto = 0.2 },
+	{ t = "+0", seuranta = "Max", seurantaViive = 0.18, etaisyys = Vector3.new(0,3,10), drift = false },
+	{ t = "+0", hahmo = "Max", kavele = "Alku", kesto = 2 },
+	{ t = "+2.2", kamera = { kohde = "Max", rajaus = "puoli" }, kaariajo = 30, kesto = 2, drift = false },
+	{ t = "+2.2", kamera = { kohde = "Max", rajaus = "puoli" }, pushIn = 0.2, kesto = 1.5 },
+	{ t = "+1.7", kamera = { kohde = "Max", rajaus = "lahi" }, pullOut = 0.3, kesto = 1.5 },
+	{ t = "+1.7", whipPan = { alku = "Max", loppu = "Max2_1" }, kesto = 0.25, drift = false },
+	{ t = "+0.7", kamera = { kohde = "Max", rajaus = "puoli" }, pushIn = 0.25,
+		kesto = 2, tyyli = "Linear", nopeusramppi = { alku = 0.2, loppu = 2 } },
+	{ t = "+2.2", kamera = { kohde = "Max", rajaus = "puoli" }, dollyZoom = 1.5, kohde = "Max", kesto = 1.5 },
+	{ t = "+1.7", kamera = { kohde = "Max", rajaus = "puoli" }, drift = 0.35 },
+	-- Osanimet vaihdetaan oman lavasteen kameraosiin. Saman rivin kaari on nastoja alkukameran suunnassa.
+	-- { t = "+2", kamera = "K2", liuku = 1.2, tyyli = "Quad", suunta = "In", kaari = Vector3.new(2,1,0) },
+	-- { t = "+2", kamera = "K1", liuku = 1.2, tyyli = "Sine", suunta = "Out", kaari = 1 },
+	-- { t = "+2", kamera = "K2", liuku = 1.2, tyyli = "Sine", suunta = "InOut", kaari = 1 },
+	{ t = "+2", haivytys = "mustaan", kesto = 0.5 },
+})
+
 return {
 	asetukset = { pystyruutu = true, kellonaika = 12, aloitaMustasta = true, automaattinen = 1, kasivara = 0.25,
 		siansaksa = true, kuuntelijat = true, elavakamera = true, puhe_eleet = true,

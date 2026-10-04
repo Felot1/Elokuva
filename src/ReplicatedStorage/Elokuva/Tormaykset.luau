@@ -169,7 +169,7 @@ function M.hahmoHahmo(m, kansio)
 	for _, a in ipairs(m:GetChildren()) do
 		if not a:IsA("BasePart") or a.Name == "HumanoidRootPart" or not M.nakyva(a) then continue end
 		for _, b in ipairs(workspace:GetPartsInPart(a, op)) do
-			if b.Parent ~= m and b.Parent.Parent == kansio and b.Parent:IsA("Model")
+			if b.Parent and b.Parent ~= m and b.Parent.Parent == kansio and b.Parent:IsA("Model")
 				and b.Name ~= "HumanoidRootPart" and M.nakyva(b) then
 				table.insert(tulos, { a = a, b = b })
 			end
@@ -178,15 +178,16 @@ function M.hahmoHahmo(m, kansio)
 	return tulos
 end
 
-function M.hahmoLavaste(m, ohita, tuki)
+function M.hahmoLavaste(m, ohita, tuki, myosKoristeet)
 	local op = OverlapParams.new()
 	op.FilterType = Enum.RaycastFilterType.Exclude
 	op.FilterDescendantsInstances = ohita
+	op.BruteForceAllSlow = myosKoristeet == true
 	local tulos = {}
 	for _, a in ipairs(m:GetChildren()) do
 		if not a:IsA("BasePart") or a.Name == "HumanoidRootPart" or not M.nakyva(a) then continue end
 		for _, b in ipairs(workspace:GetPartsInPart(a, op)) do
-			if b.CanCollide and b ~= tuki and M.nakyva(b) and not b:IsDescendantOf(m) then
+			if (b.CanCollide or myosKoristeet) and b ~= tuki and M.nakyva(b) and not b:IsDescendantOf(m) then
 				table.insert(tulos, { a = a, b = b })
 			end
 		end
@@ -222,7 +223,10 @@ function M.ovenKaanto(o, kulmat)
 			k:ClearAllChildren()
 			k.Anchored, k.CanCollide, k.CanQuery, k.CanTouch, k.Transparency = true, false, false, false, 1
 			k.Parent = kysely
-			table.insert(kopiot, { osa = p, kopio = k, suhde = alku:ToObjectSpace(p.CFrame) })
+			k.CFrame = p.CFrame
+			local alussa = {}
+			for _, este in ipairs(workspace:GetPartsInPart(k, op)) do alussa[este] = true end
+			table.insert(kopiot, { osa = p, kopio = k, suhde = alku:ToObjectSpace(p.CFrame), alussa = alussa })
 		end
 		for _, kulma in ipairs(type(kulmat) == "table" and kulmat or { kulmat }) do
 			assert(type(kulma) == "number" and kulma == kulma and math.abs(kulma) <= 720, "oven kulma: numero -720…720")
@@ -234,7 +238,7 @@ function M.ovenKaanto(o, kulmat)
 				for _, pari in ipairs(kopiot) do
 					for _, este in ipairs(workspace:GetPartsInPart(pari.kopio, op)) do
 						local avain = tostring(kulma) .. "|" .. M.nimi(pari.osa) .. "|" .. M.nimi(este)
-						if not tutkitut[avain] and M.nakyva(este) then
+						if not pari.alussa[este] and not tutkitut[avain] and M.nakyva(este) then
 							tutkitut[avain] = true
 							table.insert(tulos, { osa = pari.osa, este = este, kulma = a, tavoite = kulma })
 						end

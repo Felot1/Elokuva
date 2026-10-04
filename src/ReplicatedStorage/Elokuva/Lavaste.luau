@@ -190,7 +190,7 @@ local function osaTapahtuma(ev, id)
 	elseif ev.liiku then
 		local kohde = o:GetPivot() + ev.liiku
 		if ev.kesto and ev.kesto > 0 then
-			tw(o, function(c) if o.Parent then o:PivotTo(c) end end, o:GetPivot(), kohde, ev.kesto, ev.tyyli or "Sine")
+			tw(o, function(c) if o.Parent then o:PivotTo(c) end end, o:GetPivot(), kohde, ev.kesto, ev.tyyli or "Sine", C.suunta(ev.suunta, Enum.EasingDirection.Out))
 		else
 			o:PivotTo(kohde)
 		end

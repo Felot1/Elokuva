@@ -649,7 +649,7 @@ end
 C.kaikkiRivit = kaikkiRivit
 
 function C.onKameranvaihto(ev)
-	return ev.hahmo == nil and (ev.kamera ~= nil or ev.katso ~= nil or ev.seuraa ~= nil or ev.kiertaa ~= nil or ev.rata ~= nil)
+	return ev.hahmo == nil and (ev.kamera ~= nil or ev.katso ~= nil or ev.seuraa ~= nil or ev.seuranta ~= nil or ev.whipPan ~= nil or ev.kiertaa ~= nil or ev.rata ~= nil)
 end
 
 -- Vakaa järjestys myös kombon osille. Kamera käynnistyy ennen saman ajan siirtoja.
@@ -703,6 +703,16 @@ C.parametrit({ "leikkauksessa" })
 ---------------------------------------------------------------- ajan hallinta
 local skaalaTw
 local jaa = nil -- jäädytys: { ennen = skaala }; hidastukset päivittävät vain muistettua arvoa
+function C.kelloTila()
+	return { aika = kello.aika, skaala = kello.skaala, jaa = jaa and table.clone(jaa),
+		pysahtynyt = C.pysahtynyt, kaynnissa = C.kaynnissa, alku = C.alku, esikelaus = C.esikelaus }
+end
+function C.palautaKello(s)
+	kello.aika, jaa = s.aika, s.jaa
+	C.pysahtynyt, C.kaynnissa, C.alku, C.esikelaus = s.pysahtynyt, s.kaynnissa, s.alku, s.esikelaus
+	C.asetaSkaala(s.skaala)
+	workspace:SetAttribute("ElokuvaAika", s.aika)
+end
 local function perusSkaala(s)
 	if jaa then jaa.ennen = s else C.asetaSkaala(s) end
 end
@@ -898,6 +908,10 @@ function E.tarkista(kohtaus, hiljaa, tarkistettavat)
 	end
 	-- aloitaMustasta (oletus päällä): kuva pysyy mustana, kunnes häivytys avaa sen
 	local as = kohtaus and kohtaus.asetukset
+	if as and as.kameraElo ~= nil then
+		local x = as.kameraElo
+		if type(x) ~= "number" or x ~= x or x < 0 or x > 1 then kirjaa("asetukset.kameraElo: luku 0…1", true) end
+	end
 	if as and as.aloitaMustasta ~= false and #lista > 0 then
 		local avattu = false
 		for _, x in ipairs(lista) do
@@ -927,6 +941,26 @@ local function suorita(ev, n, id)
 	if id ~= C.ajoId then return end
 	local ok, err = pcall(kasittele, ev, id)
 	if not ok then warn(("Tapahtuma #%d: %s"):format(n, tostring(err))) end
+end
+
+local function alkuasennot(kohtaus)
+	if C.Keho and C.Keho.tallennaAlut then C.Keho.tallennaAlut() end
+	local lista = kaikkiRivit(kohtaus)
+	E.tarkista(kohtaus, true, lista)
+	C.ajoitaSiirrot(lista)
+	-- Siirrot ensin riippumatta lähteen rivijärjestyksestä, sitten poosit ja istuinsovitus.
+	for _, avain in ipairs({ "siirra", "poosi" }) do
+		for _, x in ipairs(lista) do
+			local ev = x.ev
+			if not x.ohita and ev.t == 0 and ev.hahmo and ev[avain] ~= nil then
+				local rivi = { hahmo = ev.hahmo, [avain] = ev[avain], kesto = 0, t = 0,
+					pohja = ev.pohja, dy = ev.dy, voima = ev.voima, taso = ev.taso,
+					automaattiIstuin = ev.automaattiIstuin, sailyta = ev.sailyta }
+				suorita(rivi, x.n, C.ajoId)
+			end
+		end
+	end
+	if C.Ilmaisu and C.Ilmaisu.alkukuva then C.Ilmaisu.alkukuva() end
 end
 
 local function kaynnista()
@@ -1045,6 +1079,7 @@ function E.valmistele(kohtaus)
 			if d:IsA("BasePart") or d:IsA("Decal") then d.LocalTransparencyModifier = 1 end
 		end
 	end
+	alkuasennot(kohtaus)
 	ajaKoukut(HOOK.valmistele, kohtaus, as)
 	kaynnista()
 end
@@ -1070,6 +1105,7 @@ function E.aja(kohtaus, opt)
 		local ok, err = pcall(f)
 		if not ok then warn("Elokuva (palauta): " .. tostring(err)) end
 	end
+	alkuasennot(kohtaus) -- myös esilatauksen aikana näkyvä kuva on valmis
 	-- esilataus (TTS-puheet): koukku saa odottaa, uusi käynnistys (R) keskeyttää odotuksen
 	for _, f in ipairs(HOOK.esilataa) do
 		local ok, err = pcall(f, kohtaus, as, oma)
@@ -1091,6 +1127,14 @@ function E.aja(kohtaus, opt)
 	end
 	C.ajoitaSiirrot(lista)
 	kello.aika = 0
+	alkuasennot(kohtaus)
+	for _, x in ipairs(lista) do
+		if x.ev.t == 0 and x.ev.hahmo and (x.ev.siirra ~= nil or x.ev.poosi ~= nil) then
+			x.ev = table.clone(x.ev)
+			x.ev.siirra, x.ev.poosi = nil, nil -- lisät ajetaan, alkuasentoa ei vapauteta uudelleen
+			if not valitse(HAHMO,x.ev) then x.ohita=true end
+		end
+	end
 	jono, jonoI = lista, 1
 	C.kaynnissa = true
 	C.pysahtynyt = false

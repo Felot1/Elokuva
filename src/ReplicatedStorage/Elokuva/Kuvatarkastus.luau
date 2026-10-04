@@ -176,6 +176,16 @@ function M.estaaRivin(ev)
 	return C.kaynnissa and workspace:GetAttribute("ElokuvaKuvasarja") == true and nykyinen and not nykyinen.vapaa and C.onKameranvaihto(ev)
 end
 
+function M.tallennaTila()
+	return { nykyinen = nykyinen and table.clone(nykyinen), raportti = table.clone(raportti),
+		ilmeet = table.clone(ilmeet), numero = numero, irrotetut = table.clone(irrotetut),
+		aktiiviset = table.clone(aktiiviset), viimeKohde = viimeKohde }
+end
+function M.palautaTila(s)
+	nykyinen, raportti, ilmeet, numero = s.nykyinen, s.raportti, s.ilmeet, s.numero
+	irrotetut, aktiiviset, viimeKohde = s.irrotetut, s.aktiiviset, s.viimeKohde
+end
+
 function M.rajaaAskel(dts)
 	if C.kaynnissa and workspace:GetAttribute("ElokuvaKuvasarja") == true and nykyinen and not nykyinen.vapaa then
 		return math.min(dts,math.max(0,nykyinen.alku+0.3-C.aika()))

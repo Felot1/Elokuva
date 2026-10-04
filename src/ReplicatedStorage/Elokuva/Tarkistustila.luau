@@ -13,6 +13,7 @@ function M.aja(C, lista, kasittele, varoita)
 	tarkistaa = true
 	local id = C.ajoId
 	local osat, kohteet, liikkeet, nakyvyydet = {}, {}, {}, {}
+	local kaannot = {}
 	local function muista(p)
 		if not osat[p] then
 			osat[p] = { cf = p.CFrame, tormays = p.CanCollide, kysely = p.CanQuery, ltm = p.LocalTransparencyModifier }
@@ -40,8 +41,14 @@ function M.aja(C, lista, kasittele, varoita)
 			local osuus = math.clamp((t - a.t) / math.max(a.kesto, 1e-6), 0, 1)
 			-- Saman ajan rivillä liike ei ole vielä valmis. Varoitetaan epävarmasta välistä.
 			local s = osuus
-			if a.tyyli == "Quad" then s = 1 - (1 - s)^2
-			elseif a.tyyli == "Sine" then s = math.sin(s * math.pi / 2) end
+			local function sisaan(x)
+				if a.tyyli == "Quad" then return x*x end
+				if a.tyyli == "Sine" then return 1-math.cos(x*math.pi/2) end
+				return x
+			end
+			if a.suunta == "In" then s=sisaan(s)
+			elseif a.suunta == "InOut" then s=s<0.5 and sisaan(s*2)/2 or 1-sisaan((1-s)*2)/2
+			else s=1-sisaan(1-s) end
 			o:PivotTo(a.alku:Lerp(a.loppu, s) + Vector3.new(0,4*(a.kaari or 0)*s*(1-s),0))
 			if osuus >= 1 then liikkeet[o] = nil end
 		end
@@ -95,9 +102,10 @@ function M.aja(C, lista, kasittele, varoita)
 						if type(ev.paikkaan) == "string" then varoita("paikkaan: ennakkotarkistus käyttää kohteen Edit-sijaintia; tarkista liikkuva kohde ajossa") end
 					else loppu = ev.kaanna and (alku * CFrame.Angles(0, math.rad(ev.kaanna), 0)) or (alku + ev.liiku) end
 					if ev.kaanna then
+						local ryhmaOsa = o:IsA("Model") and o or (o.FindFirstAncestorOfClass and o:FindFirstAncestorOfClass("Model")) or o
 						for _, h in ipairs(Tormaykset.ovenKaanto(o, ev.kaanna)) do
-							varoita(("t=%.2f kaanna: %s ↔ %s kulmassa %.1f° (tavoite %.1f°)"):format(
-								ev.t, Tormaykset.nimi(h.osa), Tormaykset.nimi(h.este), h.kulma, h.tavoite))
+							local ryhma = kaannot[ryhmaOsa] or { alku=ev.t, loppu=ev.t, n=0, esimerkki=Tormaykset.nimi(h.este) }
+							ryhma.n += 1 ryhma.loppu = ev.t kaannot[ryhmaOsa] = ryhma
 						end
 					end
 					local tyyli = ev.tyyli or (ev.kaanna and "Quad" or "Sine")
@@ -105,7 +113,7 @@ function M.aja(C, lista, kasittele, varoita)
 						varoita(("t=%.2f %s: ennakkotarkistus arvioi %s-liikkeen lineaarisesti"):format(ev.t, tostring(ev.osa), tyyli))
 					end
 					if kesto <= 0 then o:PivotTo(loppu)
-					else liikkeet[o] = { t = ev.t, kesto = kesto, alku = alku, loppu = loppu, tyyli = tyyli, kaari = ev.paikkaan and ev.kaari } end
+					else liikkeet[o] = { t = ev.t, kesto = kesto, alku = alku, loppu = loppu, tyyli = tyyli, suunta=ev.liiku and ev.suunta, kaari = ev.paikkaan and ev.kaari } end
 				end
 			end
 			if ev.kavele or ev.juokse then
@@ -116,6 +124,9 @@ function M.aja(C, lista, kasittele, varoita)
 			kasittele(x)
 		end
 	end, debug.traceback)
+	for o, r in pairs(kaannot) do
+		varoita(("kaanna: %s, %d havaintoa t=%.2f–%.2f; esim. %s (lähtökontaktit ohitettu)"):format(Tormaykset.nimi(o),r.n,r.alku,r.loppu,r.esimerkki))
+	end
 	-- Osakohtainen palautus toimii myös päällekkäisille vanhempi/lapsi-kohteille.
 	for p, s in pairs(osat) do
 		if p.Parent then
