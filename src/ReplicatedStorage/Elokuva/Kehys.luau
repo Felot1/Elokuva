@@ -1,6 +1,12 @@
 -- Kameran kehystys todellisista pään/osan kulmista. Ei muuta kohteiden geometriaa.
 local M = {}
 
+-- Virtuaalinen juurisiirto: vain CFrame-arvojen laskentaa, ei Instance-kirjoituksia.
+function M.siirretty(C, m, cf, paikat)
+	local juuri = paikat and paikat[m] and C.juuri(m)
+	return juuri and paikat[m] * juuri.CFrame:Inverse() * cf or cf
+end
+
 function M.kulmat(cf, koko)
 	local p = {}
 	for _, x in ipairs({-0.5, 0.5}) do
@@ -31,8 +37,8 @@ function M.kohteet(C, nimet, opt)
 		local head = o:IsA("Model") and o:FindFirstChild("Head")
 		local cf, koko
 		if head then
-			cf, koko = head.CFrame, head.Size
-			table.insert(paat, { m = o, head = head })
+			cf, koko = M.siirretty(C, o, head.CFrame, opt.paikat), head.Size
+			table.insert(paat, { m = o, head = head, cf = cf, ohita = opt.ohita })
 		elseif o:IsA("BasePart") then cf, koko = o.CFrame, o.Size
 		elseif o:IsA("Model") then cf, koko = o:GetBoundingBox()
 		else error("kehys: kohteen on oltava hahmo, malli tai osa") end
@@ -73,14 +79,15 @@ function M.peitto(C, cf, paat)
 	local tulos = {}
 	for _, p in ipairs(paat) do
 		local head, n, este = p.head, 0, nil
-		local pisteet = {head.Position}
+		local cfPaa = p.cf or head.CFrame
+		local pisteet = {cfPaa.Position}
 		for _, x in ipairs({-0.4,0.4}) do
 			for _, y in ipairs({-0.4,0.4}) do
-				table.insert(pisteet, head.CFrame * Vector3.new(x*head.Size.X,y*head.Size.Y,-head.Size.Z/2))
+				table.insert(pisteet, cfPaa * Vector3.new(x*head.Size.X,y*head.Size.Y,-head.Size.Z/2))
 			end
 		end
 		for _, q in ipairs(pisteet) do
-			local osuma = C.Kamera.nakyvaOsuma(cf.Position, q-cf.Position, {p.m})
+			local osuma = C.Kamera.nakyvaOsuma(cf.Position, q-cf.Position, p.ohita or {p.m})
 			if osuma then n += 1 este = este or osuma.Instance end
 		end
 		if este then table.insert(tulos, {hahmo=p.m, este=este, maara=n, osittain=n<#pisteet}) end
@@ -92,6 +99,7 @@ end
 function M.laske(C, cf, nimet, opt)
 	opt = opt or {}
 	local pisteet, kohteet, paat = M.kohteet(C, nimet, opt)
+	local ohita = opt.ohita or kohteet
 	local fov, suhde = opt.fov or 70, opt.suhde or 9/16
 	local ehdot = opt.vaista == false and {0} or {0,15,-15,30,-30,60,-60}
 	local keski = Vector3.zero
@@ -103,12 +111,12 @@ function M.laske(C, cf, nimet, opt)
 		local suunta = CFrame.Angles(0, math.rad(kulma), 0) * cf.Rotation
 		local kuva, d = M.sovita(suunta, pisteet, fov, suhde, opt.marginaali, vahintaan)
 		local keski = kuva.Position + kuva.LookVector*d
-		local minY = C.Kamera.lattiaraja(keski, kohteet)
+		local minY = C.Kamera.lattiaraja(keski, ohita)
 		if minY and kuva.Position.Y < minY then
 			-- Nosta suuntaa, sovita kulmat uudelleen jotta 9:16-rajat säilyvät.
 			kuva, d = M.sovita(CFrame.lookAt(kuva.Position + Vector3.new(0,minY-kuva.Position.Y,0), keski), pisteet, fov, suhde, opt.marginaali, vahintaan)
 		end
-		if (not minY or kuva.Position.Y >= minY-0.001) and not C.Kamera.sisalla(kuva.Position, kohteet) then
+		if (not minY or kuva.Position.Y >= minY-0.001) and not C.Kamera.sisalla(kuva.Position, ohita) then
 			local havainnot = M.peitto(C, kuva, paat)
 			if not peitto or #havainnot < #peitto then paras, peitto, matka = kuva, havainnot, d end
 			if #havainnot == 0 then break end

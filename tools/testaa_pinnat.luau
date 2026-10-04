@@ -1,4 +1,4 @@
--- Oikeat pintavertailut ja tilapalautus; Vector3/CFrame/Instance ovat testituplia.
+-- Oikeat pintavertailut ja numeerinen tila; Vector3/CFrame/Instance ovat testituplia.
 -- Geometriakyselyt ja PathfindingService testataan lisäksi Studiossa.
 local V = {}
 V.__index = V
@@ -76,8 +76,12 @@ local b = osa("B", v(1,1,1), v(20,0,0))
 local tasat = Tormaykset.erotaPinnat(Tormaykset.pinnat({a,b}))
 vaadi(#tasat == 1 and tasat[1].osa == b, "Tasakokoisten vakaa valinta")
 
--- Reittitarkistuksen väliaikainen maailma ja palautuminen poikkeuksessa.
+-- Alkuperäiseen oveen ei kirjoiteta edes hetkellisesti; arviot ovat arvoja.
 local ovi = osa("Ovi", v(5.12,6.92,0.2), v(0,3.5,0))
+local arvot = table.clone(ovi)
+table.clear(ovi)
+setmetatable(ovi, {__index=function(_,k) if k=="Position" then return arvot.CFrame.Position end return arvot[k] end,
+	__newindex=function(_,k) error("Tarkistus kirjoitti alkuperäistä osaa: "..k) end})
 local alku = ovi.CFrame
 local C = { ajoId = 1, etsiOsa = function(n) return n == "Ovi" and ovi end }
 local viestit = {}
@@ -94,15 +98,16 @@ local rivit = {
 	r(3, {kavele="Piste"}),
 	r(4, {osa="Ovi", palauta=true}),
 }
-Tila.aja(C, rivit, function(x)
+Tila.aja(C, rivit, function(x,tila)
 	local t = x.ev.t
-	if t == 0 then vaadi(ovi.LocalTransparencyModifier == 1 and not ovi.CanCollide and not ovi.CanQuery, "Piilotettu testimaailmassa") end
-	if t == 1 then vaadi(ovi.LocalTransparencyModifier == 0 and ovi.CanCollide and ovi.CanQuery, "Näyttö palauttaa liput") end
-	if t == 2.5 then vaadi(lahella(ovi.Position.X, 2), "Liikkeen välitila") end
-	if t == 3 then vaadi(lahella(ovi.Position.X, 4), "Liikkeen loppu") end
-	if t == 4 then vaadi(ovi.CFrame == alku, "Palauta-rivi") end
+	vaadi(ovi.CFrame == alku and ovi.LocalTransparencyModifier == 0 and ovi.CanCollide and ovi.CanQuery, "Alkuperäinen muuttumaton jokaisella rivillä")
+	if t == 0 then vaadi(tila.osat[ovi].nakyvyys == 1 and tila.muuttunut, "Numeerinen piilotus") end
+	if t == 1 then vaadi(tila.osat[ovi].nakyvyys == 0 and not tila.muuttunut, "Numeerinen näyttö") end
+	if t == 2.5 then vaadi(lahella(tila.kohteet[ovi].nyt.Position.X, 2), "Liikkeen välitila") end
+	if t == 3 then vaadi(lahella(tila.kohteet[ovi].nyt.Position.X, 4), "Liikkeen loppu") end
+	if t == 4 then vaadi(tila.kohteet[ovi].nyt == alku and not tila.muuttunut, "Numeerinen palauta-rivi") end
 end, varoita)
-vaadi(#viestit == 1 and viestit[1]:find("lavaste liikkuu",1,true) ~= nil, "Keskeneräisen liikkeen epävarmuus")
+vaadi(#viestit == 1 and viestit[1]:find("lavasteaikajana",1,true) ~= nil, "Muuttuneen geometrian rajoitus kerrotaan kerran")
 vaadi(ovi.CFrame == alku and ovi.LocalTransparencyModifier == 0 and ovi.CanCollide and ovi.CanQuery, "Lopullinen palautus")
 local ok = pcall(Tila.aja, C, rivit, function(x)
 	if x.ev.t == 2.5 then error("tarkoituksellinen virhe") end
@@ -112,4 +117,4 @@ Tila.aja(C, {}, function() error("tyhjä lista") end, varoita)
 C.kaynnissa = true
 Tila.aja(C, rivit, function() error("ei saa ajaa") end, varoita)
 vaadi(ovi.CFrame == alku and viestit[#viestit]:find("ohitettiin",1,true) ~= nil, "Käynnissä olevan ajon suoja")
-print("Pinnat ja tilapalautus OK (" .. maara .. " tarkistusta; Roblox-kyselyt erikseen Studiossa)")
+print("Pinnat ja numeerinen tarkistustila OK (" .. maara .. " tarkistusta; Roblox-kyselyt erikseen Studiossa)")

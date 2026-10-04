@@ -183,6 +183,8 @@ end
 
 ---------------------------------------------------------------- apuosat
 function T.piste(nimi, paikka, katso, lattiaY)
+	local opt = type(lattiaY) == "table" and lattiaY or {}
+	if type(lattiaY) == "table" then lattiaY = opt.lattiaY end
 	local f = kansio("Pisteet")
 	local p = f:FindFirstChild(nimi) or Instance.new("Part")
 	p.Name = nimi
@@ -191,13 +193,27 @@ function T.piste(nimi, paikka, katso, lattiaY)
 	p.Color = Color3.fromRGB(255, 220, 0)
 	p.Transparency = 0.3
 	local q = v3(paikka)
-	local y = (lattiaY or T.pistelattia(q)) + 0.1
+	local y = opt.ilmassa and q.Y or (lattiaY or T.pistelattia(q)) + 0.1
+	if opt.ilmassa ~= nil then p:SetAttribute("ElokuvaIlmassa", opt.ilmassa) end
 	local pos = Vector3.new(q.X, y, q.Z)
 	local k = katso and v3(katso)
 	p.CFrame = (k and (Vector3.new(k.X, y, k.Z) - pos).Magnitude > 0.01) and CFrame.lookAt(pos, Vector3.new(k.X, y, k.Z)) or CFrame.new(pos)
 	p.Parent = f
-	if lattiaY and lattiaY-T.pistelattia(q) > 0.5 then warn("Piste " .. nimi .. ": annettu korkeus on yli 0.5 nastaa alustan yläpuolella") end
+	if not p:GetAttribute("ElokuvaIlmassa") and lattiaY and lattiaY-T.pistelattia(q) > 0.5 then warn("Piste " .. nimi .. ": annettu korkeus on yli 0.5 nastaa alustan yläpuolella") end
 	return p
+end
+
+function T.kameraKoe(nimi, paikka, kohde)
+	local run = game:GetService("RunService")
+	assert(run:IsRunning() and run:IsClient(), "kameraKoe: Playn client / LocalScript")
+	local E = require(RS.Elokuva)
+	local k = T.kamera(nimi, paikka, kohde)
+	E.C.suoritaRivi({ kamera=nimi, drift=false, kasivara=0 })
+	E.C.jaadyta()
+	local p, q = k.Position, k.Position + k.CFrame.LookVector * 10
+	local rivi = ("T.kamera(%q, Vector3.new(%.5f,%.5f,%.5f), Vector3.new(%.5f,%.5f,%.5f))"):format(nimi,p.X,p.Y,p.Z,q.X,q.Y,q.Z)
+	print(rivi)
+	return rivi
 end
 
 function T.kamera(nimi, paikka, kohde, opt)
@@ -2232,7 +2248,7 @@ function T.pisteet()
 		local ero=p.Position.Y-p.Size.Y/2-pohja
 		local r=("%s: Y=%.3f lattia=%.3f ero=%.3f"):format(p.Name,p.Position.Y,pohja,ero)
 		table.insert(out,r)
-		if math.abs(ero)>0.5 then table.insert(huomiot,"VAROITUS: piste "..r) end
+		if math.abs(ero)>0.5 and not p:GetAttribute("ElokuvaIlmassa") then table.insert(huomiot,"VAROITUS: piste "..r) end
 	end
 	table.sort(out)
 	return table.concat(out,"\n"),huomiot
@@ -2315,13 +2331,98 @@ function T.testiajo(nimi,ajat)
 	local teksti=table.concat(out,"\n") print(teksti) return teksti
 end
 function T.tarkistaOsumat(nimi, opt)
-	opt=opt or {}
-	local _,data=testiKonteksti(nimi)
-	local loppu=0
-	for _,x in ipairs(require(RS.Elokuva).C.kaikkiRivit(data)) do
-		loppu=math.max(loppu,(x.ev.t or 0)+(type(x.ev.kesto)=="number" and x.ev.kesto or 1))
+	opt = opt or {}
+	local run = game:GetService("RunService")
+	assert(run:IsRunning() and run:IsClient(), "tarkistaOsumat: Playn client / LocalScript")
+	local E = require(RS.Elokuva)
+	local C, vanha = E.C, E.C.kohtaus
+	local kello, asetukset = C.kelloTila(), C.asetukset
+	local kuvat = C.Kuvatarkastus.tallennaTila()
+	local nimet = {"ElokuvaPysahdy", "ElokuvaJatka", "ElokuvaHyppaa", "ElokuvaKuvasarja", "ElokuvaKuvasarjaSeuraava",
+		"ElokuvaKuvasarjaValmis", "ElokuvaKuvaraportti", "ElokuvaKuvaNumero", "ElokuvaKuvaAika"}
+	local attribuutit = {}
+	for _, n in ipairs(nimet) do attribuutit[n] = workspace:GetAttribute(n) end
+	local data = type(nimi) == "table" and nimi or lataaKopio(kohtausModuuli(nimi))
+	data = table.clone(data)
+	data.asetukset = table.clone(data.asetukset or {})
+	local alku, loppu = opt.alku or 0, opt.loppu
+	if not loppu then
+		loppu = 0
+		for _, x in ipairs(C.kaikkiRivit(data)) do loppu = math.max(loppu, (x.ev.t or 0) + (tonumber(x.ev.kesto) or 1)) end
 	end
-	return T.tormaysvahti(data,opt.alku or 0,opt.loppu or loppu,true)
+	assert(type(alku)=="number" and type(loppu)=="number" and alku>=0 and loppu>=alku and loppu<math.huge, "tarkistaOsumat: 0 <= alku <= loppu")
+	data.asetukset.alku, data.asetukset.pysahdy, data.asetukset.kuvasarja = nil, nil, false
+	data.asetukset.hahmoOsumat, data.asetukset.tormaysvahti = false, false
+	local id, yhteys, viime = nil, nil, -math.huge
+	local parit, raportti = {}, {}
+	local function kirjaa(h, laji, nyt, nahty)
+		-- Nimet luetaan itse osista mittaushetkellä, eivät hahmosilmukan indeksistä.
+		local a, b = h.a:GetFullName(), h.b:GetFullName()
+		if b < a then a, b = b, a end
+		local avain = laji .. " " .. a .. " ↔ " .. b
+		if nahty[avain] then return end
+		nahty[avain] = true
+		local r = parit[avain]
+		if not r then r = {pari=avain, alku=nyt, n=0} parit[avain]=r table.insert(raportti,r) end
+		r.loppu, r.n = nyt, r.n + 1
+	end
+	local ok, virhe = xpcall(function()
+		for _, n in ipairs(nimet) do workspace:SetAttribute(n,nil) end
+		E.aja(data, {alku=0})
+		id = C.ajoId
+		yhteys = run.PostSimulation:Connect(function()
+			local nyt = C.aika()
+			if C.ajoId~=id or C.esikelaus or nyt<alku or nyt>loppu or nyt-viime<0.1 then return end
+			viime = nyt
+			local f, ohita, nahty = workspace:FindFirstChild("Hahmot"), ohitettavat(), {}
+			if C.cam then table.insert(ohita,C.cam) end
+			for _, m in ipairs(f and f:GetChildren() or {}) do
+				if not m:IsA("Model") or not C.juuri(m) then continue end
+				for _, h in ipairs(Tormaykset.hahmoHahmo(m,f)) do kirjaa(h,"HAHMOT",nyt,nahty) end
+				for _, h in ipairs(Tormaykset.poosi(m)) do kirjaa(h,"OMA",nyt,nahty) end
+				for _, h in ipairs(Tormaykset.hahmoLavaste(m,ohita,nil,true)) do
+					if h.a.Name:find("Hand") or h.a.Name:find("Arm") then kirjaa(h,"LAVASTE",nyt,nahty) end
+				end
+			end
+		end)
+		local raja = os.clock() + math.max(60,loppu*10+60)
+		while C.aika()<loppu do
+			assert(C.ajoId==id,"Osumamittaus keskeytettiin uudella ajolla")
+			assert(os.clock()<raja,"Osumamittauksen odotusraja: kohtaus pysähtyi")
+			C.odota(0.02,true)
+		end
+	end, debug.traceback)
+	if yhteys then yhteys:Disconnect() end
+	-- Uudemman R-ajon tilaa ei koskaan palauteta vanhaksi.
+	local palautui, palautusvirhe = true, nil
+	local palautusId = C.ajoId
+	if not id or C.ajoId==id then
+		palautui, palautusvirhe = pcall(function()
+			if vanha and kello.kaynnissa then
+				local kopio = table.clone(vanha)
+				kopio.asetukset = table.clone(asetukset)
+				kopio.asetukset.kuvasarja, kopio.asetukset.pysahdy = false, math.max(0.01,kello.aika)
+				E.aja(kopio,{alku=math.max(0.01,kello.aika)})
+				palautusId = C.ajoId
+				odotaTestia(E,palautusId,math.max(0.01,kello.aika))
+			else E.seis() palautusId = C.ajoId end
+			C.kohtaus, C.asetukset = vanha, asetukset
+			C.palautaKello(kello)
+			C.Kuvatarkastus.palautaTila(kuvat)
+		end)
+		if C.ajoId == palautusId then
+			for _, n in ipairs(nimet) do workspace:SetAttribute(n,attribuutit[n]) end
+		end
+	end
+	if not palautui then error("Osumamittauksen tilanpalautus epäonnistui: "..tostring(palautusvirhe),0) end
+	if not ok then error(virhe,0) end
+	table.sort(raportti,function(a,b) return a.alku==b.alku and a.pari<b.pari or a.alku<b.alku end)
+	local out = {}
+	for _, r in ipairs(raportti) do table.insert(out,("t=%.3f loppu=%.3f näytteitä=%d %s"):format(r.alku,r.loppu,r.n,r.pari)) end
+	local teksti = #out>0 and table.concat(out,"\n") or "Osumamittaus: ei osumia mittausvälillä"
+	workspace:SetAttribute("ElokuvaHahmoOsumat",teksti)
+	print(teksti)
+	return teksti, raportti
 end
 
 function T.tormaysvahti(nimi,alku,loppu,vainHahmot)
@@ -2918,7 +3019,7 @@ function T.tarkista(nimi)
 		varoitusMaara += 1
 	elseif #pinnat > 0 then
 		for _, viesti in ipairs(string.split(pintaTeksti, "\n")) do table.insert(viestit, viesti) end
-		varoitusMaara += #pinnat
+		varoitusMaara += #string.split(pintaTeksti, "\n")
 	end
 	local okPisteet, _, pisteVaroitukset = pcall(T.pisteet)
 	for _, viesti in ipairs(okPisteet and pisteVaroitukset or {"VAROITUS: pisteiden tarkistus epäonnistui"}) do
@@ -2949,6 +3050,12 @@ function T.tarkista(nimi)
 			pituus = math.max(pituus, ev.t + d)
 		end
 	end
+	local function prio(s)
+		if s:find("VIRHE",1,true) then return 1 end
+		if s:find("pinnat",1,true) or s:find("kaanna:",1,true) then return 3 end
+		return 2
+	end
+	table.sort(viestit,function(a,b) return prio(a)==prio(b) and a<b or prio(a)<prio(b) end)
 	return n, viestit, pituus, varoitusMaara
 end
 

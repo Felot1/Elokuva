@@ -106,7 +106,7 @@ function M.sisalla(pos, ohita)
 	if #ehdokkaat == 0 then return nil end
 	-- Tarkka jatkokysely: ontto MeshPart ei estä kameraa koko bounding boxinsa alueella.
 	if not sisaOsa or not sisaOsa.Parent then
-		sisaOsa = C.cam:FindFirstChild("ElokuvaKamerakysely") or Instance.new("Part")
+		sisaOsa = Instance.new("Part") -- vain tämän moduulin omistama kertakäyttöosa
 		sisaOsa.Name, sisaOsa.Shape = "ElokuvaKamerakysely", Enum.PartType.Ball
 		sisaOsa.Size = Vector3.new(0.01, 0.01, 0.01)
 		sisaOsa.Anchored, sisaOsa.CanCollide, sisaOsa.CanTouch, sisaOsa.CanQuery = true, false, false, false
@@ -124,6 +124,43 @@ function M.sisalla(pos, ohita)
 		if osa.Transparency <= 0.5 and osa.LocalTransparencyModifier <= 0.5 then kiintea = osa else lasi = osa end
 	end
 	return kiintea, lasi
+end
+
+function M.aikajananPaikat(lista, aika)
+	local paikat, epavarmat = {}, {}
+	local rivit = {}
+	for _, x in ipairs(lista) do table.insert(rivit, table.clone(x)) end
+	C.ajoitaSiirrot(rivit)
+	for _, x in ipairs(rivit) do
+		local ev = x.ev
+		if x.ohita or type(ev.t) ~= "number" or ev.t > aika then continue end
+		for _, m in ipairs(ev.hahmo and C.hahmot(ev.hahmo) or {}) do
+			local r = C.juuri(m)
+			if not r then continue end
+			if ev.siirra then
+				local o = type(ev.siirra) == "string" and C.etsiMika(ev.siirra)
+				local cf = typeof(ev.siirra) == "CFrame" and ev.siirra or (o and o:IsA("BasePart") and o.CFrame)
+				local p = cf and cf.Position or (typeof(ev.siirra) == "Vector3" and ev.siirra)
+				if p then
+					local ennen = paikat[m] or r.CFrame
+					local look = cf and cf.LookVector or ennen.LookVector
+					look = look * Vector3.new(1,0,1)
+					if look.Magnitude<0.01 then look=Vector3.new(0,0,-1) end
+					local y = ennen.Position.Y
+					if o then
+						local hum=m:FindFirstChildOfClass("Humanoid")
+						local uusiY=p.Y-o.Size.Y/2+(hum and hum.HipHeight or 2)+r.Size.Y/2
+						if math.abs(uusiY-y)>0.75 or ev.taso then y=uusiY end
+					end
+					p=Vector3.new(p.X,y,p.Z)
+					paikat[m], epavarmat[m] = CFrame.lookAt(p,p+look), nil
+				else epavarmat[m]=true end
+			elseif ev.kavele or ev.juokse or ev.hyppaa or ev.istu or ev.kyydissa or ev.vaella or ev.vierella then
+				epavarmat[m]=true -- ei arvata dynaamisen liikkeen paikkaa
+			end
+		end
+	end
+	return paikat, epavarmat
 end
 
 function M.tarkistaKamerat(lista, v)
@@ -160,21 +197,28 @@ function M.tarkistaKamerat(lista, v)
 		if x.ohita then continue end
 		local k = ev.kamera
 		local nimet = ev.kuvakohteet or (type(k) == "table" and (type(k.kehys) == "table" and k.kehys or k.kohde))
-		local cf = type(k) == "string" and kamerat and kamerat:FindFirstChild(k)
-		cf = cf and cf.CFrame
-		if type(k) == "table" and k.kohde and not (k.pov or k.yli) then
-			local ok, tulos = pcall(M.laske, k)
-			if ok then cf = tulos end
-		end
-		if cf and nimet then
-			local ok, _, _, paat = pcall(Kehys.kohteet, C, nimet)
-			if ok then
+		if not nimet or C.kaynnissa then continue end
+		local paikat, epavarmat = M.aikajananPaikat(lista, ev.t or 0)
+		local ohita = false
+		for _, m in ipairs(C.hahmot(nimet)) do if epavarmat[m] then ohita=true end end
+		if ohita then continue end
+		-- Säde käyttää laskettuja pään kulmia. Siirrettyjen hahmojen vanhat
+		-- Edit-rungot eivät saa peittää uutta paikkaa; keskinäinen peitto testataan Playssa.
+		local sivuutetut = C.hahmot(nimet)
+		for m in pairs(paikat) do if not table.find(sivuutetut,m) then table.insert(sivuutetut,m) end end
+		local onnistui, virhe = xpcall(function()
+			local cf = type(k) == "string" and kamerat and kamerat:FindFirstChild(k)
+			cf = cf and cf.CFrame
+			if type(k) == "table" and k.kohde and not (k.pov or k.yli) then cf = M.laske(k, paikat, sivuutetut) end
+			if cf then
+				local _, _, paat = Kehys.kohteet(C, nimet, {paikat=paikat, ohita=sivuutetut})
 				for _, h in ipairs(Kehys.peitto(C, cf, paat)) do
-					v(("t=%.2f kamera: %s pää %speitossa (%s); Edit-alkuasentojen arvio"):format(
+					v(("t=%.2f kamera: %s pää %speitossa (%s); aikajanan siirtojen Edit-arvio"):format(
 						ev.t or 0, h.hahmo.Name, h.osittain and "osittain " or "", h.este:GetFullName()))
 				end
 			end
-		end
+		end, debug.traceback)
+		if not onnistui then v("kameran aikajana-arvio epäonnistui: " .. tostring(virhe)) end
 	end
 end
 
@@ -280,18 +324,21 @@ local function vapaaSuunta(aim, eteen, oikea, yaw, pitch, dist, ohita, tarkka, m
 end
 
 ---------------------------------------------------------------- kuvakoon laskenta
-local function ankkuri(m, raj, frameH)
+local function ankkuri(m, raj, frameH, paikat)
 	local head = m:FindFirstChild("Head")
-	if raj.kohta == "paa" and head then return head.Position - Vector3.new(0, frameH * (raj.yla or 0), 0) end
+	if raj.kohta == "paa" and head then return Kehys.siirretty(C,m,head.CFrame,paikat).Position - Vector3.new(0, frameH * (raj.yla or 0), 0) end
 	local h, jalat = C.hahmonMitat(m)
 	local r = C.juuri(m)
-	return Vector3.new(r.Position.X, jalat + h / 2, r.Position.Z)
+	local p = Kehys.siirretty(C,m,r.CFrame,paikat).Position
+	return Vector3.new(p.X, jalat + (p.Y-r.Position.Y) + h / 2, p.Z)
 end
 
 -- spec: kohde (nimi tai lista = ryhmäkuva), rajaus, kulma, suunta (astetta, + = hahmon oikealle), korkeus (astetta), etaisyys,
 -- sommittelu ("vasen"/"oikea"). Palauttaa CFrame, päähahmo, rajaus, etäisyys kohteeseen.
-function M.laske(spec)
-	spec = M.lahikuvaKehys(spec)
+function M.laske(spec, paikat, sivuutetut)
+	local function juuriCF(m) return paikat and paikat[m] or C.juuri(m).CFrame end
+	local function paaPos(m) return Kehys.siirretty(C,m,m:FindFirstChild("Head").CFrame,paikat).Position end
+	spec = M.lahikuvaKehys(spec, paikat ~= nil)
 	local kohde = spec.kohde
 	local ryhma = type(kohde) == "table" and kohde or nil
 	local m = not ryhma and C.hahmo(kohde) or nil
@@ -320,9 +367,9 @@ function M.laske(spec)
 			if not (mm and C.juuri(mm)) then error("kamera: hahmoa '" .. tostring(n) .. "' ei löydy") end
 			table.insert(mallit, mm)
 			local head = mm:FindFirstChild("Head")
-			if head then ylinPaa = math.max(ylinPaa, head.Position.Y) end
-			summa += (raj.kohta == "paa" and head) and head.Position or ankkuri(mm, RAJAUS.koko, 0)
-			katse += C.juuri(mm).CFrame.LookVector
+			if head then ylinPaa = math.max(ylinPaa, paaPos(mm).Y) end
+			summa += (raj.kohta == "paa" and head) and paaPos(mm) or ankkuri(mm, RAJAUS.koko, 0, paikat)
+			katse += juuriCF(mm).LookVector
 			h = math.max(h, (C.hahmonMitat(mm)))
 			lev = math.max(lev, hahmonLeveys(mm))
 		end
@@ -330,9 +377,9 @@ function M.laske(spec)
 		m, ohita = mallit[1], mallit
 		local keski = summa / #mallit
 		lattiaKohta = keski
-		local a, b = C.juuri(mallit[1]).Position, C.juuri(mallit[#mallit]).Position
+		local a, b = juuriCF(mallit[1]).Position, juuriCF(mallit[#mallit]).Position
 		local akseli = Vector3.new(b.X - a.X, 0, b.Z - a.Z)
-		if akseli.Magnitude < 0.2 then akseli = C.juuri(mallit[1]).CFrame.RightVector end
+		if akseli.Magnitude < 0.2 then akseli = juuriCF(mallit[1]).RightVector end
 		akseli = Vector3.new(akseli.X, 0, akseli.Z).Unit
 		local normaali = akseli:Cross(Vector3.yAxis)
 		katse = Vector3.new(katse.X, 0, katse.Z)
@@ -343,7 +390,7 @@ function M.laske(spec)
 		-- kuvan leveys: hahmojen hajonta linjalla (vino kulma kaventaa) + hahmon leveys
 		local lo, hi = math.huge, -math.huge
 		for _, mm in ipairs(mallit) do
-			local d = (C.juuri(mm).Position - keski):Dot(akseli)
+			local d = (juuriCF(mm).Position - keski):Dot(akseli)
 			lo, hi = math.min(lo, d), math.max(hi, d)
 		end
 		local k0 = KULMAT[spec.kulma or "vino"] or KULMAT.vino
@@ -351,11 +398,11 @@ function M.laske(spec)
 		frameH = math.max(h * raj.h, leveys / suhde) * (spec.vali or 1)
 		aim = keski - Vector3.new(0, raj.kohta == "paa" and frameH * (raj.yla or 0) or 0, 0)
 	elseif m then
-		lattiaKohta = C.juuri(m).Position
+		lattiaKohta = juuriCF(m).Position
 		h = C.hahmonMitat(m)
 		frameH = math.max(h * raj.h, hahmonLeveys(m) * raj.w / suhde) * (spec.vali or 1)
-		aim = ankkuri(m, raj, frameH)
-		local look = spec._eteen or C.juuri(m).CFrame.LookVector
+		aim = ankkuri(m, raj, frameH, paikat)
+		local look = spec._eteen or juuriCF(m).LookVector
 		eteen = Vector3.new(look.X, 0, look.Z)
 	else
 		local o = C.etsiMika(kohde)
@@ -368,6 +415,7 @@ function M.laske(spec)
 		local look = (typeof(o) == "Instance" and o:IsA("BasePart")) and o.CFrame.LookVector or Vector3.new(0, 0, -1)
 		eteen = Vector3.new(look.X, 0, look.Z)
 	end
+	ohita = sivuutetut or ohita
 	local minY = M.lattiaraja(lattiaKohta, ohita)
 	aim = nostaLattialta(aim, minY)
 	if eteen.Magnitude < 0.01 then eteen = Vector3.new(0, 0, -1) end
@@ -420,17 +468,18 @@ function M.laske(spec)
 	if spec.kehys then
 		local nimet = type(spec.kehys) == "table" and spec.kehys or kohde
 		local kuva, havainnot, d, kohteet = Kehys.laske(C, cf, nimet,
-			{ fov=S.fov, suhde=suhde, marginaali=spec.marginaali, hyppy=true, vaista=not spec.tarkka, sailytaEtaisyys=true })
+			{ paikat=paikat, ohita=sivuutetut, fov=S.fov, suhde=suhde, marginaali=spec.marginaali, hyppy=not paikat, vaista=not spec.tarkka, sailytaEtaisyys=true })
 		return kuva, m, raj, d, kohteet, minY, havainnot
 	end
 	return cf, m, raj, (aim - pos).Magnitude, ohita, minY
 end
 
 -- Istuma-asennossa päätä ei voi päätellä HRP:n ja seisomakorkeuden perusteella.
-function M.lahikuvaKehys(spec)
+function M.lahikuvaKehys(spec, vainLuku)
 	local raj = RAJAUS[spec.rajaus or "puoli"]
 	local m = type(spec.kohde) == "string" and C.hahmo(spec.kohde)
-	local d = m and C.data(m)
+	local d = m and C.hahmoData and C.hahmoData[m]
+	if m and not d and not vainLuku then d = C.data(m) end
 	local istuu = d and (d.istuin or d.valvontaIstuin)
 	if not istuu and m and C.Ilmaisu and C.Ilmaisu.valvontaTila then istuu = C.Ilmaisu.valvontaTila(m) end
 	if spec.kehys == nil and raj and raj.kohta == "paa" and istuu and not spec.pov and not spec.yli then
@@ -519,12 +568,50 @@ end
 local LIIKKEET = { kaari = 30, kaari_vasen = -30, nosto = 18, lasku = -18, tyonto = 0.3, veto = -0.3, sivuliuku = 3, sivuliuku_vasen = -3 }
 M.LIIKKEET = LIIKKEET
 
+-- Nopeus on suhteellinen: integraali normalisoidaan, joten päätepiste säilyy.
+function M.edistyma(x, tyyli, suunta, ramppi)
+	x = math.clamp(x, 0, 1)
+	if ramppi then
+		local a, b = ramppi.alku or 1, ramppi.loppu or 1
+		x = (a * x + (b - a) * x * x / 2) / ((a + b) / 2)
+	end
+	return TweenService:GetValue(x, C.tyyli(tyyli or "Sine"), C.suunta(suunta, Enum.EasingDirection.InOut))
+end
+
+function M.liukuCF(a, b, e, kaari)
+	local cf = a:Lerp(b, e)
+	local v = typeof(kaari) == "Vector3" and kaari or Vector3.new(0, tonumber(kaari) or 0, 0)
+	return cf + a:VectorToWorldSpace(v) * (4 * e * (1 - e))
+end
+
+function M.dollyArvot(d0, fov0, kerroin, e)
+	local d = d0 * (1 + (kerroin - 1) * e)
+	return d, math.clamp(math.deg(2 * math.atan(math.tan(math.rad(fov0) / 2) * d0 / d)), 4, 115)
+end
+
+function M.elo(as, ev)
+	if ev and ev.drift ~= nil then return ev.drift == false and 0 or ev.drift end
+	if type(as.kameraElo) == "number" and as.kameraElo == as.kameraElo then return math.clamp(as.kameraElo, 0, 1) end
+	if as.elavakamera ~= nil then return as.elavakamera == false and 0 or (type(as.elavakamera) == "number" and as.elavakamera or 0.35) end
+	return 0
+end
+
+function M.kameraAvaimet(ev)
+	local r = table.clone(ev)
+	if r.seuranta then r.seuraa = r.seuranta end
+	if r.pushIn then r.liike, r.maara = "tyonto", r.pushIn end
+	if r.pullOut then r.liike, r.maara = "veto", r.pullOut end
+	if r.kaariajo then r.liike, r.maara = r.kaariajo < 0 and "kaari_vasen" or "kaari", math.abs(r.kaariajo) end
+	if r.dollyZoom then r.vertigo = r.dollyZoom end
+	return r
+end
+
 -- cf = kuvan perus-CFrame, L = { tapa, alku, kesto, maara, d0 = etäisyys kohteeseen }, nyt = kohtausaika
 function M.liikeCF(cf, L, nyt)
 	local perus = LIIKKEET[L.tapa]
 	if not perus then return cf end
 	local x = math.clamp((nyt - L.alku) / math.max(0.01, L.kesto), 0, 1)
-	local e = 0.5 - 0.5 * math.cos(math.pi * x) -- Sine InOut
+	local e = M.edistyma(x, L.tyyli, L.suunta, L.nopeusramppi)
 	local maara = (L.maara and math.abs(L.maara) or math.abs(perus)) * (perus < 0 and -1 or 1) * e
 	local d0 = L.d0 or 10
 	local P = cf.Position + cf.LookVector * d0
@@ -589,11 +676,15 @@ function M.pov(spec)
 end
 
 ---------------------------------------------------------------- tilat
-local function asetaStaattinen(cf, liuku, tyyli)
+local function asetaStaattinen(cf, liuku, tyyli, ev)
 	S.moodi = nil
 	peruTw("base")
 	if liuku and liuku > 0 then
-		S.tw.base = C.tween(function(v) S.base = v end, S.base, cf, liuku, tyyli or "Sine", Enum.EasingDirection.InOut)
+		local alku = S.base
+		ev = ev or {}
+		S.tw.base = C.tween(function(x)
+			S.base = M.liukuCF(alku, cf, M.edistyma(x, tyyli, ev.suunta, ev.nopeusramppi), ev.kaari)
+		end, 0, 1, liuku, "Linear", Enum.EasingDirection.InOut)
 	else
 		S.base = cf
 	end
@@ -617,6 +708,13 @@ end
 
 local function leikkaus(ev)
 	S.viimeLeikkaus = C.aika()
+	S.liikkumaton = nil
+	S.elo = M.elo(C.asetukset, ev)
+	S.uusiElo = ev.drift ~= nil or C.asetukset.kameraElo ~= nil
+	S.otosKesto = math.huge
+	for _, x in ipairs(S.rivit or {}) do
+		if C.onKameranvaihto(x.ev) and x.ev.t > S.viimeLeikkaus then S.otosKesto = math.min(S.otosKesto, x.ev.t - S.viimeLeikkaus) end
+	end
 	S.elavaTapa = ((S.elavaTapa or 0) % 5) + 1
 	local liuku, tyyli = ev.liuku, ev.tyyli
 	local k = ev.kamera
@@ -627,13 +725,13 @@ local function leikkaus(ev)
 	S.fokus = nil
 	S.kameraosa = type(k) == "string" and k or nil
 	S.paikkaVaroitus = nil
-	S.turvaKohde = type(k) == "table" and (k.kohde or k.pov or k.yli) or ev.seuraa or ev.kiertaa or ev.katso
+	S.turvaKohde = type(k) == "table" and (k.kohde or k.pov or k.yli) or (C.asetukset.kameraTurva == true and ev.kuvakohteet) or ev.seuraa or ev.kiertaa or ev.katso
 	palautaPov()
 	if type(k) == "string" then
 		local kf = C.kansio("Kamerat")
 		local osa = kf and kf:FindFirstChild(k)
 		if not osa then error("kameraa '" .. k .. "' ei löydy kansiosta Kamerat") end
-		asetaStaattinen(osa.CFrame, liuku, tyyli)
+		asetaStaattinen(osa.CFrame, liuku, tyyli, ev)
 		autoDof(nil, nil, ev)
 	elseif type(k) == "table" then
 		if k.pov then
@@ -703,6 +801,17 @@ local function leikkaus(ev)
 		local p = C.kohdePiste(ev.katso)
 		if not p then error("katso: '" .. tostring(ev.katso) .. "' ei löydy") end
 		asetaStaattinen(CFrame.lookAt(S.base.Position, p), liuku, tyyli)
+	elseif ev.whipPan then
+		local w, paikka = ev.whipPan, S.base.Position
+		local alku = C.kohdePiste(w.alku)
+		local loppu = C.kohdePiste(w.loppu)
+		assert(alku and loppu and (alku-paikka).Magnitude > 0.01 and (loppu-paikka).Magnitude > 0.01, "whipPan: tarvitaan kaksi kamerasta erillistä kohdetta")
+		local t0 = C.aika()
+		asetaMoodi(function()
+			local a, b = C.kohdePiste(w.alku) or alku, C.kohdePiste(w.loppu) or loppu
+			local e = M.edistyma((C.aika()-t0)/(ev.kesto or 0.25), ev.tyyli or "Quad", ev.suunta, ev.nopeusramppi)
+			return CFrame.lookAt(paikka, a):Lerp(CFrame.lookAt(paikka, b), e)
+		end, nil, nil, 0, true)
 	elseif ev.seuraa then
 		local m = C.hahmo(ev.seuraa)
 		if not m then error("seuraa: hahmoa '" .. tostring(ev.seuraa) .. "' ei löydy") end
@@ -710,7 +819,8 @@ local function leikkaus(ev)
 		asetaMoodi(function()
 			local r = C.juuri(m)
 			return CFrame.lookAt((r.CFrame * CFrame.new(off)).Position, C.paa(m))
-		end, nil, nil, 6, not liuku)
+		end, ev.seuranta and liuku or nil, ev.seuranta and tyyli or nil, ev.seuranta and 1/(ev.seurantaViive or 0.18) or 6, not liuku)
+		if ev.seuranta then S.moodi.eksponentiaalinen = true end
 	elseif ev.rata then
 		-- kamerarata kameraosien kautta ("kamera" = nykyinen kuva)
 		local pisteet = {}
@@ -730,7 +840,7 @@ local function leikkaus(ev)
 		local st = { alku = C.aika(), kesto = ev.kesto or 4, tyyli = C.tyyli(ev.tyyli or "Sine") }
 		asetaMoodi(function()
 			local x = math.clamp((C.aika() - st.alku) / st.kesto, 0, 1)
-			return M.rataCF(pisteet, TweenService:GetValue(x, st.tyyli, Enum.EasingDirection.InOut))
+			return M.rataCF(pisteet, M.edistyma(x, ev.tyyli, ev.suunta, ev.nopeusramppi))
 		end, nil, nil, 0, true)
 		autoDof(nil, nil, ev)
 	elseif ev.kiertaa then
@@ -753,12 +863,13 @@ local function leikkaus(ev)
 		if ev.liike == nil then S.liike = nil end
 		-- vertigo päättyy leikkaukseen: FOV takaisin
 		peruTw("vertigo")
+		S.vertigo = nil
 		if S.vertigoFov then
 			if ev.ajo ~= nil then S.ajo = CFrame.new() end
 			S.fov, S.vertigoFov = S.vertigoFov, nil
 		end
 	end
-	C.kameraVaihtui(ev) -- myös siirtymän keskellä tehtävä leikkaus vapauttaa odottavat siirrot
+	C.kameraVaihtui(ev._alkuperainen or ev) -- aikajanan rivin identiteetti säilyy aliasavaimissa
 end
 
 ---------------------------------------------------------------- siirtymät
@@ -814,7 +925,10 @@ end
 
 ---------------------------------------------------------------- tapahtuma
 local function kameraTapahtuma(ev, id)
-	local leikkaa = ev.kamera ~= nil or ev.seuraa ~= nil or ev.kiertaa ~= nil or ev.katso ~= nil or ev.rata ~= nil
+	local alkuperainen = ev
+	ev = M.kameraAvaimet(ev)
+	ev._alkuperainen = alkuperainen
+	local leikkaa = ev.kamera ~= nil or ev.seuraa ~= nil or ev.kiertaa ~= nil or ev.katso ~= nil or ev.rata ~= nil or ev.whipPan ~= nil
 	if leikkaa then S.viimeLeikkaus = C.aika() end
 	if leikkaa and ev.siirtyma then
 		siirtyma(ev.siirtyma, id, function() leikkaus(ev) end)
@@ -822,6 +936,7 @@ local function kameraTapahtuma(ev, id)
 	elseif leikkaa then
 		leikkaus(ev)
 	end
+	if ev.drift ~= nil then S.elo, S.uusiElo = M.elo(C.asetukset, ev), true end
 	if ev.fov then
 		peruTw("fov")
 		local l = ev.liuku or 0
@@ -847,16 +962,22 @@ local function kameraTapahtuma(ev, id)
 	-- vertigo (dolly zoom): kamera ajaa taakse (> 1) tai eteen (< 1) ja FOV kompensoi, joten kohde pysyy saman kokoisena ja tausta venyy
 	if ev.vertigo then
 		peruTw("ajo") peruTw("fov") peruTw("vertigo")
-		local d0 = kohdeEtaisyys(S.base * S.ajo, ev.kohde)
 		local k = math.clamp(tonumber(ev.vertigo) or 1.8, 0.25, 4)
 		S.vertigoFov = S.vertigoFov or S.fov
-		local tan0 = math.tan(math.rad(S.fov) / 2)
-		local ajo0 = S.ajo
-		S.tw.vertigo = C.tween(function(e)
-			local d = d0 * (1 + (k - 1) * e)
-			S.ajo = ajo0 * CFrame.new(0, 0, d - d0)
-			S.fov = math.clamp(math.deg(2 * math.atan(tan0 * d0 / d)), 4, 115)
-		end, 0, 1, ev.kesto or 1.2, ev.tyyli or "Sine", Enum.EasingDirection.InOut)
+		-- Etäisyys otetaan vasta uuden kameran ja saman ajan siirtojen ratkettua renderissä.
+		if ev.dollyZoom then
+			S.vertigo = { alku=C.aika(), kesto=ev.kesto or 1.2, kerroin=k, ajo0=S.ajo, fov0=S.fov,
+				kohde=ev.kohde, tyyli=ev.tyyli, suunta=ev.suunta, nopeusramppi=ev.nopeusramppi }
+		else
+			-- Vanhan vertigo-rivin lähtöetäisyys ja tweenin ajoitus säilyvät.
+			S.vertigo = nil
+			local d0, ajo0 = kohdeEtaisyys(S.base * S.ajo, ev.kohde), S.ajo
+			local fov0 = S.fov
+			S.tw.vertigo = C.tween(function(e)
+				local d, fov = M.dollyArvot(d0, fov0, k, e)
+				S.ajo, S.fov = ajo0 * CFrame.new(0, 0, d-d0), fov
+			end, 0, 1, ev.kesto or 1.2, ev.tyyli or "Sine", Enum.EasingDirection.InOut)
+		end
 	end
 	if ev.kasivara then
 		peruTw("kasivara")
@@ -885,7 +1006,9 @@ local function kameraTapahtuma(ev, id)
 	end
 	-- nimetty kameraliike kuvan ajaksi (etäisyys kohteeseen lasketaan ensimmäisessä ruudussa); leikkaus lopettaa
 	if ev.liike ~= nil then
-		S.liike = ev.liike ~= false and { tapa = ev.liike, alku = C.aika(), kesto = ev.kesto or 2.5, maara = ev.maara, kohde = ev.kohde } or nil
+		S.liike = ev.liike ~= false and { tapa = ev.liike, alku = C.aika(), kesto = ev.kesto or 2.5, maara = ev.maara, kohde = ev.kohde,
+			tyyli = (ev.pushIn or ev.pullOut or ev.kaariajo or ev.suunta or ev.nopeusramppi) and ev.tyyli or nil,
+			suunta = ev.suunta, nopeusramppi = ev.nopeusramppi } or nil
 	end
 end
 
@@ -998,9 +1121,16 @@ local function render(dts, dt)
 				S.base = target
 				mo.eka = false
 			else
-				S.base = S.base:Lerp(target, math.min(1, dts * mo.pehmeys))
+				S.base = S.base:Lerp(target, mo.eksponentiaalinen and (1-math.exp(-dts*mo.pehmeys)) or math.min(1, dts * mo.pehmeys))
 			end
 		end
+	end
+	local vertigo = S.vertigo
+	if vertigo then
+		vertigo.d0 = vertigo.d0 or kohdeEtaisyys(S.base * vertigo.ajo0, vertigo.kohde)
+		local e = M.edistyma((C.aika()-vertigo.alku)/math.max(0.001,vertigo.kesto), vertigo.tyyli, vertigo.suunta, vertigo.nopeusramppi)
+		local d, fov = M.dollyArvot(vertigo.d0, vertigo.fov0, vertigo.kerroin, e)
+		S.ajo, S.fov = vertigo.ajo0 * CFrame.new(0,0,d-vertigo.d0), fov
 	end
 	local cf = S.base * S.ajo
 	local perus = cf
@@ -1014,8 +1144,9 @@ local function render(dts, dt)
 		liikkui = true
 	end
 	-- elävä kamera: jokaisessa kuvassa hidas liike (työntö / sivuttaisliuku / nosto / veto) leikkauksesta alkaen
-	local ek = C.asetukset.elavakamera
-	if ek and not L and next(S.piilotetut) == nil then
+	local ek = S.elo or M.elo(C.asetukset)
+	local uusiElo = S.uusiElo or C.asetukset.kameraElo ~= nil
+	if ek > 0 and (not uusiElo or ((S.otosKesto or math.huge) > 1 and not S.vertigoFov)) and not L and next(S.piilotetut) == nil then
 		local nopeus = type(ek) == "number" and ek or 0.35
 		local x = math.max(0, C.aika() - (S.viimeLeikkaus or 0))
 		local m = nopeus * x * x / (x + 0.6) -- pehmeä alku
@@ -1044,7 +1175,7 @@ local function render(dts, dt)
 		end
 	end
 	if S.kasivara > 0 then
-		local t = os.clock()
+		local t = C.asetukset.kasivaraKello == true and C.aika() or os.clock()
 		local a = S.kasivara
 		cf = cf * CFrame.new(math.noise(t * 0.5, 11.3) * 0.08 * a, math.noise(t * 0.45, 23.1) * 0.06 * a, 0)
 			* CFrame.Angles(math.rad(math.noise(t * 0.4, 5.7) * 2.2 * a), math.rad(math.noise(t * 0.35, 9.2) * 2.8 * a), math.rad(math.noise(t * 0.3, 1.9) * 1.6 * a))
@@ -1104,6 +1235,39 @@ local function render(dts, dt)
 	end
 	if turvallinen then cf = turvallinen cam.CFrame = cf else cf = cam.CFrame end
 	cam.FieldOfView = math.clamp(fovEff, 1, 120)
+	-- Toteutunut liike: myös esteeseen pysähtynyt automaattiajo huomataan.
+	local nyt = C.aika()
+	local kohde = S.kohde and C.paikka(S.kohde)
+	local nivelet = {}
+	-- Pelkkä juuren seuranta tulkitsisi käsieleen ja pään liikkeen virheellisesti pysähdykseksi.
+	for _, nimi in ipairs(kohteet) do
+		local hahmo = type(nimi) == "string" and C.hahmo(nimi)
+		if hahmo then
+			for _, osaNimi in ipairs({"Head", "LeftHand", "RightHand", "UpperTorso"}) do
+				local osa = hahmo:FindFirstChild(osaNimi)
+				if osa and osa:IsA("BasePart") then nivelet[osa] = osa.CFrame end
+			end
+		end
+	end
+	local se = S.liikkumaton
+	if not se then
+		S.liikkumaton = { aika=nyt, alku=nyt, cf=cam.CFrame, kohde=kohde, nivelet=nivelet, fov=cam.FieldOfView }
+	elseif nyt-se.aika>=0.2 then
+		local liike = (cam.CFrame.Position-se.cf.Position).Magnitude>0.02
+			or cam.CFrame.LookVector:Dot(se.cf.LookVector)<0.99999 or math.abs(cam.FieldOfView-se.fov)>0.05
+			or (kohde and se.kohde and (kohde-se.kohde).Magnitude>0.02)
+		for osa, cfOsa in pairs(nivelet) do
+			local vanha = se.nivelet and se.nivelet[osa]
+			if vanha and ((cfOsa.Position-vanha.Position).Magnitude>0.02 or cfOsa.LookVector:Dot(vanha.LookVector)<0.99999) then liike=true end
+		end
+		if liike then se.alku=nyt end
+		if not liike and nyt-se.alku>1.5 and not se.varoitettu and C.kaynnissa and not C.esikelaus then
+			warn(("Elokuva VAROITUS t=%.2f: kamera ja kohde paikallaan yli 1.5 s; lisää kameraliike tai toiminta"):format(nyt))
+			se.varoitettu=true
+		end
+		se.aika, se.cf, se.kohde, se.fov = nyt, cam.CFrame, kohde, cam.FieldOfView
+		se.nivelet = nivelet
+	end
 	if dof then
 		local t = S.tarkennus
 		local p = t and C.kohdePiste(t.kohde)
@@ -1197,7 +1361,10 @@ function M.init(c)
 		S.whip = { yaw = 0, pitch = 0, roll = 0, zoom = 1 }
 		S.tarkennus = nil
 		S.vertigoFov = nil
+		S.vertigo = nil
 		S.liike = nil
+		S.elo, S.otosKesto, S.uusiElo = nil, nil, nil
+		S.liikkumaton = nil
 		S.fokus = nil
 		S.kameraosa = nil
 		S.turvaKohde = nil
@@ -1214,9 +1381,31 @@ function M.init(c)
 	C.kun("kamera", render)
 
 	C.parametrit({ "liuku", "tyyli", "etaisyys", "sade", "korkeus", "kierrokset", "siirtyma", "sumeus", "palaa", "tasainen", "kesto" })
-	C.rekisteroi({ "kamera", "katso", "seuraa", "kiertaa", "fov", "zoomi", "ajo", "kasivara", "kallistus", "heilunta", "pyyhkaisy", "tarkennus", "vertigo", "rata", "liike" }, kameraTapahtuma)
+	C.parametrit({ "suunta", "kaari", "nopeusramppi", "seurantaViive" })
+	C.rekisteroi({ "kamera", "katso", "seuraa", "kiertaa", "fov", "zoomi", "ajo", "kasivara", "kallistus", "heilunta", "pyyhkaisy", "tarkennus", "vertigo", "rata", "liike",
+		"seuranta", "kaariajo", "pushIn", "pullOut", "whipPan", "dollyZoom", "drift" }, kameraTapahtuma)
 
 	C.tarkistaja(function(ev, v)
+		for _, a in ipairs({ "pushIn", "pullOut", "kaariajo", "dollyZoom", "seurantaViive" }) do
+			local x = ev[a]
+			if x ~= nil and (type(x) ~= "number" or x ~= x or math.abs(x) == math.huge or (a ~= "kaariajo" and x <= 0)) then v(a .. ": äärellinen positiivinen luku (kaariajo saa olla negatiivinen)") return end
+		end
+		if ev.pushIn and ev.pushIn >= 1 then v("pushIn: osuus on alle 1") end
+		if ev.drift ~= nil and ev.drift ~= false and (type(ev.drift) ~= "number" or ev.drift ~= ev.drift or ev.drift < 0 or ev.drift > 1) then v("drift: false tai luku 0…1") end
+		if ev.suunta ~= nil and not ({ In=true, Out=true, InOut=true })[ev.suunta] then v("suunta: In, Out tai InOut") end
+		if ev.nopeusramppi ~= nil then
+			local r = ev.nopeusramppi
+			if type(r) ~= "table" then v("nopeusramppi: {alku=0.2,loppu=2}") return end
+			for _, k in ipairs({"alku","loppu"}) do
+				local x = r[k] or 1
+				if type(x) ~= "number" or x ~= x or x <= 0 or x == math.huge then v("nopeusramppi: nopeuksien on oltava positiivisia äärellisiä lukuja") return end
+			end
+		end
+		if ev.whipPan ~= nil then
+			if type(ev.whipPan) ~= "table" then v("whipPan: {alku=\"Kettu\",loppu=\"Isa\"}") return end
+			for _, k in ipairs({"alku","loppu"}) do if not C.kohdePiste(ev.whipPan[k]) then v("whipPan: kohde puuttuu " .. k) end end
+		end
+		ev = M.kameraAvaimet(ev)
 		local k = ev.kamera
 		if type(k) == "string" then
 			if not (C.kansio("Kamerat") and C.kansio("Kamerat"):FindFirstChild(k)) then v("kameraa '" .. k .. "' ei löydy kansiosta Kamerat") end

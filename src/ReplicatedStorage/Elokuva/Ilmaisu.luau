@@ -121,23 +121,37 @@ end
 M.fk = fk
 
 -- käden IK (UpperTorso-kehyksessä), palauttaa olka- ja kyynärkulmat
-local function ik(r, puoli, spec, T0)
-	local ol, ky, ra = puoli .. "Olka", puoli .. "Kyynar", puoli .. "Ranne"
-	if not (r.a0[ol] and r.a0[ky] and r.a0[ra]) then return nil end
+function M.ikKohde(r, spec, T0)
 	local ank = Vector3.zero
 	if spec.kohde == "paa" and r.a0.paa then
+		-- Pään keskipiste, mutta siirron akselit AINA UpperTorson suunnassa.
 		ank = (r.a0.paa * (T0.paa or I) * r.a1.paa:Inverse()).Position
 	elseif spec.kohde == "lantio" and r.a0.vartalo then
 		ank = (r.a0.vartalo * (T0.vartalo or I) * r.a1.vartalo:Inverse()):Inverse().Position
 	end
-	local tavoite = ank + (spec.siirto or Vector3.zero) * r.skaala
+	return ank + (spec.siirto or Vector3.zero) * r.skaala
+end
+
+local function ik(r, puoli, spec, T0)
+	local ol, ky, ra = puoli .. "Olka", puoli .. "Kyynar", puoli .. "Ranne"
+	if not (r.a0[ol] and r.a0[ky] and r.a0[ra]) then return nil end
+	local tavoite = M.ikKohde(r, spec, T0)
 	local a0s, a1s = r.a0[ol], r.a1[ol]:Inverse()
 	local a0e, a1e = r.a0[ky], r.a1[ky]:Inverse()
 	local kasi = r.a0[ra] * r.a1[ra]:Inverse() * r.grip[puoli]
 	local r0s, r0e = r.r0[ol], r.r0[ky]
 	local sgn = puoli == "o" and 1 or -1
 	local ut = r.koko.vartalo or Vector3.new(2, 1.7, 1)
-	local hx, hy, hz = ut.X / 2 + 0.05, ut.Y / 2 + 0.05, ut.Z / 2 + 0.05
+	local hand = r.koko[ra] or Vector3.new(0.5, 0.5, 0.5)
+	local turva = C.asetukset.ikTurva == true
+	local vara = turva and (math.max(hand.X, hand.Z) / 2 + 0.08 * r.skaala) or 0.05
+	local hx, hy, hz = ut.X / 2 + vara, ut.Y / 2 + vara, ut.Z / 2 + vara
+	local headCF = r.a0.paa and (r.a0.paa * (T0.paa or I) * r.a1.paa:Inverse())
+	local function paanSisalla(p)
+		if not turva or not headCF or not r.koko.paa then return 0 end
+		local q, h = headCF:PointToObjectSpace(p), r.koko.paa / 2
+		return math.max(0, math.min(h.X + vara - math.abs(q.X), h.Y + vara - math.abs(q.Y), h.Z + vara - math.abs(q.Z)))
+	end
 	local function sisalla(p)
 		local dx, dy, dz = hx - math.abs(p.X), hy - math.abs(p.Y), hz - math.abs(p.Z)
 		if dx > 0 and dy > 0 and dz > 0 then return math.min(dx, dy, dz) end
@@ -150,7 +164,16 @@ local function ik(r, puoli, spec, T0)
 		local g = (kyynar * E * a1e * kasi).Position
 		local d = (g - tavoite).Magnitude
 		local keski = (kyynar.Position + g) / 2
-		local pen = (sisalla(g) ^ 2 + sisalla(keski) ^ 2 + sisalla(kyynar.Position) ^ 2) * 8
+		local pen = (sisalla(g) ^ 2 + sisalla(keski) ^ 2 + sisalla(kyynar.Position) ^ 2
+			+ paanSisalla(g) ^ 2 + paanSisalla(keski) ^ 2) * (turva and 24 or 8)
+		-- Rinnan edessä kyynärpää pysyy alhaalla; ulos on tietoinen vaihtoehto.
+		local alas = spec.kyynarpaa == "alas" or (turva and spec.kyynarpaa == nil and tavoite.Z < -hz)
+		if alas then
+			pen += math.max(0, math.abs(kyynar.Position.X) - (ut.X / 2 + 0.45 * r.skaala)) ^ 2 * 0.3
+			pen += math.max(0, kyynar.Position.Y - tavoite.Y) ^ 2 * 0.3
+		elseif spec.kyynarpaa == "ulos" then
+			pen += math.max(0, ut.X / 2 + 0.6 * r.skaala - sgn * kyynar.Position.X) ^ 2 * 0.3
+		end
 		local reg = (x[1] ^ 2 + x[2] ^ 2 + x[3] ^ 2 + x[5] ^ 2) * 2e-6
 		return d * d + pen + reg
 	end
@@ -192,11 +215,17 @@ local function ik(r, puoli, spec, T0)
 	return { paras[1], paras[2], paras[3] }, { paras[4], 0, paras[5] }, math.sqrt(parasArvo)
 end
 
+local function poosikuvaus(nimi)
+	if type(nimi) == "table" then return nimi end
+	return (C.asetukset.poosiversio == 2 and K.POOSIT2 and K.POOSIT2[nimi]) or K.POOSIT[nimi]
+end
+
 -- laskee poosin nivelmuunnokset hahmolle (välimuistissa)
 local function laske(m, nimi)
 	laskut[m] = laskut[m] or {}
-	if type(nimi) == "string" and laskut[m][nimi] then return laskut[m][nimi] end
-	local P = type(nimi) == "table" and nimi or K.POOSIT[nimi]
+	local avain = type(nimi) == "string" and (tostring(C.asetukset.poosiversio or 1) .. ":" .. tostring(C.asetukset.ikTurva == true) .. ":" .. nimi)
+	if avain and laskut[m][avain] then return laskut[m][avain] end
+	local P = poosikuvaus(nimi)
 	if not P then error("tuntematon poosi: " .. tostring(nimi)) end
 	local r = rigi(m)
 	local q, w = {}, {}
@@ -248,7 +277,7 @@ local function laske(m, nimi)
 		T.lantio = muunna(r, "lantio", q.lantio)
 	end
 	local tulos = { T = T, w = w, ilme = P.ilme }
-	if type(nimi) == "string" then laskut[m][nimi] = tulos end
+	if avain then laskut[m][avain] = tulos end
 	return tulos
 end
 M.laske = laske
@@ -319,20 +348,22 @@ local function nykyinen(s)
 end
 
 -- lomitus = false: nivelet liikkuvat yhtä aikaa (esim. tarkka käsi kasvoille laatu 2:ssa)
-function M.poosi(m, nimi, kesto, tyyli, voima, suunta, lomitus, pohjaksi)
+function M.poosi(m, nimi, kesto, tyyli, voima, suunta, lomitus, pohjaksi, sailyta)
 	M.vapautaJahmetys(m)
 	local r = rigi(m)
 	if not r.kelpaa then return end
 	local P = laske(m, nimi)
 	local s = tila(m)
-	local kuvaus = type(nimi) == "table" and nimi or K.POOSIT[nimi]
+	local kuvaus = poosikuvaus(nimi)
 	if pohjaksi == nil then
 		pohjaksi = (type(nimi) == "string" and nimi:sub(1, 4) == "istu")
 			or (kuvaus.koko and kuvaus.lantio and (kuvaus.lantio.dy or 0) < 0)
 	end
 	if pohjaksi then s.pohja, s.pohjaNimi = P, nimi end
 	local A, wA = nykyinen(s)
-	local B, wB = {}, {}
+	-- PR #20:n vapautus on oletus; uusi säilytys vaatii riville sailyta=true.
+	local jatka = sailyta == true and not kuvaus.koko
+	local B, wB = jatka and table.clone(s.B) or {}, jatka and table.clone(s.wB) or {}
 	for key, T in pairs(P.T) do
 		B[key] = T
 		wB[key] = (P.w[key] or 1) * (voima or 1)
@@ -378,6 +409,23 @@ end
 function M.poosiNimi(m)
 	local s = tilat[m]
 	return s and type(s.nimi) == "string" and s.nimi or nil
+end
+
+function M.pohjaNimi(m)
+	return tilat[m] and tilat[m].pohjaNimi
+end
+
+-- Esiaseta vain niveliä. Osien CFrame-kirjoitukset siirtävät koko kytkettyä rigiä.
+function M.alkukuva()
+	for m, s in pairs(tilat) do
+		local r = rigi(m)
+		local T = {}
+		for _, key in ipairs(JARJ) do
+			local cf, w = arvo(s, key)
+			T[key] = cf and I:Lerp(cf, w) or I
+			if r.nivel[key] then r.nivel[key].Transform = T[key] end
+		end
+	end
 end
 
 -- Valvonta odottaa poosin lomituksen/jatkoliikkeen asettumista ja tunnistaa myös nimettömän pohjan.
@@ -520,8 +568,11 @@ function M.katseKulma(m, kohde)
 	return math.atan2(-d.X, -d.Z), math.atan2(d.Y, math.sqrt(d.X * d.X + d.Z * d.Z))
 end
 
-function M.katse(m, kohde, kesto)
+function M.katse(m, kohde, kesto, opt)
 	local s = tila(m)
+	opt = opt or {}
+	s.katseRaja = opt.raja ~= nil and math.clamp(tonumber(opt.raja) or 110, 0, 110) or nil
+	s.katseVartalo = opt.vartalo ~= false
 	C.peru(s.kwTw)
 	if kohde == false or kohde == nil then
 		s.kwTw = C.tween(function(v) s.kw = v end, s.kw, 0, kesto or 0.3, "Sine")
@@ -539,7 +590,7 @@ local function sovellaKatse(m, s, r, dts)
 	local juuri = C.juuri(m)
 	local tw = C.data(m).kaannosTw
 	local kaantyy = tw and not tw.ohi
-	local katseraja = rad(kaantyy and 60 or 110)
+	local katseraja = rad(math.min(s.katseRaja or 110, kaantyy and 60 or 110))
 	if juuri and s.katseJuuri then
 		-- Säilytä katseen maailmansuunta vartalon kääntyessä; siloitus jatkuu uudessa juurikehyksessä.
 		local suunta = Vector3.new(-math.sin(s.yaw), 0, -math.cos(s.yaw))
@@ -559,14 +610,15 @@ local function sovellaKatse(m, s, r, dts)
 	local k = math.min(1, dts * 12)
 	s.yaw += ((s.tyaw or 0) - s.yaw) * k
 	s.pitch += ((s.tpitch or 0) - s.pitch) * k
-	local yaw, vyaw = math.clamp(s.yaw, -rad(110), rad(110)), 0
+	local uusiRaja = s.katseRaja and katseraja or rad(110)
+	local yaw, vyaw = math.clamp(s.yaw, -uusiRaja, uusiRaja), 0
 	local raja = rad(kaantyy and 60 or 70)
-	if math.abs(yaw) > raja then
+	if s.katseVartalo ~= false and math.abs(yaw) > raja then
 		vyaw = math.clamp(yaw - raja * math.sign(yaw), -rad(40), rad(40))
 		yaw -= vyaw
 	end
 	-- Vartalon aiempi poosikierto sisältyy kokonaisrajaan.
-	if r.nivel.vartalo then
+	if s.katseVartalo ~= false and r.nivel.vartalo then
 		local w = r.nivel.vartalo
 		local r0 = r.r0.vartalo or I
 		local keho = r0 * w.Transform * r0:Inverse()
@@ -576,6 +628,7 @@ local function sovellaKatse(m, s, r, dts)
 		w.Transform = w.Transform:Lerp(muunna(r, "vartalo", tavoite), s.kw)
 		yaw = math.clamp(math.clamp(s.yaw, -rad(110), rad(110)) - uusiY, -raja, raja)
 	end
+	if s.katseRaja then yaw = math.clamp(yaw, -katseraja, katseraja) end
 	local pitch = math.clamp(s.pitch, -rad(45), rad(45))
 	local neck = r.nivel.paa
 	neck.Transform = neck.Transform:Lerp(muunna(r, "paa", CFrame.fromEulerAnglesYXZ(pitch, yaw, 0)), s.kw)
@@ -1194,7 +1247,8 @@ function M.init(c)
 					local katse = key == "paa" and s and s.kw > 0.001
 					local tw = key == "paa" and C.data(m).kaannosTw
 					local kaantyy = tw and not tw.ohi
-					local rajattu, yli = M.rajaaKierto(j.Transform, rad(kaantyy and 60 or katse and 110 or 100))
+					local raja = kaantyy and 60 or katse and (s.katseRaja or 110) or 100
+					local rajattu, yli = M.rajaaKierto(j.Transform, rad(raja))
 					if yli then
 						j.Transform = rajattu
 						if not katse and not kaantyy and not nivelVaroitukset[j] then
@@ -1282,7 +1336,7 @@ function M.init(c)
 		esilaske(kohtaus)
 	end)
 
-	C.parametrit({ "kerrat", "pida", "napakka", "dy", "voima", "tempo", "looppi", "kesto", "tyyli", "pohja", "ennakko", "kohta", "toinen", "ennakointi", "lomitus" })
+	C.parametrit({ "sailyta", "raja", "vartalo", "kerrat", "pida", "napakka", "dy", "voima", "tempo", "looppi", "kesto", "tyyli", "pohja", "ennakko", "kohta", "toinen", "ennakointi", "lomitus" })
 	C.rekisteroiHahmo("pohja", function(m, ev)
 		if ev.pohja == false and ev.poosi == nil and ev.ele == nil then M.poistaPohja(m, ev.kesto, true) end
 	end, { lisa = true })
@@ -1303,7 +1357,7 @@ function M.init(c)
 		end
 		local nimi = ev.poosi
 		if ev.dy and type(nimi) == "string" then
-			local P = table.clone(K.POOSIT[nimi] or {})
+			local P = table.clone(poosikuvaus(nimi) or {})
 			local l = P.lantio and table.clone(P.lantio) or { 0, 0, 0 }
 			l.dy = (l.dy or 0) + ev.dy
 			P.lantio = l
@@ -1324,7 +1378,7 @@ function M.init(c)
 			if s.eleId ~= oma or id ~= C.ajoId then return end
 		end
 		M.poosi(m, nimi, kesto, ev.tyyli or ((ev.napakka or ev.ennakointi) and "Back") or "Quad", ev.voima,
-			ev.ennakointi and Enum.EasingDirection.InOut or nil, ev.lomitus, ev.pohja)
+			ev.ennakointi and Enum.EasingDirection.InOut or nil, ev.lomitus, ev.pohja, ev.sailyta)
 		if ev.pohja then s.pohja, s.pohjaNimi = laske(m, nimi), nimi end
 		if type(ev.pida) == "number" then
 			local oma = s.eleId
@@ -1357,7 +1411,7 @@ function M.init(c)
 	C.rekisteroiHahmo("katse", function(m, ev, id, i, n, onLisa)
 		tila(m).kuuntelee = nil
 		tila(m).katseKaanto = ev.kaanny ~= nil and ev.kaanny == ev.katse
-		M.katse(m, ev.katse, not onLisa and ev.kesto or nil)
+		M.katse(m, ev.katse, not onLisa and ev.kesto or nil, ev)
 	end, { lisa = true })
 	C.rekisteroiHahmo("ilme", function(m, ev, id, i, n, onLisa)
 		M.ilme(m, ev.ilme, (not onLisa and ev.kesto) or 0.15)
@@ -1374,6 +1428,8 @@ function M.init(c)
 			end
 		end
 		if ev.hahmo == nil then return end
+		if ev.raja ~= nil and (type(ev.raja) ~= "number" or ev.raja ~= ev.raja or ev.raja < 0 or ev.raja > 110) then v("katse.raja: luku 0…110 astetta") end
+		if ev.vartalo ~= nil and type(ev.vartalo) ~= "boolean" then v("katse.vartalo: true tai false") end
 		if type(ev.poosi) == "string" and ev.poosi ~= "pois" and not K.POOSIT[ev.poosi] then v("tuntematon poosi '" .. ev.poosi .. "'") end
 		if type(ev.ele) == "string" and not K.ELEET[ev.ele] then v("tuntematon ele '" .. ev.ele .. "'") end
 		if type(ev.ilme) == "string" and not K.ILMEET[ev.ilme] then v("tuntematon ilme '" .. ev.ilme .. "'") end

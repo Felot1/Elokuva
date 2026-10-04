@@ -265,17 +265,15 @@ geometriakopio tutkitaan lähtöasennosta tavoitekulmaan enintään 3° välein 
 Alkuperäistä ovea ei siirretä. Hyvin ohut este näytteiden välissä voi jäädä havaitsematta.
 
 **Reittien aikajana:** ennakkotarkistus käyttää `hyppaa + kohde` -rivin loppupistettä seuraavien
-liikkeiden lähtönä ja huomioi aiemmat `osa + kaanna/liiku/piilota/nayta/palauta` -rivit.
-Samalla `kaanna`-liikkeestä raportoidaan pyyhkäisyn osumat. Asetettujen lavasteosien CFramet, pivotit,
-CanCollide, CanQuery ja LocalTransparencyModifier palautetaan myös tarkistusvirheessä. Älä muokkaa
-lavastetta tai käynnistä toista ajoa tarkistuksen aikana; PathfindingService voi odottaa.
-Käynnissä olevaan kohtaukseen tätä tilapäistä tarkistusta ei tehdä.
-
-Tarkistus on ennakkoarvio: reitti lasketaan rivin alkuhetken lavastetilassa; sen aikana liikkuva ovi,
-kesken hypyn alkava uusi liike, fysiikka ja jatkuva `kierra/ravista` vaativat testiajon. Quad/Sine/Linear
-liikkeet huomioidaan; muut easingit arvioidaan varoituksen kanssa lineaarisesti. Piilotetut osat poistetaan
-väliaikaisesti ennakkotarkistuksen törmäyskyselyistä; ajon piilotuksen fyysisiä lippuja ei muuteta.
-Osien piilotus voi siis vaikuttaa ajon reitinhaun valitsemaan kiertoon eri tavoin.
+liikkeiden lähtönä. Tarkistus ei kirjoita alkuperäisten hahmojen tai lavasteiden CFrameja, pivoteja,
+törmäyslippuja eikä näkyvyyttä. `osa + kaanna/liiku/piilota/nayta/palauta` arvioidaan numeerisessa tilassa.
+PathfindingService näkee oikean Workspacen: jos lavaste on aikajanalla muuttunut, myöhempi reitti ja
+kaanna-pyyhkäisy ohitetaan yhdellä selittävällä varoituksella. Tarkista nämä Playssa törmäysvahdilla.
+Alkuperäisessä tilassa oven pyyhkäisy käyttää tuhottavia osakopioita; alkuperäistä ovea ei käännetä.
+Käynnissä olevan kohtauksen reittitarkistus ohitetaan. Staattisen lavasteen reitinhaku säilyy.
+Piilotettujen alkuperäisten osien fyysisiä lippuja ei vaihdeta PFS:ää varten, joten se voi kiertää myös
+Editissä törmäävän näkymättömän osan. Kesken hypyn alkava liike, fysiikka ja jatkuva kierra/ravista
+vaativat testiajon. Tämä rajaus korvaa aiemman tilapäisen lavastesiirron (vika #95).
 
 **Poosit:** `T.esikatselePoosit("Kettu", {"antautuu", "antautuu_valja", "kadet_poskille", "kadet_poskien_viereen"})`
 raportoi jokaiselle esikatselukloonille poosin, hahmon, klassisen/dynaamisen päätyypin sekä käden/käsivarren
@@ -510,3 +508,138 @@ Havainnot odottavat Studio-hyväksyntää parannuslistassa.
   Yksittäisen hahmon arvot säilyvät. Valot päivittyvät 0.1 s välein; vähintään viiden hahmon ryhmästä tulee yksi huomio.
 - `valot + valkkyy` käyttää kohtauskelloa ja palauttaa välkyntää edeltäneen tilan.
   Myöhempi samojen valojen komento voittaa. Samalla rivillä `sammuta`/`sytyta` voittaa välkynnän.
+
+## Kamera ja Studio-korjaukset 2026-10-05
+
+Käyttäjän 71f4e7c-kokeessa #95 läpäisi (2632 osaa, 0 muutosta), mutta uudelleenajo ja vanhojen poosien ulkoasu hylättiin (#97–98). Tämän kierroksen korjausten [Studio-testit ja hyväksymisrajat](STUDIO_2026_10_05_TESTIT.md) ovat ajamatta.
+[Kilpailijatutkimus](TUTKIMUS_KILPAILIJAT_2026_10.md) erottaa kuvanäytehavainnot automaattisista arvioista ja puuttuvista äänimittauksista.
+
+### Helpot kameraliikkeet
+
+Alla olevat kameraliikkeiden kestot käyttävät kohtauskelloa. Vanha käsivaravärinä säilyy reaaliaikaisena; sen sitominen kelloon vaatii kasivaraKello=true.
+Uusi kameranvaihto lopettaa edellisen otoksen liikkeen. Käytä yhtä varsinaista liiketapaa per rivi.
+
+| Avain | Arvo, yksikkö ja oletus | Esimerkki |
+|---|---|---|
+| asetukset.kameraElo | 0…1, oletus 0; hidas elo yli 1 s otoksissa vain erikseen valittuna | kameraElo=0.25 |
+| drift | Rivin ohitus: false tai 0…1. Pysyy seuraavaan leikkaukseen. | drift=false valvontakameraan |
+| seuranta | Hahmon nimi, uusi pehmeä seuraaminen | seuranta="Kettu" |
+| seurantaViive | Positiivinen aikavakio sekunteina, oletus 0.18; noin 63 % korjauksesta yhdessä aikavakiossa | seurantaViive=0.15 |
+| etaisyys seurannassa | Vector3 hahmon juuren paikallisessa suunnassa; oletus (0,3,10) nastaa | etaisyys=Vector3.new(2,3,9) |
+| kaariajo | Astetta kohteen ympäri; negatiivinen toiseen suuntaan | kaariajo=-25 |
+| pushIn | Etäisyyden vähennysosuus, 0 < arvo < 1 | pushIn=0.2 |
+| pullOut | Etäisyyden lisäysosuus, positiivinen | pullOut=0.3 |
+| whipPan | {alku="Kettu", loppu="Isa"}; kesto oletus 0.25 s | whipPan={alku="Kettu",loppu="Isa"} |
+| dollyZoom | Etäisyyden kerroin, positiivinen; uusi, renderissä alustettava vertigo-muunnelma | dollyZoom=1.5, kohde="Kettu" |
+| nopeusramppi | {alku=0.2,loppu=2}; suhteelliset positiiviset nopeudet | Liike kiihtyy ja päättyy silti samassa kohdassa/kestossa. |
+| suunta | "In", "Out" tai "InOut", kameralla oletus InOut | tyyli="Quad", suunta="Out" |
+| kaari kameraosan liu'ussa | Luku = nousu tai Vector3 = sivu/nousu/syvyys alkukameran suunnassa, nastoina | kaari=Vector3.new(1,0.5,0) |
+| liuku kameraosalle | Siirtymän kesto sekunteina | kamera="K2", liuku=1.2 |
+
+```lua
+asetukset = { kameraElo=0.25, kasivara=0 },
+tapahtumat = {
+    {t=0, kamera={kohde="Kettu",rajaus="puoli"}, pushIn=0.2, kesto=1.2, suunta="Out"},
+    {t=1.4, seuranta="Kettu", seurantaViive=0.18, etaisyys=Vector3.new(2,3,9), drift=false},
+    {t=1.4, hahmo="Kettu", kavele="Ovi", kesto=2},
+    {t=3.6, kamera={kohde="Kettu",rajaus="puoli"}, kaariajo=25, kesto=1.5},
+    {t=5.3, kamera={kohde="Kettu",rajaus="lahi"}, pullOut=0.35, kesto=0.8},
+    {t=6.3, whipPan={alku="Kettu",loppu="Isa"}, kesto=0.25, drift=false},
+    {t=7, kamera={kohde="Kettu",rajaus="puoli"}, pushIn=0.25, kesto=2,
+        tyyli="Linear", nopeusramppi={alku=0.2,loppu=2}},
+    {t=9.2, kamera={kohde="Kettu",rajaus="puoli"}, dollyZoom=1.5, kohde="Kettu", kesto=1.2},
+    {t=10.6, kamera="K2", liuku=1.2, tyyli="Sine", suunta="InOut", kaari=Vector3.new(1,0.5,0)},
+}
+```
+
+Push/pull/kaariajo ovat olemassa olevan liike-toiminnon helppoja avaimia; vanhat liike/maara-rivit säilyvät.
+dollyZoom laskee lähtöetäisyyden renderissä saman hetken siirtojen jälkeen. Vanha vertigo säilyttää PR #20:n tapahtumahetken etäisyysmittauksen ja tween-ajoituksen. Se pitää kohteen kuvakoon likimain samana muuttamalla etäisyyttä ja FOV:ia; kertoimen 0.25…4 ja dollyn FOV:n 4…115° rajat rajoittavat äärimmäisiä arvoja.
+Whip pan kääntää kameraa paikallaan ja seuraa molempien kohteiden nykyisiä pisteitä. Sijoita lähtökamera niin, etteivät kohteet ole sen keskipisteessä.
+Nopeusramppi toimii nimetyssä liikkeessä, kameraradassa, dolly zoomissa, whip panissa ja kameraosan liu'ussa. Se integroi lineaarisesti muuttuvan nopeuden, normalisoi päätepisteen ja käyttää sen jälkeen easingia; käytä tyyli="Linear", jos haluat pelkän nopeusrampin. Se ei muuta äänen tai hahmoanimaation nopeutta eikä seurannan viivettä.
+
+Drift ei kerrostu nimettyyn liike-ajoon, dolly zoomiin eikä hahmon pään POV-kuvaan. Muihin moodeihin, esimerkiksi seurantaan, se voi kerrostua; käytä drift=false täsmälliseen mittaukseen. Viimeisen otoksen päättymistä ilman seuraavaa leikkausta ei aina tiedetä, joten sitä käsitellään pitkäkestoisena. Drift on hidas siirto, ei rajattomasti paikallaan värisevä kamera: pitkän otoksen lopputulos pitää tarkistaa.
+Vanha kohtaus säilyttää kameransa ilman lisäasetuksia: uuden kameraElo-asetuksen oletus on 0. Aiemmin kirjoitettu elavakamera=true/luku säilyttää vanhan liikkeen myös lyhyissä otoksissa ja vertigon kanssa. kameraElo ja rivin drift ohittavat sen; uusi drift rajautuu yli 1 s otoksiin ja väistyy dollyn ajaksi. kasivara säilyttää vanhan reaaliaikaisen kohinansa. Uusi asetukset.kasivaraKello=true sitoo sen kohtauskelloon (myös pysäytykseen).
+
+Kameraosien liuku tukee kaarta ja kaikkia kolmea easing-suuntaa. Suhteellisen kamera-taulukon vanha liuku säilyttää aiemman InOut-käytöksen; käytä nimettyjä osia kaarevaan siirtymään.
+Kaari ei ole reitinhaku: tarkista seinät ja kuvakohteen peitto. Nykyinen BlurEffect ei ole aito motion blur.
+
+T.tarkista(nimi) arvioi yli 1,5 s otokset, joilta puuttuvat kameraelo ja nimetyn kohteen liike. Ajossa vertaillaan 0,2 s välein toteutunutta kameraa, FOV:ia sekä nimetyn hahmon juurta, päätä, käsiä ja vartaloa. Yksi varoitus per paikallaan oleva otos. Kameraosalle anna kuvakohteet={"Kettu"}, jotta kohteen eleet tunnetaan. Edit-varoitus on heuristiikka: se ei simuloi ilmeitä tai kaikkia animaatioita.
+
+### Vanhojen kohtausten oletukset ja uudet valinnat
+
+PR #20:n poosit ja istumiskorkeus säilyvät ilman muutoksia kohtausdataan. Uudet valinnat ovat toisistaan riippumattomia:
+
+| Avain | Oletus | Uusi toiminta |
+|---|---|---|
+| asetukset.istuinsovitus | 1 | 2: sovita reisien alapinnat; tunnista myös näkymätön ElokuvaIstuin=true-osa. |
+| asetukset.poosiversio | 1 | 2: väljemmät ylpea, osoita_itseaan (myös _v), kadet_poskille, nayttaa_lihaksia, kadet_lanteille sekä istuu/istuu_rento-käsien IK reisille. |
+| asetukset.ikTurva | false | true: lisää käden koon huomioiva torso-/pääväistö ja rinnan edessä alhaalla olevaa kyynärpäätä suosiva kustannus. |
+| asetukset.sailytaIstuminen | false | true: leikkauksessa=true-siirto säilyttää istuu-alkuisen pohjan ja sovittaa uuteen istuimeen siirron jälkeen. Jos tukea ei löydy tai pohja=false, pohja vapautuu. |
+| asetukset.alkukuva | false | true: ajossa t=0-siirrot ennen pooseja, kesto=0, kumpikin kerran. Nivelet asetetaan Transformilla; osien CFrameja ei kirjoiteta. |
+| rivin sailyta | false | true: osittainen poosi säilyttää edellisen poosin muut nivelten tavoitteet. koko=true määrittelee koko poosin. |
+| asetukset.kameraTurva | false | true: kameraosan kuvakohteet osallistuvat myös ajon turvakohteen valintaan. |
+| asetukset.kasivaraKello | false | true: käsivaravärinä seuraa kohtauskelloa. |
+
+Uudelleenkäynnistys palauttaa juuret absoluuttisesti ensimmäisessä valmistelussa/ajossa talletettuihin CFrameihin vanhojen liikkeiden, poosien ja skaalan purun jälkeen. Vasta sitten valmistellaan kamera ja käsitellään uuden ajon rivit. E.valmistele ei aja t=0-rivejä. alkukuva=false säilyttää vanhan aikajanan järjestyksen ja poosien kestot; alkukuva=true esiasettaa nivelet ennen esilatausta. Motor6D:n ensimmäisen näkyvän ruudun toteutuminen pitää tarkistaa Studiossa.
+
+Istumapohja säilyy normaalisti osittaisen poosin alla kuten PR #20:ssä. sailyta=true voi säilyttää myös aiemman vartalokierron ja rannetaivutuksen: tällöin samat olka- ja kyynärkulmat eivät tarkoita samaa käden maailmansijaintia. poosi=false vapauttaa poosin.
+
+kohde="paa"-IK:n siirto on UpperTorson suunnassa kuten PR #20:ssä. kyynarpaa="alas" tai "ulos" on uusi tietoinen valinta. IK:n turvakustannus ei takaa törmäyksettömyyttä kaikilla avatar-mitoilla. Versiossa 2 näkymättömän istuimen pitää olla CanQuery=true; reisien ja pinnan väliin jää 0,03 nastan vara. Monimutkainen mesh/kalteva istuin tarvitsee kuva-arvion. Seisovan hahmon istuinläpäisystä annettava varoitus ei muuta hahmon paikkaa.
+
+```lua
+asetukset = {istuinsovitus=2, poosiversio=2, ikTurva=true,
+    sailytaIstuminen=true, alkukuva=true, kameraElo=0.25},
+tapahtumat = {
+    {t=0, hahmo="Kettu", siirra="Istumapaikka", taso=true},
+    {t=0, hahmo="Kettu", poosi="istuu"},
+    {t=1, hahmo="Kettu", poosi={paa={15,0,0}}, sailyta=true},
+    {t=1.5, hahmo="Kettu", katse="Isa", raja=45, vartalo=false},
+    {t=2, hahmo="Kettu", poosi={oKasi={kohde="paa",siirto=Vector3.new(1.4,-0.35,-0.8),kyynarpaa="alas"}}},
+}
+```
+
+Katseen uusi raja on 0…110 astetta. Ilman raja-avainta vanhat kääntymisen aikaiset rajat säilyvät. vartalo=false estää katseen automaattisen vartalokäännön; se ei peru erillistä vartalopoosia, hengitystä tai kaanny-toimintoa. Takana olevan katsekohteen Edit-varoitus on arvio.
+
+### Ajoneuvo, Edit-tarkistus ja apurit
+
+```lua
+{t=0, hahmo="Kettu", kyydissa="Lavaste/Vaunu"},
+{t=1, osa="Lavaste/Vaunu", liiku=Vector3.new(0,5,-20), kesto=3, tyyli="Quad", suunta="In"},
+{t=4.5, hahmo="Kettu", kyydissa=false},
+```
+
+Kyydissä hahmon juuri säilyttää suhteensa mallin/osaan koko pivot-CFrameen, myös kallistukseen. Irrota kyydistä ennen omaa kävelyä, hyppyä tai nousua: kiinnitys voittaa juuren muun liikkeen. siirra ja uudelleenkäynnistys vapauttavat kiinnityksen. Jos malli poistuu, kiinnitys loppuu. Osa-liikkeen vanha easing-oletus Out säilyy; uusi suunta="In" antaa kiihtyvän liikkeen.
+
+Editin kameratarkistus käyttää ajoitettua siirra-kohdetta ennen otosta. Jos hahmon paikkaa ei voida päätellä kävelyn, istuutumisen tai kyydin vuoksi, se jättää kyseisen hahmon peittovaroituksen tekemättä. Se ei laske täydellistä Play-asentoa. Tarkistus laskee juuren ja pään CFrame-arvot kirjoittamatta niitä Instanceihin, myös virhepolussa. Siirrettyjen hahmojen keskinäistä peittoa ei arvioida niiden vanhoista Edit-rungoista; varmista se Playssa.
+Kaanna-raportti yhdistää saman mallin havainnot, kertoo aikavälin ja määrän ja ohittaa jo lähtöasennossa koskettavat parit. Pintaraportti on edelleen enintään kymmenen ryhmää ja yhteenveto; tärkeät viestit lajitellaan ennen pintaryhmiä.
+
+```lua
+-- Playn clientissä:
+local T = require(game.ReplicatedStorage.Elokuva.Tyokalut)
+local teksti, parit = T.tarkistaOsumat("Vuoristorata", {alku=0,loppu=5})
+T.kameraKoe("K_Koe", Vector3.new(0,6,10), "Kettu")
+
+-- Editissä:
+T.piste("Roikkuu", Vector3.new(0,8,0), Vector3.new(0,8,-1), {ilmassa=true})
+```
+
+T.tarkistaOsumat mittaa normaalilla kohtauskellolla 0,1 s välein ja raportoi täydet osapolut ryhmissä HAHMOT, OMA ja LAVASTE. OMA sisältää saman hahmon käsi–vartalo/pää/olkavarsi-osumat; LAVASTE sisältää käsien ja käsivarsien osumat myös CanCollide=false-koristeisiin. Saman parin toistot yhdistetään; raportin aikaväli voi sisältää välissä osumattomia hetkiä. Lyhyemmät kuin 0,1 s kontaktit voivat jäädä väliin.
+
+Apuri tallentaa kellon, pysäytys-/kuvasarja-attribuutit ja asetukset. Se palauttaa käynnissä olleen kohtauksen aiempaan aikaan uudelleenajolla ja sen jälkeen kellotilan. Satunnaiset/fysiikkaan perustuvat tapahtumat eivät välttämättä toistu identtisinä; tämä palautus on osittainen eikä täydellinen fysiikkatilan tilannekuva. Uudempi R-ajo keskeyttää palautuksen. Testaa pysäytys ja jatko apurin jälkeen ennen nauhoitusta.
+
+T.kameraKoe siirtää kameraosan Play-clientissä, vaihtaa näkymän siihen, pysäyttää kellon ja tulostaa T.kamera-rivin Edit-tilaan kopioitavaksi. Se ei tallenna Play-muutosta pysyvästi. T.pisteen neljäs argumentti hyväksyy uuden taulukon tai vanhan numeerisen lattiaY:n; ilmassa=true säilyttää annetun Y:n ja hiljentää korkeuserovaroituksen. ilmassa=false poistaa merkin.
+
+### Tarkistuksen suoja ja pysäytys/uudelleenajo (#95–96)
+
+`T.tarkista` ja `T.tarkistaTeksti` eivät siirrä alkuperäisiä osia edes väliaikaisesti. Käytä sivuvaikutuksettomia dataa palauttavia kohtausmoduuleja: tarkistus lataa kohtausmoduulin require-kutsulla, joka ei ole mielivaltaisen koodin hiekkalaatikko. Tarkka muuttumattomuuskoe: [tools/testaa_edit_muuttumattomuus_studiossa.luau](../tools/testaa_edit_muuttumattomuus_studiossa.luau).
+
+Ajo hylkää Hahmot-kansion juuren, jonka etäisyys origosta on yli 100000 nastaa tai CFrame sisältää NaN/Inf-arvon. Tarkistus tehdään ennen valmistelua, rivin suoritusta sekä renderöinti-/simulaatiopäivityksissä. VIRHE jää Outputiin ja `E.C.ajovirhe`-kenttään; kello jäätyy, jonot ja tweenit peruuntuvat. Jatka-komento ei vapauta virhetilaa. Korjaa tai luo vioittunut hahmo uudelleen Editissä ja aloita uusi ajo; suoja ei yritä rekonstruoida jo rikkoutunutta geometriaa.
+
+Playn clientissä nämä voi asettaa samassa kutsussa kummassa järjestyksessä tahansa, ilman odotusta:
+
+```lua
+workspace:SetAttribute("ElokuvaPysahdy", 0.7)
+workspace:SetAttribute("ElokuvaUudelleen", os.clock())
+```
+
+Uudelleen-attribuutin arvon on vaihduttava jokaisella pyynnöllä. Ohjaajan on oltava käytössä. Ydin lukee tavoitteen ajon alussa ja estää vanhaa renderöintikierrosta kuluttamasta uuden ajon pysäytystä ennen Ohjaajan callbackia. Ruutu rajataan tavoiteaikaan; esilataus ei kuluta pyyntöä. `ElokuvaJatka=true` jatkaa normaalisti. Testi: [tools/testaa_pysaytys_uudelleen.client.luau](../tools/testaa_pysaytys_uudelleen.client.luau).

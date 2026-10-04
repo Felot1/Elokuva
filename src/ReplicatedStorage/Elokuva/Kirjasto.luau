@@ -122,7 +122,7 @@ P.sanky_paniikki = { koko = true, maahan = true, vartalo = { -4, 0, 0 }, oLonkka
 P.painaa_vatsaa = { vartalo = { -38, 0, 0 }, paa = { 20, 0, 0 }, oOlka = { 75, 0, -8 }, oKyynar = { 15, 0, 0 }, vOlka = { 75, 0, 8 }, vKyynar = { 15, 0, 0 } }
 P.istuu = { koko = true, lantio = { 0, 0, 0, dy = -0.75 }, oLonkka = { 90, 0, 4 }, oPolvi = { -90, 0, 0 }, vLonkka = { 90, 0, -4 }, vPolvi = { -90, 0, 0 },
 	oOlka = { 25, 0, 6 }, oKyynar = { 45, 0, 0 }, vOlka = { 25, 0, -6 }, vKyynar = { 45, 0, 0 } }
--- istuu pulpetissa: kädet rentoina sivuilla pöytälevyn alapuolella (eivät osu pöytään kääntyessä)
+-- istuu pulpetissa: oletuskädet reisien päällä pöytälevyn alapuolella
 P.istuu_rento = { koko = true, lantio = { 0, 0, 0, dy = -0.75 }, oLonkka = { 90, 0, 4 }, oPolvi = { -90, 0, 0 }, vLonkka = { 90, 0, -4 }, vPolvi = { -90, 0, 0 },
 	oOlka = { 4, 0, 2 }, oKyynar = { 12, 0, 0 }, vOlka = { 4, 0, -2 }, vKyynar = { 12, 0, 0 } }
 P.istuu_maassa = { koko = true, maahan = true, vartalo = { 8, 0, 0 }, oLonkka = { 90, 0, 6 }, oPolvi = { -8, 0, 0 }, vLonkka = { 90, 0, -6 }, vPolvi = { -8, 0, 0 },
@@ -207,6 +207,19 @@ P.kavely_reipas = { vartalo = { 3, 0, 0 }, paa = { 6, 0, 0 } }
 P.kavely_zombi = { oOlka = { 90, 0, 4 }, oKyynar = { 8, 0, 0 }, vOlka = { 90, 0, -4 }, vKyynar = { 8, 0, 0 }, paa = { -5, 0, 10 }, vartalo = { -6, 0, 0 } }
 K.KAVELYTYYLIT = { hiipii = { "kavely_hiipii", 0.6 }, ylpea = { "kavely_ylpea", 0.9 }, surullinen = { "kavely_surullinen", 0.7 }, kiire = { "kavely_kiire", 1.25 },
 	reipas = { "kavely_reipas", 1.1 }, zombi = { "kavely_zombi", 0.6 } } -- { poosi, nopeuskerroin }
+
+-- Vain asetukset.poosiversio=2 ottaa uudet väljät asennot käyttöön.
+local P2 = {}
+K.POOSIT2 = P2
+P2.osoita_itseaan = { oKasi = { kohde = "rinta", siirto = V3(0.45, 0.25, -1.15), kyynarpaa = "alas" }, paa = { -8, 0, 0 } }
+P2.kadet_lanteille = { oKasi = { kohde = "lantio", siirto = V3(1.55, 0.2, -0.65) }, vKasi = { kohde = "lantio", siirto = V3(-1.55, 0.2, -0.65) } }
+P2.ylpea = { oKasi = { kohde = "lantio", siirto = V3(1.55, 0.2, -0.65) }, vKasi = { kohde = "lantio", siirto = V3(-1.55, 0.2, -0.65) }, vartalo = { 8, 0, 0 }, paa = { 12, 0, 0 } }
+P2.kadet_poskille = { oKasi = { kohde = "paa", siirto = V3(1.4, -0.35, -0.8), kyynarpaa = "alas" }, vKasi = { kohde = "paa", siirto = V3(-1.4, -0.35, -0.8), kyynarpaa = "alas" }, vartalo = { 8, 0, 0 }, paa = { 6, 0, 0 } }
+P2.nayttaa_lihaksia = { oOlka = { 15, 0, 80 }, oKyynar = { 65, 0, 0 }, vOlka = { 15, 0, -80 }, vKyynar = { 65, 0, 0 }, vartalo = { 5, 0, 0 } }
+P2.istuu = { koko = true, lantio = { 0, 0, 0, dy = -0.75 }, oLonkka = { 90, 0, 4 }, oPolvi = { -90, 0, 0 }, vLonkka = { 90, 0, -4 }, vPolvi = { -90, 0, 0 },
+	oKasi = { kohde = "lantio", siirto = V3(0.7, 0.1, -1.35), kyynarpaa = "alas" }, vKasi = { kohde = "lantio", siirto = V3(-0.7, 0.1, -1.35), kyynarpaa = "alas" } }
+P2.istuu_rento = { koko = true, lantio = { 0, 0, 0, dy = -0.75 }, oLonkka = { 90, 0, 4 }, oPolvi = { -90, 0, 0 }, vLonkka = { 90, 0, -4 }, vPolvi = { -90, 0, 0 },
+	oKasi = { kohde = "lantio", siirto = V3(0.7, 0.1, -1.35), kyynarpaa = "alas" }, vKasi = { kohde = "lantio", siirto = V3(-0.7, 0.1, -1.35), kyynarpaa = "alas" } }
 
 -- näistä tehdään peilikuva nimellä <nimi>_v (vasen käsi/jalka)
 K.PEILAA = { "kutsuu_a", "kutsuu_b", "koputtaa_a", "koputtaa_b", "tervehtii", "peukku", "raapii_paata_a", "raapii_paata_b", "katsoo_kauas",
@@ -734,6 +747,7 @@ end
 
 for _, n in ipairs(K.PEILAA) do
 	if P[n] and not P[n .. "_v"] then P[n .. "_v"] = K.peilaa(P[n]) end
+	if P2[n] then P2[n .. "_v"] = K.peilaa(P2[n]) end
 end
 
 -- sänkyvariaatiot: istuva alavartalo (sanky_istuu) + ylävartalon poosi, esim. sanky_suu_kiinni

@@ -3,3 +3,5 @@
 *.rbxl
 *.rbxlx
 __pycache__/
+.tyokalut/
+.tutkimus/

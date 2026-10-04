@@ -157,7 +157,7 @@ M.este = este
 -- Ennakkoarvio seuraa myös aiempia siirtoja. Ei muuta reittiä tai lavastetta.
 function M.tarkistaReitit(lista, varoita)
 	local sijainnit, params = {}, esteParams()
-	Tarkistustila.aja(C, lista, function(x)
+	Tarkistustila.aja(C, lista, function(x, tila)
 		local ev=x.ev
 		local kohde=ev.siirra or ev.kavele or ev.juokse or (ev.hyppaa and ev.kohde)
 		if x.ohita or not kohde or not ev.hahmo then return end
@@ -178,6 +178,12 @@ function M.tarkistaReitit(lista, varoita)
 					local korkeus = ev.hyppaa and hum and (hum.HipHeight + r.Size.Y/2) or r.Position.Y-jalat
 					sijainnit[m]=Vector3.new(p.X,lattia and lattia+korkeus or prev.Y,p.Z)
 				end
+				continue
+			end
+			if tila.muuttunut then
+				-- PFS ei näe numeerista lavastetilaa. Säilytä vain seuraavan reitin lähtöpiste.
+				local pisteet = reitti(m,kohde,ev,i,#hahmot,prev)
+				sijainnit[m] = pisteet[#pisteet] or prev
 				continue
 			end
 			local y=C.lattia(prev+Vector3.new(0,2,0),ohitettavat()) or jalat
@@ -575,6 +581,16 @@ local function istuinPaikka(m, osa, asento, look)
 	local koko = rigi.koko.lantio
 	local puolikas = (math.abs(lantio.RightVector.Y) * koko.X + math.abs(lantio.UpVector.Y) * koko.Y
 		+ math.abs(lantio.LookVector.Y) * koko.Z) / 2
+	local alin = lantio.Position.Y - puolikas -- PR #20:n lantiosovitus on oletus.
+	if C.asetukset.istuinsovitus == 2 then
+		alin = math.huge
+		for _, key in ipairs({ "oLonkka", "vLonkka" }) do
+			local reisi, mitta = rot * cf[key], rigi.koko[key]
+			local puoli = (math.abs(reisi.RightVector.Y) * mitta.X + math.abs(reisi.UpVector.Y) * mitta.Y
+				+ math.abs(reisi.LookVector.Y) * mitta.Z) / 2
+			alin = math.min(alin, reisi.Position.Y - puoli)
+		end
+	end
 	local param = RaycastParams.new()
 	param.FilterType = Enum.RaycastFilterType.Include
 	param.FilterDescendantsInstances = { osa }
@@ -583,7 +599,7 @@ local function istuinPaikka(m, osa, asento, look)
 	local osuma = workspace:Raycast(Vector3.new(lantioXZ.X, osa.Position.Y + korkeus, lantioXZ.Z),
 		Vector3.new(0, -2 * korkeus, 0), param)
 	assert(osuma and osuma.Normal.Y > 0.2, "istu: lantion alta ei löydy istuinosan yläpintaa; tarkista osan suunta ja koko")
-	return Vector3.new(paikka.X, osuma.Position.Y - lantio.Position.Y + puolikas + 0.03, paikka.Z)
+	return Vector3.new(paikka.X, osuma.Position.Y - alin + 0.03, paikka.Z)
 end
 M.istuinPaikka = istuinPaikka
 
@@ -605,7 +621,7 @@ function M.istuimenVierus(osa, lahto, leveys)
 end
 
 function M.istuimenEtaisyys(osa, paikka)
-	if not osa:IsA("BasePart") or osa.Transparency >= 0.95 then return nil end
+	if not osa:IsA("BasePart") or (osa.Transparency >= 0.95 and not (C.asetukset.istuinsovitus == 2 and osa:GetAttribute("ElokuvaIstuin") == true)) then return nil end
 	local nimi = osa.Name:lower()
 	if not (osa:IsA("Seat") or osa:IsA("VehicleSeat") or nimi:find("istuin",1,true)
 		or osa:GetAttribute("ElokuvaIstuin") == true) then return nil end
@@ -639,6 +655,7 @@ function M.sovitaIstuminen(m, ev, asento, kesto)
 	local loppu = CFrame.lookAt(paikka,paikka+look.Unit)
 	d.asentoTw = C.tween(function(e) if r.Parent then r.CFrame=alku:Lerp(loppu,e) end end,
 		0,1,kesto or 0.2,"Sine",Enum.EasingDirection.InOut)
+	return osa
 end
 
 local function asetu(m, ev, i, n, T)
@@ -1455,6 +1472,20 @@ local function valvo()
 			local cf = CFrame.new(r.Position.X, jalat + 0.7 + korkeus / 2, r.Position.Z) * r.CFrame.Rotation
 			local osumat = osatSisalla(cf, Vector3.new(1.3 * sk, korkeus, 0.7 * sk))
 			local istuva = pohja or poosi:find("istu") or poosi == "lepotuoli"
+			if not istuva then
+				local op = OverlapParams.new()
+				op.FilterType = Enum.RaycastFilterType.Exclude
+				op.FilterDescendantsInstances = ohitettavat()
+				op.BruteForceAllSlow = true
+				for _, nimi in ipairs({ "LowerTorso", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" }) do
+					local osa = m:FindFirstChild(nimi)
+					for _, p in ipairs(osa and workspace:GetPartsInPart(osa, op) or {}) do
+						if M.istuimenEtaisyys(p, r.Position) then
+							ilmoita(m.Name .. "|istuin|" .. p:GetFullName(), m.Name .. " seisoo istuinosan " .. p:GetFullName() .. " sisällä")
+						end
+					end
+				end
+			end
 			local tuki = istuva and ((istuin and istuin.osa) or d.valvontaIstuin)
 			if istuva and not tuki then
 				-- Vanha pohja=true / LEPO ei nimeä tuolia. Tunnista vain lantion alla oleva tukiosa.
@@ -1500,10 +1531,30 @@ end
 function M.init(c)
 	C = c
 	C.nakyvyys = nakyvyys
+	function M.tallennaAlut()
+		local f = C.kansio("Hahmot")
+		for _, m in ipairs(f and f:GetChildren() or {}) do
+			local r = m:IsA("Model") and C.juuri(m)
+			if r and not alkuCF[m] then alkuCF[m] = r.CFrame end
+		end
+	end
+
+	function M.palautaAlut()
+		for m, cf in pairs(alkuCF) do
+			local r = m.Parent and C.juuri(m)
+			if r then r.CFrame = cf end
+		end
+	end
 
 	C.kun("paivitys", function(dts)
 		paivitaLiikkeet(dts)
 		paivitaVierella(dts)
+		for m, d in pairs(C.hahmoData) do
+			local k, r = d.kyyti, C.juuri(m)
+			if k and r then
+				if k.osa.Parent then r.CFrame = k.osa:GetPivot() * k.suhde else d.kyyti = nil end
+			end
+		end
 	end)
 	task.defer(function() C.kun("kamera", valvo) end)
 	C.kun("jalkisim", function()
@@ -1567,9 +1618,8 @@ function M.init(c)
 				d.hyppy = nil
 				d.persoona = nil
 				C.peru(d.kaannosTw)
-				if not alkuCF[m] then alkuCF[m] = r.CFrame end
-				r.CFrame = alkuCF[m]
 				d.istuin = nil
+				d.kyyti = nil
 				d.valvontaIstuin = nil
 				C.lopetaAnim(m, "kaikki", 0)
 				nakyvyys(m, 0)
@@ -1608,7 +1658,26 @@ function M.init(c)
 	C.rekisteroiHahmo("kavele", function(m, ev, id, i, n) poisPohjasta(m) liiku(m, ev.kavele, 8, ev, "kavely", i, n) end)
 	C.rekisteroiHahmo("juokse", function(m, ev, id, i, n) poisPohjasta(m) liiku(m, ev.juokse, 16, ev, "juoksu", i, n) end)
 	C.rekisteroiHahmo("kaanny", function(m, ev) kaanny(m, ev.kaanny, ev.kesto, ev.tyyli) end)
-	C.rekisteroiHahmo("siirra", function(m, ev) poisPohjasta(m) siirra(m, ev.siirra, ev) end)
+	C.rekisteroiHahmo("siirra", function(m, ev)
+		local pohja = C.asetukset.sailytaIstuminen == true and ev.leikkauksessa and ev.pohja ~= false and C.Ilmaisu.pohjaNimi(m)
+		local istuva = pohja and type(pohja) == "string" and pohja:sub(1, 4) == "istu"
+		if not istuva then poisPohjasta(m) end
+		C.data(m).kyyti = nil
+		siirra(m, ev.siirra, ev)
+		if istuva then
+			-- Uuden istuimen sovitus tehdään siirron jälkeen. Vanha tukiosa ei seuraa mukana.
+			C.data(m).istuin = nil
+			if not M.sovitaIstuminen(m, ev, pohja, 0) then poisPohjasta(m) end
+		end
+	end)
+	C.rekisteroiHahmo("kyydissa", function(m, ev)
+		local d = C.data(m)
+		if ev.kyydissa == false then d.kyyti = nil return end
+		local o = C.etsiOsa(ev.kyydissa)
+		assert(o and o:IsA("PVInstance"), "kyydissa: mallia tai osaa ei löydy")
+		pysayta(m)
+		d.kyyti = { osa = o, suhde = o:GetPivot():ToObjectSpace(C.juuri(m).CFrame) }
+	end, { lisa = true })
 	C.rekisteroiHahmo("istu", function(m, ev, id, i, n) istu(m, ev, i, n) end)
 	C.rekisteroiHahmo("nouse", function(m, ev) nouse(m, ev) end)
 	C.rekisteroiHahmo("makaa", function(m, ev, id, i, n) makaa(m, ev, i, n) end)
@@ -1645,6 +1714,10 @@ function M.init(c)
 	C.rekisteroi("joukko", joukko)
 
 	C.tarkistaja(function(ev, v)
+		if ev.kyydissa ~= nil and ev.kyydissa ~= false then
+			local o = type(ev.kyydissa) == "string" and C.etsiOsa(ev.kyydissa)
+			if not o or not o:IsA("PVInstance") then v("kyydissa: anna mallin tai osan polku") end
+		end
 		if ev.askelNopeus ~= nil and (type(ev.askelNopeus) ~= "number" or ev.askelNopeus <= 0) then v("askelNopeus: positiivinen luku") end
 		if ev.kadet ~= nil and ev.kadet ~= "rauhallinen" then v("kadet: rauhallinen") end
 		if ev.pitele and ev.asento and not ({vyotaro=true,kainalo=true,olka=true})[ev.asento] then v("pitele.asento: vyotaro, kainalo tai olka") end
