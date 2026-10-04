@@ -17,6 +17,7 @@ C.versio = "4.0"
 C.player = Players.LocalPlayer
 C.cam = workspace.CurrentCamera
 C.ajoId = 0
+C.uudelleenTunniste = workspace:GetAttribute("ElokuvaUudelleen")
 C.asetukset = {}
 C.hahmoData = {}
 C.ui = {}
@@ -320,7 +321,7 @@ local function ajaKoukut(lista, ...)
 end
 
 function C.asetaSkaala(s)
-	kello.skaala = math.max(0, s)
+	kello.skaala = C.ajovirhe and 0 or math.max(0, s)
 	ajaKoukut(HOOK.skaala, kello.skaala)
 end
 
@@ -708,6 +709,7 @@ function C.kelloTila()
 		pysahtynyt = C.pysahtynyt, kaynnissa = C.kaynnissa, alku = C.alku, esikelaus = C.esikelaus }
 end
 function C.palautaKello(s)
+	if C.ajovirhe then return end -- mittausapuri ei saa ohittaa juuren turvapysäytystä
 	kello.aika, jaa = s.aika, s.jaa
 	C.pysahtynyt, C.kaynnissa, C.alku, C.esikelaus = s.pysahtynyt, s.kaynnissa, s.alku, s.esikelaus
 	C.asetaSkaala(s.skaala)
@@ -746,6 +748,7 @@ function C.jaadyta(kesto)
 end
 
 function C.sulata()
+	if C.ajovirhe then return end
 	if not jaa then return end
 	local e = jaa.ennen
 	jaa = nil
@@ -930,6 +933,39 @@ end
 local jono, jonoI = {}, 1
 local yhteydet = {}
 
+-- Pelkkä lukutarkistus. Myös vääristynyt kiertomatriisi (NaN/Inf) hylätään.
+function C.juuriVirhe()
+	local kansio = C.kansio("Hahmot")
+	for _, m in ipairs(kansio and kansio:GetChildren() or {}) do
+		local r = C.juuri(m)
+		if not r then continue end
+		local cf, p = r.CFrame, r.Position
+		local viallinen = p.X*p.X + p.Y*p.Y + p.Z*p.Z > 1e10
+		for _, a in ipairs({cf:GetComponents()}) do
+			if a ~= a or math.abs(a) == math.huge then viallinen = true end
+		end
+		if viallinen then
+			return ("VIRHE: %s HumanoidRootPart on yli 100000 nastan päässä origosta tai sisältää NaN/Inf-arvon; ajo pysäytetty. Korjaa hahmo Editissä."):format(m.Name)
+		end
+	end
+end
+
+function C.tarkistaAjonJuuret()
+	if C.ajovirhe then return false end
+	local virhe = C.juuriVirhe()
+	if not virhe then return true end
+	C.ajovirhe = virhe
+	C.ajoId += 1 -- vanhat odottavat tapahtumat eivät saa jatkaa
+	C.kaynnissa, C.esikelaus, C.pysahtynyt = false, false, true
+	jono, jonoI = {}, 1
+	table.clear(viiveet)
+	for _, tw in ipairs(tweenit) do tw.ohi = true end
+	table.clear(leikkausJonot)
+	C.jaadyta()
+	warn("Elokuva: " .. virhe)
+	return false
+end
+
 function C.seuraavaKameranvaihto()
 	for i = jonoI, #jono do
 		if C.onKameranvaihto(jono[i].ev) then return jono[i].ev.t end
@@ -939,8 +975,10 @@ end
 
 local function suorita(ev, n, id)
 	if id ~= C.ajoId then return end
+	if not C.tarkistaAjonJuuret() then return end
 	local ok, err = pcall(kasittele, ev, id)
 	if not ok then warn(("Tapahtuma #%d: %s"):format(n, tostring(err))) end
+	C.tarkistaAjonJuuret()
 end
 
 local function alkuasennot(kohtaus)
@@ -966,6 +1004,10 @@ end
 local function kaynnista()
 	if #yhteydet > 0 then return end
 	table.insert(yhteydet, RunService.RenderStepped:Connect(function(dt)
+		if not C.tarkistaAjonJuuret() then return end
+		-- Attribuuttisignaali voi tulla RenderSteppedin jälkeen. Vanha ajo ei saa
+		-- kuluttaa uuden ajon pysäytyspyyntöä odottaessaan Ohjaajan callbackia.
+		if workspace:GetAttribute("ElokuvaUudelleen") ~= C.uudelleenTunniste then return end
 		if C.esikelaus then
 			C.esikelausKierrokset = (C.esikelausKierrokset or 0) + 1
 			if C.esikelausKierrokset > 3000 then
@@ -976,6 +1018,10 @@ local function kaynnista()
 			end
 		else C.esikelausKierrokset = 0 end
 		local dts = dt * kello.skaala
+		local ps = workspace:GetAttribute("ElokuvaPysahdy")
+		C.pysahdyPyynto = type(ps) == "number" and ps == ps and ps >= 0 and ps < math.huge and ps or nil
+		local raja = C.pysahdyPyynto
+		if C.kaynnissa and raja then dts = math.min(dts, math.max(0, raja-kello.aika)) end
 		if C.Kuvatarkastus then dts = C.Kuvatarkastus.rajaaAskel(dts) end
 		-- pikakelaus ei ylitä kohdetta (muuten kuva jää jopa 0.17 s liian myöhäiseen kohtaan)
 		if C.esikelaus and C.alku and kello.aika < C.alku then dts = math.min(dts, C.alku - kello.aika) end
@@ -991,9 +1037,9 @@ local function kaynnista()
 		end
 		workspace:SetAttribute("ElokuvaAika", kello.aika)
 		-- testiohjaus attribuuteilla: ElokuvaPysahdy = aika (pysäyttää kuvan), ElokuvaJatka = true
-		local ps = workspace:GetAttribute("ElokuvaPysahdy")
-		if ps and C.kaynnissa and kello.aika >= ps then
+		if raja and C.kaynnissa and kello.aika >= raja then
 			workspace:SetAttribute("ElokuvaPysahdy", nil)
+			C.pysahdyPyynto = nil
 			C.jaadyta()
 		end
 		if workspace:GetAttribute("ElokuvaJatka") then
@@ -1032,22 +1078,30 @@ local function kaynnista()
 		end
 		paivitaViiveet(dts, dt)
 		paivitaTweenit(dts, dt)
+		if not C.tarkistaAjonJuuret() then return end
 		ajaKoukut(HOOK.paivitys, dts, dt)
+		if not C.tarkistaAjonJuuret() then return end
 		ajaKoukut(HOOK.kamera, dts, dt)
 		ajaKoukut(HOOK.kuvanJalkeen, dts, dt)
 	end))
 	table.insert(yhteydet, RunService.PreAnimation:Connect(function()
+		if not C.tarkistaAjonJuuret() then return end
 		ajaKoukut(HOOK.ennenAnimaatiota)
 	end))
 	table.insert(yhteydet, RunService.PreSimulation:Connect(function(dt)
+		if not C.tarkistaAjonJuuret() then return end
 		ajaKoukut(HOOK.esisim, dt * kello.skaala, dt)
+		C.tarkistaAjonJuuret()
 	end))
 	table.insert(yhteydet, RunService.PostSimulation:Connect(function(dt)
+		if not C.tarkistaAjonJuuret() then return end
 		ajaKoukut(HOOK.jalkisim, dt * kello.skaala, dt)
+		C.tarkistaAjonJuuret()
 	end))
 end
 
 function E.valmistele(kohtaus)
+	if not C.tarkistaAjonJuuret() then return false end
 	local as = (kohtaus and kohtaus.asetukset) or {}
 	C.asetukset = as
 	if type(as.kellonaika) == "number" then game:GetService("Lighting").ClockTime = as.kellonaika end
@@ -1080,12 +1134,19 @@ function E.valmistele(kohtaus)
 		end
 	end
 	alkuasennot(kohtaus)
+	if not C.tarkistaAjonJuuret() then return false end
 	ajaKoukut(HOOK.valmistele, kohtaus, as)
+	if not C.tarkistaAjonJuuret() then return false end
 	kaynnista()
 end
 
 -- opt.alku: aloita kohdasta (pikakelaus hiljaa), ohittaa asetukset.alku (esim. kansikuvan esikatselu)
 function E.aja(kohtaus, opt)
+	C.ajovirhe = nil
+	if not C.tarkistaAjonJuuret() then return false end
+	C.uudelleenTunniste = workspace:GetAttribute("ElokuvaUudelleen")
+	local pysahdy = workspace:GetAttribute("ElokuvaPysahdy")
+	C.pysahdyPyynto = type(pysahdy) == "number" and pysahdy == pysahdy and pysahdy >= 0 and pysahdy < math.huge and pysahdy or nil
 	C.esikelausKierrokset, C.esikelausVirhe = 0, nil
 	C.ajoId += 1
 	local oma = C.ajoId
@@ -1093,7 +1154,7 @@ function E.aja(kohtaus, opt)
 	C.kaynnissa = false
 	C.kohtaus = kohtaus
 	local as = kohtaus.asetukset or {}
-	E.valmistele(kohtaus)
+	if E.valmistele(kohtaus) == false or C.ajovirhe then return false end
 	for _, tw in ipairs(tweenit) do tw.ohi = true end
 	table.clear(viiveet)
 	jono, jonoI = {}, 1
@@ -1106,6 +1167,7 @@ function E.aja(kohtaus, opt)
 		if not ok then warn("Elokuva (palauta): " .. tostring(err)) end
 	end
 	alkuasennot(kohtaus) -- myös esilatauksen aikana näkyvä kuva on valmis
+	if not C.tarkistaAjonJuuret() then return false end
 	-- esilataus (TTS-puheet): koukku saa odottaa, uusi käynnistys (R) keskeyttää odotuksen
 	for _, f in ipairs(HOOK.esilataa) do
 		local ok, err = pcall(f, kohtaus, as, oma)
@@ -1128,6 +1190,7 @@ function E.aja(kohtaus, opt)
 	C.ajoitaSiirrot(lista)
 	kello.aika = 0
 	alkuasennot(kohtaus)
+	if not C.tarkistaAjonJuuret() then return false end
 	for _, x in ipairs(lista) do
 		if x.ev.t == 0 and x.ev.hahmo and (x.ev.siirra ~= nil or x.ev.poosi ~= nil) then
 			x.ev = table.clone(x.ev)

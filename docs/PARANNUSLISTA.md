@@ -105,6 +105,9 @@ Tähän kirjataan Elokuva-työkalun viat ja parannusideat, jotka huomataan video
 
 **Kohdat 80–94:** toteutuksen tila ja hyväksymisrajat ovat [Studio-testissä 2026-10-05](STUDIO_2026_10_05_TESTIT.md). Kaikki pysyvät avoimina omistajan Studio-hyväksyntään asti.
 
+| 95 | 2026-10-05 | A | Tarkistus (PR #21, Studio-testi) | PR #21:n `T.tarkistaTeksti` ("aikajanan siirtojen Edit-arvio") siirtää hahmoja Edit-tilassa eikä palauta niitä: yhden tarkistuksen jälkeen kaikkien viiden hahmon HumanoidRootPart oli Edit-tilassa koordinaateissa luokkaa 1e6…1e12 (Kettu Y = −4,8e12) ja osat liukulukutarkkuuden takia rikki. Playssa hahmot olivat näkymättömissä ensimmäiseen `siirra`-riviin asti ja kameran `pushIn/pullOut kohde=Kettu` karkasi satoja nastoja. Vika säilyi vanhaan versioon palaamisen jälkeen, koska Edit-tila oli jo pilalla; hahmot piti kloonata uudelleen. | Toistui heti ensimmäisellä tarkistuksella kohtauksessa Vuoristorata (hahmon alkupaikka ilmassa 120 nastaa lattian yläpuolella, `siirra … leikkauksessa` -rivejä, `hyppaa … kohde`). PR #20:n tarkistus samalle kohtaukselle ei siirrä hahmoja. | Tarkistus ei saa kirjoittaa hahmojen CFrameja Edit-tilassa lainkaan: laske arviot kopioista tai pelkistä luvuista. Lisää testi: tarkistuksen jälkeen jokaisen hahmon ja lavasteosan CFrame on bitilleen sama kuin ennen. Lisää ajoon suoja: jos hahmon juuri on yli 1e5 nastan päässä, VIRHE eikä ajoa. |
+| 96 | 2026-10-05 | C | Ohjaaja / testiattribuutit | `ElokuvaPysahdy` ja `ElokuvaUudelleen` samassa ruudussa asetettuna ei aina pysäytä: kohtaus jatkoi pysäytysajan yli (pyydetty 0,7, pysähtymättä 1,6+). | 4 kertaa tässä istunnossa, molemmissa versioissa. | Lue pysäytysaika uudelleenkäynnistyksen alussa attribuutista, tai dokumentoi vaadittu järjestys ja viive. |
+
 ## Ajan ja tokenien säästö
 
 Havainnot kolmen viimeisen videon (Kotiintulo, KymmenenSek) työstä: mihin kutsut ja tokenit kuluivat ja miten ne vähennetään. Arviot ovat yhden videon tasolla.

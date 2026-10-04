@@ -58,15 +58,17 @@ local function tarkista(rivit)
 	local lista = {}
 	for _, ev in ipairs(rivit) do table.insert(lista, { ev = ev }) end
 	C.Keho.tarkistaReitit(lista, function(s) table.insert(out, s) end)
-	assert(ovi:GetPivot() == pivot and ovi.Levy.CFrame == levyCF, "Reittitarkistus ei palauttanut ovea")
+	assert(ovi:GetPivot() == pivot and ovi.Levy.CFrame == levyCF, "Reittitarkistus muutti ovea")
 	return table.concat(out, "\n")
 end
 local kavely = { t = 1, hahmo = m.Name, kavele = perus + V(0, 0, -4), kaaret = false }
 local suljettuRap = tarkista({ kavely })
 assert(suljettuRap:find("KoeOvi", 1, true), "Suljetun oven läpikulku ei varoita")
 local avoinRap = tarkista({ { t = 0, osa = ovi, kaanna = -110, kesto = 0.3 }, kavely })
+assert(avoinRap:find("lavasteaikajana",1,true), "Muuttuneen oven reittitarkistuksen rajoitus puuttuu")
 assert(not avoinRap:find("suora reitti", 1, true), "Avattu ovi aiheutti reittivaroituksen: " .. avoinRap)
 local piiloRap = tarkista({ { t = 0, osa = ovi, piilota = true }, kavely })
+assert(piiloRap:find("lavasteaikajana",1,true), "Piilotetun oven reittitarkistuksen rajoitus puuttuu")
 assert(not piiloRap:find("suora reitti", 1, true), "Piilotettu ovi aiheutti reittivaroituksen")
 local naytaRap = tarkista({ { t = 0, osa = ovi, piilota = true }, { t = 0.5, osa = ovi, nayta = true }, kavely })
 assert(naytaRap:find("KoeOvi", 1, true), "Uudelleen näytetty ovi jäi tarkistamatta")
@@ -81,7 +83,7 @@ local ok = pcall(S.aja, C, { { ev = { t = 0, osa = ovi, piilota = true } },
 end, function() end)
 assert(not ok, "Testivirheen pitää välittyä kutsujalle")
 assert(ovi.Levy.CFrame == ennen[1] and ovi.Levy.CanCollide == ennen[2] and ovi.Levy.CanQuery == ennen[3]
-	and ovi.Levy.LocalTransparencyModifier == ennen[4], "Virhepolku ei palauttanut kaikkia ominaisuuksia")
+	and ovi.Levy.LocalTransparencyModifier == ennen[4], "Virhepolku muutti alkuperäisiä ominaisuuksia")
 assert(not workspace:FindFirstChild("ElokuvaOvikysely"), "Kyselyosa jäi workspaceen")
 
 -- Oikea PathfindingService: esteellinen suora reitti, kierto pihalla.
@@ -101,7 +103,7 @@ for _, p in ipairs(polku) do
 end
 m:Destroy()
 moduulit:Destroy()
-print("OVI/REITTIKOE OK: vanha 4, uusi 5.2, sarana, pyyhkäisy, avaus/piilotus/näyttäminen, hyppykohde, virhepalautus ja oikea PFS")
+print("OVI/REITTIKOE OK: vanha 4, uusi 5.2, sarana, pyyhkäisy, avaus/piilotuksen ilmoitettu rajoitus, näyttäminen, hyppykohde, virhepolun muuttumattomuus ja oikea PFS")
 
 end,debug.traceback)
 for _,o in ipairs(workspace:GetDescendants()) do if not ennen[o] and o.Parent then o:Destroy() end end

@@ -157,7 +157,7 @@ M.este = este
 -- Ennakkoarvio seuraa myös aiempia siirtoja. Ei muuta reittiä tai lavastetta.
 function M.tarkistaReitit(lista, varoita)
 	local sijainnit, params = {}, esteParams()
-	Tarkistustila.aja(C, lista, function(x)
+	Tarkistustila.aja(C, lista, function(x, tila)
 		local ev=x.ev
 		local kohde=ev.siirra or ev.kavele or ev.juokse or (ev.hyppaa and ev.kohde)
 		if x.ohita or not kohde or not ev.hahmo then return end
@@ -178,6 +178,12 @@ function M.tarkistaReitit(lista, varoita)
 					local korkeus = ev.hyppaa and hum and (hum.HipHeight + r.Size.Y/2) or r.Position.Y-jalat
 					sijainnit[m]=Vector3.new(p.X,lattia and lattia+korkeus or prev.Y,p.Z)
 				end
+				continue
+			end
+			if tila.muuttunut then
+				-- PFS ei näe numeerista lavastetilaa. Säilytä vain seuraavan reitin lähtöpiste.
+				local pisteet = reitti(m,kohde,ev,i,#hahmot,prev)
+				sijainnit[m] = pisteet[#pisteet] or prev
 				continue
 			end
 			local y=C.lattia(prev+Vector3.new(0,2,0),ohitettavat()) or jalat

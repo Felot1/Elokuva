@@ -356,4 +356,90 @@ eq(C.aika(),talteen.aika,"mittaus palauttaa kellon")
 eq(C.pysahtynyt,talteen.pysahtynyt,"mittaus palauttaa pysäytyksen")
 local virheita=E.tarkista({asetukset={kameraElo="vaara"},tapahtumat={}},true)
 eq(virheita>0,true,"virheellinen kameraElo ilmoitetaan")
+-- #96: vanha render saa vuoron ennen viivästynyttä Ohjaajan attribuuttisignaalia.
+local tyhja={asetukset={aloitaMustasta=false},tapahtumat={}}
+for _,jarjestys in ipairs({"pysahdy-ensin","uudelleen-ensin"}) do
+	for _,viive in ipairs({false,true}) do
+		E.aja(tyhja) signals.render(2)
+		local tunniste=(attrs.ElokuvaUudelleen or 0)+1
+		if jarjestys=="pysahdy-ensin" then attrs.ElokuvaPysahdy=0.7 end
+		attrs.ElokuvaUudelleen=tunniste
+		if jarjestys=="uudelleen-ensin" then attrs.ElokuvaPysahdy=0.7 end
+		signals.render(0.1) -- callback ei ole vielä ehtinyt ajaa
+		eq(attrs.ElokuvaPysahdy,0.7,"vanha ajo ei kuluta uuden pysäytystä")
+		eq(C.aika(),2,"vanha kello odottaa uudelleenajoa")
+		local odottava
+		local pidata=viive
+		if viive then C.kun("esilataa",function() if pidata then odottava=coroutine.running() coroutine.yield() end end) end
+		task.spawn(function() E.aja(tyhja) end)
+		if viive then
+			signals.render(1)
+			eq(attrs.ElokuvaPysahdy,0.7,"esilataus ei kuluta pysäytystä")
+			pidata=false task.spawn(odottava)
+		end
+		for _=1,10 do signals.render(0.1) end
+		eq(C.aika(),0.7,"uudelleenajo pysähtyy tarkasti molemmissa järjestyksissä")
+		eq(C.kelloTila().skaala,0,"uudelleenajo on jäässä")
+		signals.render(1) eq(C.aika(),0.7,"pysäytys säilyy")
+		attrs.ElokuvaJatka=true signals.render(0) signals.render(0.1)
+		eq(C.aika(),0.8,"jatko vapauttaa uuden ajon")
+	end
+end
+-- Myös välittömästi kutsuttu Ohjaaja ennen toista SetAttributea.
+attrs.ElokuvaUudelleen+=1 E.aja(tyhja)
+attrs.ElokuvaPysahdy=0.7
+signals.render(1) eq(C.aika(),0.7,"pitkä ruutu rajataan pysäytysaikaan")
+attrs.ElokuvaPysahdy=nil
+-- #95: turvaraja ennen valmistelua ja kaikissa päivitysvaiheissa.
+local oldFolder=C.kansio
+local komponentit={100000,0,0,1,0,0,0,1,0,0,0,1}
+local root={Position=v3(100000,0,0),CFrame={GetComponents=function() return table.unpack(komponentit) end}}
+local hahmo={Name="Ilmassa",FindFirstChild=function(_,n) return n=="HumanoidRootPart" and root end}
+C.juuri=function(m) return m==hahmo and root or nil end
+C.kansio=function(n) return n=="Hahmot" and {GetChildren=function() return {hahmo} end,GetDescendants=function() return {} end} or oldFolder(n) end
+eq(C.juuriVirhe(),nil,"100000 nastaa on sallittu raja")
+root.Position=v3(60000,80000,0) eq(C.juuriVirhe(),nil,"raja mitataan etäisyytenä")
+root.Position=v3(80000,80000,0) eq(type(C.juuriVirhe()),"string","diagonaalin etäisyys hylätään")
+for _,arvo in ipairs({100001,-1e12,math.huge,0/0}) do
+	root.Position=v3(arvo,0,0) komponentit[1]=arvo
+	local ennen=occurrences("siirra:P1")
+	eq(E.aja({asetukset={},tapahtumat={{t=0,hahmo="Kettu",siirra="P1"}}}),false,"viallinen juuri estää aloituksen")
+	eq(occurrences("siirra:P1"),ennen,"viallinen juuri ei pääse t=0-siirtoon")
+	eq(C.kaynnissa,false,"virhe sulkee ajon") eq(C.kelloTila().skaala,0,"virhe pysäyttää kellon")
+	eq(C.ajovirhe:find("VIRHE",1,true)~=nil,true,"virhe näkyy")
+end
+root.Position=v3(0,120,0) komponentit[1]=0 komponentit[2]=120
+komponentit[4]=0/0 eq(type(C.juuriVirhe()),"string","NaN myös kiertomatriisissa hylätään") komponentit[4]=1
+for _,vaihe in ipairs({"render","animaatio","esisim","jalkisim"}) do
+	root.Position=v3(0,120,0) E.aja(tyhja)
+	local twAjettiin=false
+	C.tween(function() twAjettiin=true end,0,1,2,nil,nil,{reaali=true}) twAjettiin=false
+	local viiveAjettiin=false C.viive(0,function() viiveAjettiin=true end,true)
+	root.Position=v3(0,1e12,0)
+	signals[vaihe](0.1)
+	local aika=C.aika()
+	signals.render(2)
+	eq(C.kaynnissa,false,"juurivirhe pysäyttää vaiheen "..vaihe)
+	eq(C.aika(),aika,"virheen jälkeen kello ei etene")
+	eq(twAjettiin,false,"myös reaaliaikainen tween perutaan")
+	eq(viiveAjettiin,false,"odottava tapahtuma perutaan")
+	C.sulata() eq(C.kelloTila().skaala,0,"jatko ei ohita juurivirhettä")
+end
+C.normaaliAika() eq(C.kelloTila().skaala,0,"normaaliAika ei ohita juurivirhettä")
+C.palautaKello(talteen) eq(C.kaynnissa,false,"mittauksen kellopalautus ei ohita juurivirhettä")
+eq(C.kelloTila().skaala,0,"kellopalautus ei vapauta virhettä")
+root.Position=v3(0,120,0) E.aja(tyhja)
+eq(C.kaynnissa,true,"korjattu hahmo sallii uuden ajon")
+eq(C.ajovirhe,nil,"uusi ehjä ajo vapauttaa virhetilan")
+local kamerakutsut=0
+local riko=true
+C.kun("paivitys",function() if riko then root.Position=v3(1e12,0,0) end end)
+C.kun("kamera",function() kamerakutsut+=1 end)
+signals.render(0.1)
+eq(C.kaynnissa,false,"päivityksen synnyttämä juurivirhe pysäyttää saman ruudun")
+eq(kamerakutsut,0,"viallinen juuri ei pääse kameran päivitykseen")
+riko=false root.Position=v3(0,120,0)
+E.aja(tyhja) signals.render(0.1)
+eq(kamerakutsut,1,"korjatun ajon kamera saa taas päivittyä")
+C.kansio=oldFolder
 print("Ajoitustestit OK (" .. count .. " tarkistusta)")

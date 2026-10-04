@@ -265,17 +265,15 @@ geometriakopio tutkitaan lähtöasennosta tavoitekulmaan enintään 3° välein 
 Alkuperäistä ovea ei siirretä. Hyvin ohut este näytteiden välissä voi jäädä havaitsematta.
 
 **Reittien aikajana:** ennakkotarkistus käyttää `hyppaa + kohde` -rivin loppupistettä seuraavien
-liikkeiden lähtönä ja huomioi aiemmat `osa + kaanna/liiku/piilota/nayta/palauta` -rivit.
-Samalla `kaanna`-liikkeestä raportoidaan pyyhkäisyn osumat. Asetettujen lavasteosien CFramet, pivotit,
-CanCollide, CanQuery ja LocalTransparencyModifier palautetaan myös tarkistusvirheessä. Älä muokkaa
-lavastetta tai käynnistä toista ajoa tarkistuksen aikana; PathfindingService voi odottaa.
-Käynnissä olevaan kohtaukseen tätä tilapäistä tarkistusta ei tehdä.
-
-Tarkistus on ennakkoarvio: reitti lasketaan rivin alkuhetken lavastetilassa; sen aikana liikkuva ovi,
-kesken hypyn alkava uusi liike, fysiikka ja jatkuva `kierra/ravista` vaativat testiajon. Quad/Sine/Linear
-liikkeet huomioidaan; muut easingit arvioidaan varoituksen kanssa lineaarisesti. Piilotetut osat poistetaan
-väliaikaisesti ennakkotarkistuksen törmäyskyselyistä; ajon piilotuksen fyysisiä lippuja ei muuteta.
-Osien piilotus voi siis vaikuttaa ajon reitinhaun valitsemaan kiertoon eri tavoin.
+liikkeiden lähtönä. Tarkistus ei kirjoita alkuperäisten hahmojen tai lavasteiden CFrameja, pivoteja,
+törmäyslippuja eikä näkyvyyttä. `osa + kaanna/liiku/piilota/nayta/palauta` arvioidaan numeerisessa tilassa.
+PathfindingService näkee oikean Workspacen: jos lavaste on aikajanalla muuttunut, myöhempi reitti ja
+kaanna-pyyhkäisy ohitetaan yhdellä selittävällä varoituksella. Tarkista nämä Playssa törmäysvahdilla.
+Alkuperäisessä tilassa oven pyyhkäisy käyttää tuhottavia osakopioita; alkuperäistä ovea ei käännetä.
+Käynnissä olevan kohtauksen reittitarkistus ohitetaan. Staattisen lavasteen reitinhaku säilyy.
+Piilotettujen alkuperäisten osien fyysisiä lippuja ei vaihdeta PFS:ää varten, joten se voi kiertää myös
+Editissä törmäävän näkymättömän osan. Kesken hypyn alkava liike, fysiikka ja jatkuva kierra/ravista
+vaativat testiajon. Tämä rajaus korvaa aiemman tilapäisen lavastesiirron (vika #95).
 
 **Poosit:** `T.esikatselePoosit("Kettu", {"antautuu", "antautuu_valja", "kadet_poskille", "kadet_poskien_viereen"})`
 raportoi jokaiselle esikatselukloonille poosin, hahmon, klassisen/dynaamisen päätyypin sekä käden/käsivarren
@@ -513,7 +511,7 @@ Havainnot odottavat Studio-hyväksyntää parannuslistassa.
 
 ## Kamera ja Studio-korjaukset 2026-10-05
 
-Tämän erän [Studio-testit ja hyväksymisrajat](STUDIO_2026_10_05_TESTIT.md) ovat vielä ajamatta.
+PR #21:n ensimmäinen Studio-koe hylättiin Edit-geometrian rikkoutumiseen (#95). Korjauksen [Studio-testit ja hyväksymisrajat](STUDIO_2026_10_05_TESTIT.md) odottavat uusinta-ajoa; kameran, käsien ja istumisen kokeet jäivät käyttäjällä ajamatta.
 [Kilpailijatutkimus](TUTKIMUS_KILPAILIJAT_2026_10.md) erottaa kuvanäytehavainnot automaattisista arvioista ja puuttuvista äänimittauksista.
 
 ### Helpot kameraliikkeet
@@ -599,7 +597,7 @@ Katseraja on 0…110 astetta, oletus 110. vartalo=false estää katseen automaat
 
 Kyydissä hahmon juuri säilyttää suhteensa mallin/osaan koko pivot-CFrameen, myös kallistukseen. Irrota kyydistä ennen omaa kävelyä, hyppyä tai nousua: kiinnitys voittaa juuren muun liikkeen. siirra ja uudelleenkäynnistys vapauttavat kiinnityksen. Jos malli poistuu, kiinnitys loppuu. Osa-liikkeen vanha easing-oletus Out säilyy; uusi suunta="In" antaa kiihtyvän liikkeen.
 
-Editin kameratarkistus käyttää ajoitettua siirra-kohdetta ennen otosta. Jos hahmon paikkaa ei voida päätellä kävelyn, istuutumisen tai kyydin vuoksi, se jättää kyseisen hahmon peittovaroituksen tekemättä. Se ei laske täydellistä Play-asentoa. Tarkistus palauttaa osien CFramet myös virhetilanteessa.
+Editin kameratarkistus käyttää ajoitettua siirra-kohdetta ennen otosta. Jos hahmon paikkaa ei voida päätellä kävelyn, istuutumisen tai kyydin vuoksi, se jättää kyseisen hahmon peittovaroituksen tekemättä. Se ei laske täydellistä Play-asentoa. Tarkistus laskee juuren ja pään CFrame-arvot kirjoittamatta niitä Instanceihin, myös virhepolussa. Siirrettyjen hahmojen keskinäistä peittoa ei arvioida niiden vanhoista Edit-rungoista; varmista se Playssa.
 Kaanna-raportti yhdistää saman mallin havainnot, kertoo aikavälin ja määrän ja ohittaa jo lähtöasennossa koskettavat parit. Pintaraportti on edelleen enintään kymmenen ryhmää ja yhteenveto; tärkeät viestit lajitellaan ennen pintaryhmiä.
 
 ```lua
@@ -617,3 +615,18 @@ T.tarkistaOsumat mittaa normaalilla kohtauskellolla 0,1 s välein ja raportoi t�
 Apuri tallentaa kellon, pysäytys-/kuvasarja-attribuutit ja asetukset. Se palauttaa käynnissä olleen kohtauksen aiempaan aikaan uudelleenajolla ja sen jälkeen kellotilan. Satunnaiset/fysiikkaan perustuvat tapahtumat eivät välttämättä toistu identtisinä; tämä palautus on osittainen eikä täydellinen fysiikkatilan tilannekuva. Uudempi R-ajo keskeyttää palautuksen. Testaa pysäytys ja jatko apurin jälkeen ennen nauhoitusta.
 
 T.kameraKoe siirtää kameraosan Play-clientissä, vaihtaa näkymän siihen, pysäyttää kellon ja tulostaa T.kamera-rivin Edit-tilaan kopioitavaksi. Se ei tallenna Play-muutosta pysyvästi. T.pisteen neljäs argumentti hyväksyy uuden taulukon tai vanhan numeerisen lattiaY:n; ilmassa=true säilyttää annetun Y:n ja hiljentää korkeuserovaroituksen. ilmassa=false poistaa merkin.
+
+### Tarkistuksen suoja ja pysäytys/uudelleenajo (#95–96)
+
+`T.tarkista` ja `T.tarkistaTeksti` eivät siirrä alkuperäisiä osia edes väliaikaisesti. Käytä sivuvaikutuksettomia dataa palauttavia kohtausmoduuleja: tarkistus lataa kohtausmoduulin require-kutsulla, joka ei ole mielivaltaisen koodin hiekkalaatikko. Tarkka muuttumattomuuskoe: [tools/testaa_edit_muuttumattomuus_studiossa.luau](../tools/testaa_edit_muuttumattomuus_studiossa.luau).
+
+Ajo hylkää Hahmot-kansion juuren, jonka etäisyys origosta on yli 100000 nastaa tai CFrame sisältää NaN/Inf-arvon. Tarkistus tehdään ennen valmistelua, rivin suoritusta sekä renderöinti-/simulaatiopäivityksissä. VIRHE jää Outputiin ja `E.C.ajovirhe`-kenttään; kello jäätyy, jonot ja tweenit peruuntuvat. Jatka-komento ei vapauta virhetilaa. Korjaa tai luo vioittunut hahmo uudelleen Editissä ja aloita uusi ajo; suoja ei yritä rekonstruoida jo rikkoutunutta geometriaa.
+
+Playn clientissä nämä voi asettaa samassa kutsussa kummassa järjestyksessä tahansa, ilman odotusta:
+
+```lua
+workspace:SetAttribute("ElokuvaPysahdy", 0.7)
+workspace:SetAttribute("ElokuvaUudelleen", os.clock())
+```
+
+Uudelleen-attribuutin arvon on vaihduttava jokaisella pyynnöllä. Ohjaajan on oltava käytössä. Ydin lukee tavoitteen ajon alussa ja estää vanhaa renderöintikierrosta kuluttamasta uuden ajon pysäytystä ennen Ohjaajan callbackia. Ruutu rajataan tavoiteaikaan; esilataus ei kuluta pyyntöä. `ElokuvaJatka=true` jatkaa normaalisti. Testi: [tools/testaa_pysaytys_uudelleen.client.luau](../tools/testaa_pysaytys_uudelleen.client.luau).

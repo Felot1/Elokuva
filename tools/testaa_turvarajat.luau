@@ -157,7 +157,7 @@ eq(K.turvallinen(frame(vec(10,1005,0)),1000.5),good,"kiinteä este käyttää ed
 K.sisalla=originalInside
 for i,n in ipairs({"A","B"}) do
 	local p=vec(i==1 and -6 or 2,1003,0)
-	local head={Position=p+vec(0,2,0)}
+	local head={Position=p+vec(0,2,0),CFrame=frame(p+vec(0,2,0))}
 	actors[n]={root={Position=p,CFrame=frame(p)},FindFirstChild=function(_,name) return name=="Head" and head or nil end}
 end
 local group=K.laske({kohde={"A","B"}})
@@ -513,4 +513,66 @@ for _=1,20 do
 	near(fc.RightEyeClosed,0,"suu ei lukitse oikeaa silmää")
 end
 eq(fc.JawDrop>0,true,"suun liike jatkuu samalla")
+-- #95: kamera-arvio lukee vain osia myös ilmasta alkavassa kohtauksessa.
+function CF:Inverse() return frame(-self.Position,self.axis,-self.angle) end
+local kirjoitukset=0
+local function lukittu(n,p,koko)
+	local tiedot={Name=n,CFrame=frame(p),Size=koko or vec(1,1,1),Parent=true,
+		IsA=function(_,luokka) return luokka=="BasePart" end}
+	return setmetatable({}, {__index=function(_,k) if k=="Position" then return tiedot.CFrame.Position end return tiedot[k] end,
+		__newindex=function(_,k) kirjoitukset+=1 error("Edit kirjoitti alkuperäistä osaa: "..k) end})
+end
+local rr=lukittu("HumanoidRootPart",vec(0,120,0),vec(2,2,1))
+local hh=lukittu("Head",vec(0,122,0))
+local mm={Name="Ilmakettu",root=rr,IsA=function(_,l) return l=="Model" end,
+	FindFirstChild=function(_,n) return n=="Head" and hh or n=="HumanoidRootPart" and rr end,
+	FindFirstChildOfClass=function() return {HipHeight=2} end,
+	GetDescendants=function() return {rr,hh} end}
+actors.Ilmakettu=mm
+local piste=lukittu("Alas",vec(20,0.1,0),vec(0.2,0.2,0.2))
+C.etsiMika=function(n) return n=="Alas" and piste or actors[n] end
+C.hahmot=function(n) return n=="Ilmakettu" and {mm} or {} end
+C.ajoitaSiirrot=function(rivit) return rivit end -- ajoitus testataan oikealla ytimellä erikseen
+C.data=function() error("Edit ei saa alustaa Animator-tilaa") end C.Kamera=K C.kaynnissa=false
+K.init(C) K.sisalla=function() return nil end
+local sadePaikat={}
+K.nakyvaOsuma=function(_,d) table.insert(sadePaikat,d) return nil end
+local rivit={{ev={t=0,hahmo="Ilmakettu",siirra="Alas",leikkauksessa=true}},
+	{ev={t=0,kamera={kohde="Ilmakettu",lapi=true}}},
+	{ev={t=1,hahmo="Ilmakettu",hyppaa=4,kohde="Alas"}},
+	{ev={t=2,kamera={kohde="Ilmakettu"}}}}
+local ennenRoot,ennenHead=rr.CFrame,hh.CFrame
+for _=1,10 do
+	local havainnot={}
+	K.tarkistaKamerat(rivit,function(s) table.insert(havainnot,s) end)
+	eq(#havainnot,0,"numeerinen kamera-arvio onnistuu")
+	eq(rr.CFrame,ennenRoot,"juuren tarkka CFrame säilyy")
+	eq(hh.CFrame,ennenHead,"pään tarkka CFrame säilyy")
+end
+eq(kirjoitukset,0,"ei edes väliaikaisia kirjoituksia")
+local paikat=K.aikajananPaikat(rivit,0)
+near(paikat[mm].Position.X,20,"siirtopaikan X arvioidaan luvuista")
+near(paikat[mm].Position.Y,3,"120 nastaa ilmassa oleva juuri arvioidaan pisteen korkeudelle")
+local _,epa=K.aikajananPaikat(rivit,2)
+eq(epa[mm],true,"hypyn jälkeistä paikkaa ei väitetä tunnetuksi")
+local kuva=K.laske({kohde="Ilmakettu",lapi=true},paikat,{mm})
+eq(kuva.Position.Y<20,true,"kamerakin käyttää siirrettyä päätä")
+K.nakyvaOsuma=function() error("kyselyvirhe") end
+local havainnot={}
+K.tarkistaKamerat(rivit,function(s) table.insert(havainnot,s) end)
+eq(#havainnot,1,"kyselyvirhe raportoidaan")
+eq(rr.CFrame,ennenRoot,"virhepolun juuri säilyy täsmälleen")
+eq(hh.CFrame,ennenHead,"virhepolun pää säilyy täsmälleen")
+eq(kirjoitukset,0,"virhepolkukaan ei palauta kirjoittamalla")
+-- Vanhan algoritmin vastatesti: yhteenkytkettyjen osien CFrame-siirto
+-- siirtää koko kokoonpanoa. Matematiikkatupla, ei Robloxin fysiikkatesti.
+local y=120
+for _=1,9 do
+	local delta=3-y
+	local talteen={}
+	for j=1,16 do talteen[j]=y+j y+=delta end
+	for j=1,16 do y+=talteen[j]-(y+j) end
+end
+eq(math.abs(y)>1e12,true,"vanha osa kerrallaan siirto/palautus kasvaa biljooniin ilman nollalla jakoa")
+print("Vanhan algoritmin mallinnus: Y="..y.." (9 kamera-arviota, 16 kytkettyä osaa)")
 print("Turvarajat OK ("..count.." tarkistusta)")

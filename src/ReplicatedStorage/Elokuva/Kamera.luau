@@ -106,7 +106,7 @@ function M.sisalla(pos, ohita)
 	if #ehdokkaat == 0 then return nil end
 	-- Tarkka jatkokysely: ontto MeshPart ei estä kameraa koko bounding boxinsa alueella.
 	if not sisaOsa or not sisaOsa.Parent then
-		sisaOsa = C.cam:FindFirstChild("ElokuvaKamerakysely") or Instance.new("Part")
+		sisaOsa = Instance.new("Part") -- vain tämän moduulin omistama kertakäyttöosa
 		sisaOsa.Name, sisaOsa.Shape = "ElokuvaKamerakysely", Enum.PartType.Ball
 		sisaOsa.Size = Vector3.new(0.01, 0.01, 0.01)
 		sisaOsa.Anchored, sisaOsa.CanCollide, sisaOsa.CanTouch, sisaOsa.CanQuery = true, false, false, false
@@ -202,31 +202,22 @@ function M.tarkistaKamerat(lista, v)
 		local ohita = false
 		for _, m in ipairs(C.hahmot(nimet)) do if epavarmat[m] then ohita=true end end
 		if ohita then continue end
-		local alut = {}
+		-- Säde käyttää laskettuja pään kulmia. Siirrettyjen hahmojen vanhat
+		-- Edit-rungot eivät saa peittää uutta paikkaa; keskinäinen peitto testataan Playssa.
+		local sivuutetut = C.hahmot(nimet)
+		for m in pairs(paikat) do if not table.find(sivuutetut,m) then table.insert(sivuutetut,m) end end
 		local onnistui, virhe = xpcall(function()
-			for m, paikka in pairs(paikat) do
-				local delta = paikka * C.juuri(m).CFrame:Inverse()
-				for _, p in ipairs(m:GetDescendants()) do
-					if p:IsA("BasePart") then alut[p]=p.CFrame p.CFrame=delta*p.CFrame end
-				end
-			end
-		local cf = type(k) == "string" and kamerat and kamerat:FindFirstChild(k)
-		cf = cf and cf.CFrame
-		if type(k) == "table" and k.kohde and not (k.pov or k.yli) then
-			local ok, tulos = pcall(M.laske, k)
-			if ok then cf = tulos end
-		end
-		if cf and nimet then
-			local ok, _, _, paat = pcall(Kehys.kohteet, C, nimet)
-			if ok then
+			local cf = type(k) == "string" and kamerat and kamerat:FindFirstChild(k)
+			cf = cf and cf.CFrame
+			if type(k) == "table" and k.kohde and not (k.pov or k.yli) then cf = M.laske(k, paikat, sivuutetut) end
+			if cf then
+				local _, _, paat = Kehys.kohteet(C, nimet, {paikat=paikat, ohita=sivuutetut})
 				for _, h in ipairs(Kehys.peitto(C, cf, paat)) do
 					v(("t=%.2f kamera: %s pää %speitossa (%s); aikajanan siirtojen Edit-arvio"):format(
 						ev.t or 0, h.hahmo.Name, h.osittain and "osittain " or "", h.este:GetFullName()))
 				end
 			end
-		end
 		end, debug.traceback)
-		for p, cf in pairs(alut) do if p.Parent then p.CFrame=cf end end
 		if not onnistui then v("kameran aikajana-arvio epäonnistui: " .. tostring(virhe)) end
 	end
 end
@@ -333,18 +324,21 @@ local function vapaaSuunta(aim, eteen, oikea, yaw, pitch, dist, ohita, tarkka, m
 end
 
 ---------------------------------------------------------------- kuvakoon laskenta
-local function ankkuri(m, raj, frameH)
+local function ankkuri(m, raj, frameH, paikat)
 	local head = m:FindFirstChild("Head")
-	if raj.kohta == "paa" and head then return head.Position - Vector3.new(0, frameH * (raj.yla or 0), 0) end
+	if raj.kohta == "paa" and head then return Kehys.siirretty(C,m,head.CFrame,paikat).Position - Vector3.new(0, frameH * (raj.yla or 0), 0) end
 	local h, jalat = C.hahmonMitat(m)
 	local r = C.juuri(m)
-	return Vector3.new(r.Position.X, jalat + h / 2, r.Position.Z)
+	local p = Kehys.siirretty(C,m,r.CFrame,paikat).Position
+	return Vector3.new(p.X, jalat + (p.Y-r.Position.Y) + h / 2, p.Z)
 end
 
 -- spec: kohde (nimi tai lista = ryhmäkuva), rajaus, kulma, suunta (astetta, + = hahmon oikealle), korkeus (astetta), etaisyys,
 -- sommittelu ("vasen"/"oikea"). Palauttaa CFrame, päähahmo, rajaus, etäisyys kohteeseen.
-function M.laske(spec)
-	spec = M.lahikuvaKehys(spec)
+function M.laske(spec, paikat, sivuutetut)
+	local function juuriCF(m) return paikat and paikat[m] or C.juuri(m).CFrame end
+	local function paaPos(m) return Kehys.siirretty(C,m,m:FindFirstChild("Head").CFrame,paikat).Position end
+	spec = M.lahikuvaKehys(spec, paikat ~= nil)
 	local kohde = spec.kohde
 	local ryhma = type(kohde) == "table" and kohde or nil
 	local m = not ryhma and C.hahmo(kohde) or nil
@@ -373,9 +367,9 @@ function M.laske(spec)
 			if not (mm and C.juuri(mm)) then error("kamera: hahmoa '" .. tostring(n) .. "' ei löydy") end
 			table.insert(mallit, mm)
 			local head = mm:FindFirstChild("Head")
-			if head then ylinPaa = math.max(ylinPaa, head.Position.Y) end
-			summa += (raj.kohta == "paa" and head) and head.Position or ankkuri(mm, RAJAUS.koko, 0)
-			katse += C.juuri(mm).CFrame.LookVector
+			if head then ylinPaa = math.max(ylinPaa, paaPos(mm).Y) end
+			summa += (raj.kohta == "paa" and head) and paaPos(mm) or ankkuri(mm, RAJAUS.koko, 0, paikat)
+			katse += juuriCF(mm).LookVector
 			h = math.max(h, (C.hahmonMitat(mm)))
 			lev = math.max(lev, hahmonLeveys(mm))
 		end
@@ -383,9 +377,9 @@ function M.laske(spec)
 		m, ohita = mallit[1], mallit
 		local keski = summa / #mallit
 		lattiaKohta = keski
-		local a, b = C.juuri(mallit[1]).Position, C.juuri(mallit[#mallit]).Position
+		local a, b = juuriCF(mallit[1]).Position, juuriCF(mallit[#mallit]).Position
 		local akseli = Vector3.new(b.X - a.X, 0, b.Z - a.Z)
-		if akseli.Magnitude < 0.2 then akseli = C.juuri(mallit[1]).CFrame.RightVector end
+		if akseli.Magnitude < 0.2 then akseli = juuriCF(mallit[1]).RightVector end
 		akseli = Vector3.new(akseli.X, 0, akseli.Z).Unit
 		local normaali = akseli:Cross(Vector3.yAxis)
 		katse = Vector3.new(katse.X, 0, katse.Z)
@@ -396,7 +390,7 @@ function M.laske(spec)
 		-- kuvan leveys: hahmojen hajonta linjalla (vino kulma kaventaa) + hahmon leveys
 		local lo, hi = math.huge, -math.huge
 		for _, mm in ipairs(mallit) do
-			local d = (C.juuri(mm).Position - keski):Dot(akseli)
+			local d = (juuriCF(mm).Position - keski):Dot(akseli)
 			lo, hi = math.min(lo, d), math.max(hi, d)
 		end
 		local k0 = KULMAT[spec.kulma or "vino"] or KULMAT.vino
@@ -404,11 +398,11 @@ function M.laske(spec)
 		frameH = math.max(h * raj.h, leveys / suhde) * (spec.vali or 1)
 		aim = keski - Vector3.new(0, raj.kohta == "paa" and frameH * (raj.yla or 0) or 0, 0)
 	elseif m then
-		lattiaKohta = C.juuri(m).Position
+		lattiaKohta = juuriCF(m).Position
 		h = C.hahmonMitat(m)
 		frameH = math.max(h * raj.h, hahmonLeveys(m) * raj.w / suhde) * (spec.vali or 1)
-		aim = ankkuri(m, raj, frameH)
-		local look = spec._eteen or C.juuri(m).CFrame.LookVector
+		aim = ankkuri(m, raj, frameH, paikat)
+		local look = spec._eteen or juuriCF(m).LookVector
 		eteen = Vector3.new(look.X, 0, look.Z)
 	else
 		local o = C.etsiMika(kohde)
@@ -421,6 +415,7 @@ function M.laske(spec)
 		local look = (typeof(o) == "Instance" and o:IsA("BasePart")) and o.CFrame.LookVector or Vector3.new(0, 0, -1)
 		eteen = Vector3.new(look.X, 0, look.Z)
 	end
+	ohita = sivuutetut or ohita
 	local minY = M.lattiaraja(lattiaKohta, ohita)
 	aim = nostaLattialta(aim, minY)
 	if eteen.Magnitude < 0.01 then eteen = Vector3.new(0, 0, -1) end
@@ -473,17 +468,18 @@ function M.laske(spec)
 	if spec.kehys then
 		local nimet = type(spec.kehys) == "table" and spec.kehys or kohde
 		local kuva, havainnot, d, kohteet = Kehys.laske(C, cf, nimet,
-			{ fov=S.fov, suhde=suhde, marginaali=spec.marginaali, hyppy=true, vaista=not spec.tarkka, sailytaEtaisyys=true })
+			{ paikat=paikat, ohita=sivuutetut, fov=S.fov, suhde=suhde, marginaali=spec.marginaali, hyppy=not paikat, vaista=not spec.tarkka, sailytaEtaisyys=true })
 		return kuva, m, raj, d, kohteet, minY, havainnot
 	end
 	return cf, m, raj, (aim - pos).Magnitude, ohita, minY
 end
 
 -- Istuma-asennossa päätä ei voi päätellä HRP:n ja seisomakorkeuden perusteella.
-function M.lahikuvaKehys(spec)
+function M.lahikuvaKehys(spec, vainLuku)
 	local raj = RAJAUS[spec.rajaus or "puoli"]
 	local m = type(spec.kohde) == "string" and C.hahmo(spec.kohde)
-	local d = m and C.data(m)
+	local d = m and C.hahmoData and C.hahmoData[m]
+	if m and not d and not vainLuku then d = C.data(m) end
 	local istuu = d and (d.istuin or d.valvontaIstuin)
 	if not istuu and m and C.Ilmaisu and C.Ilmaisu.valvontaTila then istuu = C.Ilmaisu.valvontaTila(m) end
 	if spec.kehys == nil and raj and raj.kohta == "paa" and istuu and not spec.pov and not spec.yli then

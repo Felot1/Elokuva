@@ -1,13 +1,42 @@
-# Studio-testit 2026-10-05: kohdat 80–94 ja kameraliike
+# Studio-testit 2026-10-05: kohdat 80–96 ja kameraliike
 
-**Tila: Studio-testejä ei ole ajettu.** Tämä on testisuunnitelma, ei testipöytäkirja.
+**Tila: käyttäjän Studio-koe PR #21 / 1c94c3e hylätty kohdassa 95 (2026-10-05).** Edit-tarkistus rikkoi hahmojen sijainnit. Kohta 96 toistui käyttäjän istunnossa neljä kertaa, myös aiemmalla versiolla. Kameraliikkeiden, käsien ja istumisen kokeet jäivät tämän vuoksi ajamatta. Tässä korjauskierroksessa Studioa ei ole ajettu; alla olevat uudet kokeet odottavat uusinta-ajoa.
 Pohja on PR #20:n haara korjaus/studio-2026-10-04, commit 2d9192fe3e57b90c86e11f4a35d38a7531c5e4d7.
-Havainnot 80–94 luettiin PR #19:n haarasta docs/parannuslista-lentokone ja säilytettiin avoimina.
+Havainnot 80–96 on luettu haarasta docs/parannuslista-lentokone (95–96: 3442ca2) ja säilytetty avoimina.
 Testaa kopiossa placesta. Synkronoi koko Elokuva-moduulikansio sekä Demo; älä sekoita eri versioiden moduuleja.
-Poista automaattinen Ohjaaja käytöstä yksittäisten kokeiden ajaksi. Käytä Playn **client**-kontekstia, kun niin lukee.
+Poista automaattinen Ohjaaja käytöstä yksittäisten kokeiden ajaksi, paitsi #96-kokeessa, joka tarvitsee sen. Käytä Playn **client**-kontekstia, kun niin lukee.
 
-Paikallisesti on ajettu seitsemän Luau-testisarjaa, yhteensä 551 tarkistusta. Ennen committia ajettu bash tools/tarkista_syntaksi.sh läpäisi kaikki 39 lähdetiedostoa. Myös git diff --check läpäisi.
+Paikallisesti on ajettu seitsemän Luau-testisarjaa, yhteensä 676 tarkistusta. Ennen committia ajettu bash tools/tarkista_syntaksi.sh läpäisi kaikki 39 lähdetiedostoa. Myös git diff --check läpäisi.
 Testituplat eivät toteuta Robloxin fysiikkaa, Motor6D:n simulointijärjestystä tai oikeita renderöintipalveluita.
+
+## Aja nämä ensin: #95 ja #96
+
+| Testi | Ajo | Hyväksymisraja | Tila |
+|---|---|---|---|
+| A95.1: tarkka muuttumattomuus | Aja koko [testaa_edit_muuttumattomuus_studiossa.luau](../tools/testaa_edit_muuttumattomuus_studiossa.luau) Edit-Command Barissa testiplacessa. Se luo 5 Motor6D-kytkettyä 16-osaista hahmoa, joiden juuri on 120 nastaa lattian yllä, siirra + leikkauksessa, 10 kamerariviä ennen hyppyä, hyppaa + kohde ja hitsatun liikkuvan lavasteen. | Jokaisen workspace.Hahmot-osan ja Lavaste-alkuisten mallien kaikkien osien CFrame sekä 12 komponenttia täsmälleen samat ennen/jälkeen; 0 CFrame-muutossignaalia myös tarkistuksen aikana. E.tarkista, T.tarkista ja T.tarkistaTeksti × 3 + tarkoituksellinen kamerakyselyvirhe läpi. Vain testin omat oliot poistuvat. | AJAMATTA |
+| A95.2: oma Vuoristorata | Käytä ehjistä pohjista luotuja hahmoja. Ota sama CFrame-/signaalitilannekuva kuin A95.1:ssä ja aja T.tarkistaTeksti("Vuoristorata") kolme kertaa. Tarkista jokainen osa, ei vain juuria. | 0 muutosta, toleranssi 0. Playn ensimmäisessä kuvassa kaikki 5 hahmoa näkyvät, juuret alle 1e5 nastan päässä. Kirjaa puuttuva kohtaus AJAMATTA. | AJAMATTA |
+| A95.3: aloitussuoja | Play-clientissä testiplacessa, automaattinen Ohjaaja pois. Lisää Hahmot-kansioon kertakäyttömalli ja ankkuroitu HumanoidRootPart. Aseta juuri arvoihin (100000,0,0), (100001,0,0), (−1e12,0,0), (80000,80000,0); kutsu E.aja tyhjällä kohtauksella erikseen. Tuhoa testimalli lopuksi. | 100000 hyväksytään. Muut kolme estävät ajon ennen t=0-rivejä: E.aja=false, C.kaynnissa=false, C.ajovirhe sisältää VIRHE ja hahmon nimen, skaala=0. 0 kameran/kohtausajan muutosta seuraavan 0,3 s aikana. | AJAMATTA |
+| A95.4: ajonaikainen suoja | Sama kertakäyttömalli ensin (0,120,0). Käynnistä, muuta sen juuri 100001 nastan päähän Playssa, tarkista seuraava render-/simulaatiokierros. Testaa erikseen NaN ja Inf CFrame.new-arvoilla; jos Studio estää arvon asettamisen, merkitse tämä API-rajoitus eikä läpäisyä. | Viimeistään seuraavassa päivityksessä VIRHE ja ajo pois; kellon muutos seuraavan 0,3 s aikana 0. Jonossa oleva tapahtuma ja reaaliaikainen tween eivät jatka. ElokuvaJatka ei vapauta. Testimallin poiston jälkeen uusi E.aja onnistuu. | AJAMATTA |
+| C96.1: saman ruudun attribuutit | Ohjaaja päällä, kohtauksesta muut pysäytykset/alkukelaukset pois. Aja koko [testaa_pysaytys_uudelleen.client.luau](../tools/testaa_pysaytys_uudelleen.client.luau) Play-clientissä. Vanha aika vähintään 1,6 s, uusi pysäytys 0,7 s; molemmat attribuuttijärjestykset 20 kertaa. Testi jättää viimeisen kuvan pysäytetyksi. | 40/40 pysähtyy: aika 0,7 ±0,001 s, skaala=0; 0,3 s reaaliajan jälkeen sama aika. Ei vaadittua viivettä attribuuttikutsujen väliin. | AJAMATTA |
+| C96.2: esilataus ja R | Toista C96.1 kohtauksella, jonka TTS-esilataus kestää yli 0,7 s. Toista tämän jälkeen R:llä, aseta pysäytys 0,7 ja jatka ElokuvaJatka=true. | 2/2 järjestystä pysähtyy 0,7 ±0,001 s; 0 ennen käynnistystä kulutettua pysäytyspyyntöä. Jatko etenee 0,1 s reaaliajassa 0,10 ±0,03 s normaalinopeudella. Jos latausviivettä ei synny, merkitse viivekoe AJAMATTA. | AJAMATTA |
+
+### Vian 95 syy ja tarkistuspolun auditointi
+
+Kamera.tarkistaKamerat laski delta-siirron kerran mutta kirjoitti sen sitten jokaiseen alkuperäiseen BasePartiin. Se tallensi osan lähtöarvon vasta kyseisen osan vuorolla. Robloxin CFrame-kirjoitus siirtää myös osaan kytkettyjä osia ([BasePart.CFrame, virallinen dokumentaatio](https://create.roblox.com/docs/reference/engine/classes/BasePart#CFrame)). Näin myöhempien osien tallennetut arvot olivat jo muuttuneita. Lopun osakohtainen palautus siirsi samaa kokoonpanoa uudelleen; pairs-järjestys vaikutti lopputulokseen. Seuraava kamerarivi laski uuden deltan tästä väärästä juuresta.
+
+Paikallinen vastatesti mallintaa 16 kytkettyä osaa ja yhden mahdollisen palautusjärjestyksen. Alku-Y=120, tavoite-Y=3, yhdeksän kamera-arviota: Y=−2417342473725. Tavoitevirhe kertautuu tässä järjestyksessä kertoimella −14. Tämä osoittaa biljoonakasvun ilman nollalla jakoa. Se ei toista käyttäjän tarkkaa −4,8e12-lukua tai Robloxin fysiikkaa. Tarkistuspolusta ei löytynyt tässä kasvussa tarvittavaa nollalla jakoa: lavasteinterpoloinnin nimittäjä on suojattu ja kameran siirtolaskenta ei jaa lattiakorkeudella. Ilmassa oleva alku kasvattaa ensimmäisen deltan suuruutta; puuttuva lattia ei ole tarpeellinen kasvumekanismille.
+
+| Polku T.tarkistaTeksti → T.tarkista → E.tarkista | Auditoinnin tulos |
+|---|---|
+| Kamera.tarkistaKamerat → aikajananPaikat / laske → Kehys | Alkuperäisiin osiin kohdistuneet molemmat CFrame-silmukat poistettu. Virtuaalinen juuri, pää, ankkuri ja kehys lasketaan arvoina. |
+| Keho.tarkistaReitit → Tarkistustila.aja | Kaikki 3 PivotTo-kohtaa sekä CFrame-/WorldPivot-palautus poistettu. Myös alkuperäisten näkyvyys-/törmäyslippujen tilapäinen muutos poistettu. |
+| Kamera.sisalla | Ainoa kysely-CFrame kirjoitetaan itse luotuun Partiin; ei nimetyn vanhan osan uudelleenkäyttöä. Editissä osa tuhotaan myös GetPartsInPart-virheessä. |
+| Tormaykset.ovenKaanto | CFrame-kirjoitukset vain ClearAllChildren-käsiteltyihin osakopioihin; kyselykansio tuhotaan xpcallin jälkeen myös virheessä. Alkuperäisen Archivable-lippu palautetaan kloonauksen jälkeen; alkuperäistä CFramea ei kirjoiteta. |
+| Rekisteröidyt tarkistajat, Ohjaustarkistus, T.pisteet, T.asettelu | Lukukyselyt/numeeriset arviot. Ei alkuperäisten CFrame/PivotTo-kirjoituksia. |
+| T.tarkistaPinnat | Automaattinen kutsu käyttää vain hiljaa=true. Kirjoittava erotaPinnat kuuluu vain erikseen pyydettyyn korjaa=true-apuriin. |
+| E.valmistele / E.aja ja moduulien päivityskoukut | Ajon kirjoitukset säilyvät; T.tarkista ei kutsu niitä. Juuren turvaraja tarkistetaan ennen valmistelua ja ajon aikana. |
+
+Muuttuneen lavasteen myöhempi PFS-reitti ja kaanna-pyyhkäisy jätetään tässä korjauksessa ilmoitetusti Play-testattaviksi: numeerisen tilan sovittaminen PFS:ään vaatisi erillisen kopioidun maailman ratkaisun. Alkuperäisiä osia ei siirretä tätä varten. Siirrettyjen hahmojen keskinäinen peitto ja täysi poosianimaatio vaativat myös Play-kuvan. Vanhojen kohtausten ajonaikaista reitinhakua ei muutettu.
 
 ## Kohtakohtainen toteutustila
 
@@ -22,8 +51,10 @@ Testituplat eivät toteuta Robloxin fysiikkaa, Motor6D:n simulointijärjestystä
 | 89 (B) | Korjattu rajatussa tapauksessa | Läpinäkyvä ElokuvaIstuin hyväksytään ja reisien alapinta sovitetaan. Tukiosan pitää olla CanQuery=true; kalteva/monimutkainen mesh tarvitsee visuaalisen tarkistuksen. |
 | 91 (B) | Korjattu koodissa | Osittainen poosi säilyttää nimeämättömät nivelten tavoitteet; sailyta=false palauttaa vapauttavan käytöksen. |
 | 83 (B) | Korjattu; Edit-varoitus osittainen | raja ja vartalo=false; pään lopullisen kulman rajoitus. Takana olevan kohteen Edit-varoitus ei simuloi koko kaanny-aikajanaa. |
-| 81 (B) | Korjattu rajatussa tapauksessa | Tunnetut ajoitetut siirra-paikat kameratarkistukseen; tuntemattoman paikan peittovaroitus ohitetaan. Ei täyttä Play-simulaatiota. |
-| 82 (B) | Korjattu koodissa | Lähtökontaktit pois kaanna-pyyhkäisystä, saman mallin havainnot yhteen, pintaryhmät lopuksi. |
+| 95 (A) | Korjattu koodissa, Studio-uusinta AJAMATTA | Numeerinen kamera- ja lavastetila, 0 alkuperäisen CFrame-kirjoitusta. Tarkka muuttumattomuuskoe ja juuren turvaraja. |
+| 96 (C) | Korjattu koodissa, Studio-uusinta AJAMATTA | Uudelleenajon tunniste estää vanhaa renderiä kuluttamasta pysäytystä; pysäytys rajaa kellon tavoiteaikaan. |
+| 81 (B) | Korjattu rajatussa tapauksessa, #95-uusinta avoin | Tunnetut ajoitetut siirra-paikat kameratarkistukseen; tuntemattoman paikan peittovaroitus ohitetaan. Ei täyttä Play-simulaatiota. |
+| 82 (B) | Osittain | Alkuperäisen tilan pyyhkäisyn lähtökontaktit pois, havainnot ryhmitelty ja pintaryhmät lopuksi. Aiemman lavastemuutoksen jälkeinen pyyhkäisy ilmoitetaan Play-testattavaksi (#95). |
 | 85 (B) | Korjattu koodissa | kyydissa seuraa koko pivotia; irrotus false/siirra/R. osa-liiku tukee In/Out/InOut; vanha Out-oletus säilyy. |
 | 84 (C) | Toteutettu ohjaus, geometria avoin | kyynarpaa alas/ulos vaikuttaa IK:n kustannukseen; ei jäykkä nivelsuunnan takuu. |
 | 86 (C) | Korjattu koodissa | Play-clientin kameraKoe ja Editiin kopioitava T.kamera-rivi. |
@@ -95,7 +126,7 @@ Nastat tarkoittavat Robloxin stud-yksikköä. Osumamittauksessa kosketus ja mesh
 | 89 | Sama istuu-koe näkyvällä A:lla ja näkymättömällä B:llä, molemmilla ElokuvaIstuin=true/CanQuery=true. Mittaa alareuna kummastakin UpperLeg-osasta 0,5 s jälkeen. | Valituksi tulee oikea tukiosa 2/2 tapauksessa. Vaakatuolissa kummankin reiden alareuna 0…0,08 nastaa pinnan yläpuolella; 0 näkyvää uppoamista. CanQuery=false ei kuulu hyväksyttyyn tapaukseen. |
 | 91 | t=0 käsipoosi kadet_lanteille; t=1 poosi={paa={15,0,0}}; t=2 sama pääpoosi sailyta=false. Poista hengitys/idle ja odota kunkin siirtymän asettuminen. | t=1,5: käsien olka/kyynär/rannenivelten tavoitemuutos enintään 0,1° ja 0,001 nastaa; pää muuttuu 15° ±1°. sailyta=false: aiempi käsitavoite vapautuu, muutos vähintään 1° jossakin käden nivelessä. |
 | 83 | Kohde oikealla, vasemmalla ja 135° takana. katse-kokeet raja=45,vartalo=false, sitten vartalo=true. Poista muut vartaloliikkeet. Editissä lisää kuvakohteeksi sama hahmo. | Pään lopullinen kierto enintään 45,5°; vartalo=false: UpperTorso-muutos enintään 0,1°. Takakohteesta Edit-varoitus 1 tai useampi, etukohteesta 0. Aikajanan käännön jälkeistä Edit-suuntatarkkuutta ei hyväksytä tällä kokeella. |
-| 81 | Editissä hahmo seinän takana. Aikajanalle t=1 siirra avoimeen KoeA-pisteeseen leikkauksessa=true ja kamera t=1. Toista kävelyllä, jonka paikka on tuntematon. Aja T.tarkista("Studio_2026_10_05"). | Avoimen siirtopaikan vuoksi 0 vanhan seinän peittovaroitusta. Tuntemattoman kävelypaikan vuoksi 0 varmaksi esitettyä hahmon peittovaroitusta. Tarkistuksen jälkeen kaikkien hahmo-osien CFrame-ero lähtöön enintään 0,0001 nastaa/astetta. |
+| 81 | Editissä hahmo seinän takana. Aikajanalle t=1 siirra avoimeen KoeA-pisteeseen leikkauksessa=true ja kamera t=1. Toista kävelyllä, jonka paikka on tuntematon. Aja T.tarkista("Studio_2026_10_05"). | Avoimen siirtopaikan vuoksi 0 vanhan seinän peittovaroitusta. Tuntemattoman kävelypaikan vuoksi 0 varmaksi esitettyä hahmon peittovaroitusta. Tarkistuksen aikana 0 CFrame-muutossignaalia ja lopuksi kaikkien hahmo- ja lavasteosien CFrame sekä kaikki 12 komponenttia täsmälleen samat (toleranssi 0). Käytä lisäksi A95.1-koetta. |
 | 82 | Saranoitu osa koskettaa jalustaa jo 0°:ssa; erillinen este osuu vasta 40°:ssa. Käännä 20 kertaa saman mallin osia, lisää 250 toistuvaa pintaparia, aja T.tarkista. | 0 lähtöjalustan kaanna-varoitusta; uusi este havaitaan. Enintään 1 kaanna-yhteenveto per malli, mukana määrä ja aikaväli; pintatuloste enintään 10 ryhmää + yhteenveto. Varsinaiset virheet näkyvät ennen pintaryhmiä. |
 | 85.1 | kyydissa="Lavaste/KoeVaunu"; liikuta pivotia 20 nastaa, kierrä yaw 90°, kallista roll 25° ja pitch 15° esimerkiksi erillisellä Studio-testiskriptin PivotTo:lla. Tallenna alun vaunu:GetPivot():ToObjectSpace(root.CFrame). | Koko matkan suhteellinen CFrame pysyy 0,02 nastan/0,2° sisällä, myös kallistuksissa. kyydissa=false jälkeen seuraava 5 nastan vaunusiirto liikuttaa hahmoa enintään 0,02 nastaa. R poistaa kiinnityksen. |
 | 85.2 | osa=KoeVaunu,liiku=(20,0,0),kesto=2,tyyli=Quad,suunta=In. Toista Out ja InOut. | Puoliajassa sijaintiosuus In=0,25 ±0,02, Out=0,75 ±0,02, InOut=0,50 ±0,02. Loppuvirhe enintään 0,02 nastaa. Ilman suuntaa sama kuin Out. |
@@ -141,6 +172,6 @@ Aja vähintään Demo_Elokuva4 sekä olemassa olevista kohtauksista Lentokone, V
 
 ## Testipöytäkirja omistajalle
 
-Täytä vasta ajon jälkeen: Studio-versio, place/kopio, commit, hahmomitat/päätyyppi, FPS, testi-ID, mitatut luvut, kuvakaappauksen/tallenteen aikaleima ja hyväksytty/hylätty. Tällä hetkellä kaikkien Studio-testien tulos on **AJAMATTA**.
+Täytä vasta ajon jälkeen: Studio-versio, place/kopio, commit, hahmomitat/päätyyppi, FPS, testi-ID, mitatut luvut, kuvakaappauksen/tallenteen aikaleima ja hyväksytty/hylätty. Käyttäjän aiempi #95-tulos on **HYLÄTTY** ja #96 on **TOISTUNUT**. Tämän korjauksen uusintakokeet sekä aiemmat kamera-, käsi- ja istumiskokeet ovat **AJAMATTA**.
 
 Älä siirrä parannuslistan kohtaa Korjatut-osioon ennen sen hyväksymisrajojen täyttymistä. Osittain toteutetuista kohdista hyväksy vain testattu osa ja jätä puuttuva vaatimus avoimeksi.
