@@ -868,7 +868,7 @@ end
 
 function M.puhe(m, kesto)
 	local f = kasvo(m)
-	if f then f.puheLoppu = C.aika() + kesto end
+	if f then f.puheLoppu = C.aika() + kesto f.vainSuu = true end
 end
 
 -- tavutus: teksti -> { {t, d, v = "a"|"o"|"e", auki, p = painotus, kys = kysymys} }, kokonaiskesto
@@ -951,7 +951,7 @@ function M.puheTeksti(m, teksti, o)
 	puheet[m] = { tavut = tavut, alku = C.aika(), kesto = kesto, huuto = o.huuto, i = 1, siemen = math.random() * 100,
 		verho = o.verho, verhoHz = o.verhoHz or 30 }
 	local f = kasvo(m)
-	if f then f.puheLoppu = 0 end
+	if f then f.puheLoppu = 0 f.vainSuu = false end
 	return kesto, tavut
 end
 
@@ -1021,7 +1021,7 @@ local function silmat(m, f, arvot, nyt, dts)
 	elseif y < -0.005 then
 		arvot.EyesLookDown = (arvot.EyesLookDown or 0) - y
 	end
-	if nyt < f.puheLoppu then
+	if nyt < f.puheLoppu and not f.vainSuu then
 		local b = math.max(0, math.noise(nyt * 2.2, f.siemen)) * 0.5
 		for _, p in ipairs({ "LeftInnerBrowRaiser", "RightInnerBrowRaiser", "LeftOuterBrowRaiser", "RightOuterBrowRaiser" }) do
 			arvot[p] = (arvot[p] or 0) + b
@@ -1038,9 +1038,16 @@ local function paivitaKasvot(dts)
 	for m, f in pairs(kasvot) do
 		if tilat[m] and tilat[m].jahmetys then continue end
 		if f and f.fc.Parent then
+			if f.vainSuu and nyt >= f.puheLoppu + 0.3 then f.vainSuu = false end
 			local arvot = {}
 			for p in pairs(f.from) do arvot[p] = kasvoArvo(f, p) end
 			for p in pairs(f.to) do arvot[p] = kasvoArvo(f, p) end
+			-- Pelkkä suu ei ota silmiä puheen ohjaukseen. Nollakanava kirjoitetaan
+			-- myös räpäytyksen jälkeen: oletus-idle voi muuten jättää silmät kiinni.
+			if f.vainSuu then
+				arvot.LeftEyeClosed = arvot.LeftEyeClosed or 0
+				arvot.RightEyeClosed = arvot.RightEyeClosed or 0
+			end
 			if rap then
 				if nyt >= f.rapSeur then
 					f.rap = 0
@@ -1114,7 +1121,7 @@ local function paivitaKasvot(dts)
 				v = math.clamp(v, 0, 1)
 				-- laatu 2: kirjoitetaan joka ruutu, koska hahmon animaatio (dynaamisen pään oletus-idle räpyttää)
 				-- ohjaa samoja kanavia ja ylikirjoittaisi ilmeen (esim. silmat_kiinni ei muuten pysy kiinni)
-				if laatu2 or math.abs((f.viim[p] or -1) - v) > 0.003 then
+				if laatu2 or f.vainSuu or math.abs((f.viim[p] or -1) - v) > 0.003 then
 					pcall(asetaKasvo, f.fc, p, v)
 					f.viim[p] = v
 				end

@@ -310,4 +310,33 @@ eq(math.abs(group[1].d-0.89)<0.00001,true,"koosteen kesto kattaa myöhäisimmän
 eq(group[1].h:find("bass hit",1,true)~=nil,true,"kamera-iskun hakusana säilyy")
 eq(group[1].h:find("rumble impact",1,true)~=nil,true,"tärähdyksen hakusana säilyy")
 eq(group[1].n:find("ilme:",1,true),nil,"ilme ei tuota vihjettä äänirivin päälle")
+-- Studio #75: task.spawn jatkaa heti; uusi 20 ms odotus ei saa kuluttaa samaa 100 ms ruutua.
+attrs.ElokuvaKuvasarja=nil
+for _,t in ipairs({0.3,1.3,3.3}) do
+	E.aja({asetukset={aloitaMustasta=false,pysahdy=t},tapahtumat={}}, {alku=t})
+	local heratykset,valmis=0,false
+	task.spawn(function()
+		while C.esikelaus or C.aika()<t do
+			heratykset+=1
+			assert(heratykset<100,"Saman ruudun viiveketju ei pääty")
+			C.odota(0.02,true)
+		end
+		valmis=true
+	end)
+	for _=1,20 do signals.render(0.1) end
+	eq(valmis,true,"testiajon alku=pysahdy valmistuu")
+	eq(C.aika(),t,"testiajon tarkka pysäytys")
+	eq(heratykset<20,true,"odotus etenee render-kierroksittain")
+end
+local heratykset=0
+E.aja({asetukset={aloitaMustasta=false},tapahtumat={}})
+task.spawn(function() for _=1,10 do C.odota(0.02,true) heratykset+=1 end end)
+signals.render(0.1)
+eq(heratykset,1,"yksi herätys per ruutu myös dt>odotus")
+for _=1,9 do signals.render(0.1) end
+eq(heratykset,10,"kaikki odotukset valmistuvat")
+E.aja({asetukset={aloitaMustasta=false,pysahdy=0.1},tapahtumat={}}, {alku=1})
+for _=1,3002 do signals.render(0.01) end
+eq(C.esikelaus,false,"ennen esikelauskohdetta pysäytetty ajo ei jää ikuiseen kelaukseen")
+eq(type(C.esikelausVirhe),"string","iteraatioraja ilmoittaa syyn")
 print("Ajoitustestit OK (" .. count .. " tarkistusta)")

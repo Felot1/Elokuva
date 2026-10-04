@@ -3,6 +3,8 @@
 
 # Roblox Elokuva v4 – kohtaukset ja lavasteet
 
+Ohjaaja käynnistää kohtauksen oletuksena 2 sekuntia valmistelun jälkeen. `asetukset.automaattinen=false` jättää käynnistyksen R-näppäimelle; numero määrää viiveen sekunteina (0 = seuraava päivitys). Odotusaikana painettu R peruu vanhan automaattikäynnistyksen.
+
 Käyttäjä tekee YouTube Shorts -videoita (9:16, englanniksi) Roblox-animaatioina. Studioon on asennettu Elokuva v4 -työkalu, joka ajaa kohtauksen aikajanalta. Puhu käyttäjälle suomea. Käyttäjä ei ole kokenut Studion käyttäjä: anna tarkat, lyhyet ohjeet. Tavoitetyyli: nopeat meemi-shortsit (lähikuvat, ilmeet, eleet, zoomit, efektit, äänet).
 
 ## Rakenne (älä asenna uudelleen, älä lue moduuleja turhaan)
@@ -68,7 +70,7 @@ Ryhmäkuva `kamera = { kohde = { "Kettu", "Vartija" } }` päivittyy hahmojen lii
 - Poosi: `poosi = "nimi", kesto = 0.2, napakka = true (ylilyönti), tyyli, voima = 0.7, pida = 1.5 (pidä ja vapauta), dy = -0.3` | `poosi = false`. Poosi kerrostuu animaation päälle vain määritellyissä nivelissä (esim. `zombi_kadet` + `kavele`).
 - Ele: `ele = "nimi", kerrat = 3, kesto, looppi = true, tempo = 1.5, pida = true` | `ele = false`.
 - Istumispoosit (`istu*`) sekä `koko = true, lantio.dy < 0` jäävät automaattisesti pohjaksi. Esimerkiksi `poosi = "istuu_nojaa"` → `ele = "haukottelee"` säilyttää jalat istuvina. `poosi = false` palaa pohjaan. `pohja = false` (myös omana hahmorivinään), `siirra`, `kavele` tai `juokse` poistaa pohjan. Rivin `pohja = false` estää myös sen poosin automaattisen pohjaksi asettamisen.
-- Ilme: `ilme = "nimi"|{JawDrop=0.5,...}, kesto`. Räpytys ja puheen suunliike ovat automaattisia; `suu = 2` liikuttaa suuta ilman kuplaa (voiceover).
+- Ilme: `ilme = "nimi"|{JawDrop=0.5,...}, kesto`. Räpytys ja puheen suunliike ovat automaattisia; `suu = 2` liikuttaa suuta ilman kuplaa (voiceover). Pelkkä suu muuttaa leuan/huulten puhekanavia, ei lisää puheen kulmakarvaliikettä. Silmien tila määräytyy ilmeestä ja normaalista räpytyksestä; animaattorin sulkemaa silmäkanavaa ei jätetä puheen ajaksi kiinni.
 - `katse = "X"|"kamera"|false` (pää seuraa; yli 70° kääntää myös vartaloa) | `vapina = 0.6, kesto` | `reaktio = "!"` | `puhu = "teksti", kesto, huuto = true | ajatus = true | tekstitys = true (+ nimi) | kirjoitus = true, koko`.
 - Fysiikka/rekvisiitta: `ragdoll = true, isku = "Kettu"|Vector3, voima = 20` | `ragdoll = false` (nousee) | `pitele = "Esine", kasi = "vasen", siirto = CFrame` (esineeseen voi lisätä Attachmentin "Kahva") | `irrota = true` | `heita = "Kohde"|true|Vector3, voima = 30, esine`.
 - Muut: `hohto = "punainen"|Color3|false, lapinakyvyys, kesto` | `muunnu = "Hahmo2", efekti = "savu"` | `kasvot = decalId|false` | `efekti = "nimi"` (hahmon kohdalla).
@@ -287,9 +289,20 @@ Testaa molemmat päätyypit ennen käyttöä — vaihtoehtoja ei ole vielä hyv�
 **Ajonaikainen testivahti:** `asetukset.tormaysvahti=true` tai Clientin
 `workspace:SetAttribute("ElokuvaTormaysvahti", true)` käynnistää todellisten kehonosien ja
 näkyvien lavasteosien GetPartsInPart-tarkistuksen noin 0.1 kohtaussekunnin välein PostSimulationissa.
-Oletus on pois päältä. Näkyvät CanQuery=true-osat huomioidaan myös CanCollide=false-tilassa;
+Oletus on pois päältä. Lavasteen CanCollide=false-osat ohitetaan;
 hahmot, apukansiot, kamera, piilotetut osat ja aktiivinen istuinosa ohitetaan. Vahti ei odota poosin
 asettumista, joten myös liikkeen aikaiset läpimenot löytyvät. Ragdoll ohitetaan.
+Kun vahti on päällä ajon alussa, jo silloin leikkaavat osaparit tallennetaan ja ohitetaan koko ajon ajan.
+Saman parin toistot yhdistetään: ensimmäinen ja viimeinen aika sekä näytemäärä. Outputiin enintään 10 ensivaroitusta;
+täysi koonti (enintään 500 paria) on `ElokuvaTormaysraportti`-attribuutissa. R aloittaa uuden mittauksen.
+
+**Hahmojen väliset osumat:** Playn clientissä `T.tarkistaOsumat("Lentokone")` ajaa kohtauksen
+ja mittaa näkyvien kehonosien osumat GetPartsInPartilla 0.1 kohtaussekunnin välein. Mukana ovat
+myös CanCollide=false-kehonosat; HRP ja accessoryt ohitetaan. Rajattu koe:
+`T.tarkistaOsumat("Lentokone",{alku=4,loppu=6})`. Oletusloppu on viimeinen rivi + sen kesto (ilman kestoa +1 s);
+anna loppu erikseen, jos viimeisen rivin liike jatkuu pidempään. Apuri tulostaa ja palauttaa parit, ajat ja näytemäärät,
+tallentaa ne `ElokuvaHahmoOsumat`-attribuuttiin ja jättää loppukuvan pysäytetyksi.
+Mittaus koskee myös kuvan ulkopuolisia hahmoja. Näyteväli voi ohittaa alle 0.1 s läpimenon.
 
 Output ja `workspace:GetAttribute("ElokuvaTormaysraportti")` antavat esimerkiksi
 `t=6.55 Kettu.Head ↔ Lavaste_Koti.KaappiOviV.Levy`. Jatkuvasta samasta kontaktista tulee yksi rivi,
@@ -478,3 +491,22 @@ local irrotetut = T.jaaMalli(malli, {"Torni"})
 ```
 
 Pohjat: `tietokone`, `kuulokkeet`, `laukku`, `puhelin`, `laatikko`, `pelikonsoli`. Ne ovat nimettyjä Roblox-perusosista tehtyjä pohjia ilman ulkoisia assetteja. `opt.nimi` erottaa kopiot; nimiristiriita ei korvaa vanhaa. `jaaMalli` siirtää valitut suorat lapset sisarusmalleiksi, säilyttää maailman CFramet ja lisää osalle Kahvan. Kohdenimiristiriita tai osien välinen weld/constraint estää jaon ennen siirtoja; irrota liitos tietoisesti ensin.
+
+## Studio-korjaukset 2026-10-04
+
+Uusintatestit: [12 korjauksen kohtaukset, ajat ja mittausrajat](STUDIO_2026_10_04_TESTIT.md).
+Havainnot odottavat Studio-hyväksyntää parannuslistassa.
+
+- `T.testiajo`: reaaliaikainen odotus jatkuu aikaisintaan seuraavalla päivityskierroksella.
+  Esikelaus ja apurin odotus katkeavat viimeistään 3000 päivityksen jälkeen selkeään ilmoitukseen.
+- PFS-agentin säde on hahmon torso+käsi-puolileveys +0.25, ylöspäin kokonaisluvuksi pyöristettynä.
+  Sekä ajon että ennakkotarkistuksen polku säilyttävät PFS:n viimeisen välipisteen; kaarisovituksessakin tarkistetaan sama leveys.
+- Pintatarkistus ohittaa kokonaan toisen laatikon sisään jäävät pintalaikut. Raportti ryhmitellään mallin mukaan,
+  enintään 10 ryhmää ja yhteenveto; täydellinen havaintotaulukko säilyy. Kierrettyjen laatikoiden/meshien peitosta ei tehdä varmaa päätelmää.
+- Nimetty kameraosa leikataan myös esteen sisällä, ja siitä varoitetaan ajossa. Pistetarkistuksen toleranssi on 0.005 nastaa.
+  Lattian +0.5 turvaraja säilyy. Istuvan hahmon suhteutettu lähikuva käyttää automaattisesti todellisten päänkulmien kehystä;
+  `kehys=false` poistaa tämän. Jos turvallista kehystä ei löydy, varoitus neuvoo kameraosan käyttöön.
+- Lähekkäisten hahmojen kasvo- ja reunavalojen kirkkaus jaetaan lähistöllä olevien kasvovalollisten hahmojen määrällä.
+  Yksittäisen hahmon arvot säilyvät. Valot päivittyvät 0.1 s välein; vähintään viiden hahmon ryhmästä tulee yksi huomio.
+- `valot + valkkyy` käyttää kohtauskelloa ja palauttaa välkyntää edeltäneen tilan.
+  Myöhempi samojen valojen komento voittaa. Samalla rivillä `sammuta`/`sytyta` voittaa välkynnän.

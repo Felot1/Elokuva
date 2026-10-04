@@ -45,10 +45,19 @@ function T.tarkistaPinnat(kansiot, opt)
 	local havainnot = Tormaykset.pinnat(osat)
 	local muutokset = opt.korjaa and Tormaykset.erotaPinnat(havainnot) or {}
 	local viestit = {}
+	local ryhmat={}
 	for _, h in ipairs(havainnot) do
-		table.insert(viestit, ("VAROITUS: pinnat %s ↔ %s: %s-%s = %.4f"):format(
-			Tormaykset.nimi(h.a), Tormaykset.nimi(h.b), h.akseli, h.puoli, h.taso))
+		local g=h.a:FindFirstAncestorOfClass("Model") or h.a.Parent
+		local nimi=g and Tormaykset.nimi(g) or "Workspace"
+		local r=ryhmat[nimi] or {n=0,esimerkki=h}
+		r.n+=1 ryhmat[nimi]=r
 	end
+	local nimet={} for n in pairs(ryhmat) do table.insert(nimet,n) end table.sort(nimet)
+	for i=1,math.min(10,#nimet) do
+		local n=nimet[i] local r=ryhmat[n] local h=r.esimerkki
+		table.insert(viestit,("VAROITUS: pinnat %s: %d kosketusta; esim. %s ↔ %s (%s-%s=%.4f)"):format(n,r.n,Tormaykset.nimi(h.a),Tormaykset.nimi(h.b),h.akseli,h.puoli,h.taso))
+	end
+	if #havainnot>0 then table.insert(viestit,("Pinnat: %d kosketusta, %d mallia; näytetty %d ryhmää. Täysi lista toisessa paluuarvossa."):format(#havainnot,#nimet,math.min(10,#nimet))) end
 	for _, s in ipairs(muutokset) do
 		table.insert(viestit, ("Siirretty %s: (%.2f, %.2f, %.2f)"):format(
 			Tormaykset.nimi(s.osa), s.siirto.X, s.siirto.Y, s.siirto.Z))
@@ -2261,7 +2270,11 @@ local function testiKonteksti(nimi)
 end
 local function odotaTestia(E,id,t)
 	local C,raja=E.C,os.clock()+60
+	local kierrokset=0
 	while not C.kaynnissa or C.esikelaus or C.aika()<t do
+		kierrokset+=1
+		assert(kierrokset<=3000,"Testiajon esikelaus ylitti 3000 päivitystä")
+		assert(not C.esikelausVirhe,C.esikelausVirhe)
 		assert(C.ajoId==id,"Testiajo keskeytettiin uudella ajolla")
 		assert(os.clock()<raja,"Testiajon 60 s odotusraja: poista muut pysäytykset")
 		C.odota(0.02,true)
@@ -2301,10 +2314,21 @@ function T.testiajo(nimi,ajat)
 	end
 	local teksti=table.concat(out,"\n") print(teksti) return teksti
 end
-function T.tormaysvahti(nimi,alku,loppu)
+function T.tarkistaOsumat(nimi, opt)
+	opt=opt or {}
+	local _,data=testiKonteksti(nimi)
+	local loppu=0
+	for _,x in ipairs(require(RS.Elokuva).C.kaikkiRivit(data)) do
+		loppu=math.max(loppu,(x.ev.t or 0)+(type(x.ev.kesto)=="number" and x.ev.kesto or 1))
+	end
+	return T.tormaysvahti(data,opt.alku or 0,opt.loppu or loppu,true)
+end
+
+function T.tormaysvahti(nimi,alku,loppu,vainHahmot)
 	assert(type(alku)=="number" and type(loppu)=="number" and alku>=0 and loppu>=alku and loppu<math.huge,"tormaysvahti: 0 <= alku <= loppu")
 	local E,data=testiKonteksti(nimi)
-	data.asetukset.tormaysvahti=true
+	data.asetukset.tormaysvahti=not vainHahmot
+	data.asetukset.hahmoOsumat=vainHahmot == true
 	data.asetukset.tormaysAlku=alku
 	data.asetukset.pysahdy=math.max(0.01,loppu)
 	E.aja(data,{alku=alku})
@@ -2319,7 +2343,7 @@ function T.tormaysvahti(nimi,alku,loppu)
 	E.C.odota(0.05,true)
 	assert(id==E.C.ajoId,"Törmäysvahti keskeytettiin")
 	local out={}
-	for r in (workspace:GetAttribute("ElokuvaTormaysraportti") or ""):gmatch("[^\n]+") do
+	for r in (workspace:GetAttribute(vainHahmot and "ElokuvaHahmoOsumat" or "ElokuvaTormaysraportti") or ""):gmatch("[^\n]+") do
 		local t=tonumber(r:match("^t=([%d.]+)"))
 		if t and t>=alku and t<=loppu then table.insert(out,r) end
 	end

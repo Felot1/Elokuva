@@ -78,8 +78,8 @@ P.kadet_lanteille = { oKasi = { kohde = "lantio", siirto = V3(1.05, 0.2, -0.1) }
 P.ylpea = { oKasi = { kohde = "lantio", siirto = V3(1.05, 0.2, -0.1) }, vKasi = { kohde = "lantio", siirto = V3(-1.05, 0.2, -0.1) }, vartalo = { 8, 0, 0 }, paa = { 12, 0, 0 } }
 P.kadet_ristissa = { oKasi = { kohde = "rinta", siirto = V3(-0.7, -0.15, -0.65) }, vKasi = { kohde = "rinta", siirto = V3(0.7, -0.05, -0.72) } }
 P.kadet_poskille = { oKasi = { kohde = "paa", siirto = V3(0.72, -0.12, -0.3) }, vKasi = { kohde = "paa", siirto = V3(-0.72, -0.12, -0.3) }, vartalo = { 8, 0, 0 }, paa = { 6, 0, 0 } }
-P.kadet_poskien_viereen = { oKasi = { kohde = "paa", siirto = V3(1.35, -0.2, -0.65) },
-	vKasi = { kohde = "paa", siirto = V3(-1.35, -0.2, -0.65) }, vartalo = { 8, 0, 0 }, paa = { 6, 0, 0 } }
+P.kadet_poskien_viereen = { oKasi = { kohde = "paa", siirto = V3(2.15, 0.1, -1.25) },
+	vKasi = { kohde = "paa", siirto = V3(-2.15, 0.1, -1.25) }, vartalo = { 8, 0, 0 }, paa = { 6, 0, 0 } }
 P.peittaa_silmat = { oKasi = { kohde = "paa", siirto = V3(0.28, 0.05, -0.8) }, vKasi = { kohde = "paa", siirto = V3(-0.28, 0.05, -0.8) }, paa = { -10, 0, 0 } }
 P.korvat_kiinni = { oKasi = { kohde = "paa", siirto = V3(0.78, 0, -0.05) }, vKasi = { kohde = "paa", siirto = V3(-0.78, 0, -0.05) }, paa = { -8, 0, 0 } }
 P.rukoilee = { oKasi = { kohde = "rinta", siirto = V3(0.12, 0.3, -0.9) }, vKasi = { kohde = "rinta", siirto = V3(-0.12, 0.3, -0.9) }, paa = { -15, 0, 0 } }

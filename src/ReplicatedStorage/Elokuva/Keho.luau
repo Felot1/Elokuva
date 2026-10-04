@@ -201,7 +201,7 @@ function M.tarkistaReitit(lista, varoita)
 				varoita(("t=%.2f %s: %s%s%s"):format(ev.t or 0,m.Name,(taso or "VARTALO")..": "..syy,osa:GetFullName(),ohje))
 			end
 			local polku, matka=M.suunnitteleReitti(m,kohde,ev,i,#hahmot,{alku=prev,jalat=y,
-				virhe=function(osa,a,b) havainto(osa,a,b,true) end})
+				virhe=function(osa,a,b,eiPolkua) havainto(osa,a,b,eiPolkua~=false) end})
 			if ev.kavele and ((ev.kesto and matka/math.max(ev.kesto,0.001)) or ev.nopeus or 8) > 10 then
 				varoita(("t=%.2f %s: kävely vaatii yli 10 nastaa/s; pidennä kestoa tai käytä juokse"):format(ev.t,m.Name))
 			end
@@ -217,26 +217,45 @@ function M.tarkistaReitit(lista, varoita)
 end
 
 -- korvaa esteen läpi kulkevat välit kiertoreitillä (PathfindingService); varoittaa, jos kiertoa ei löydy
+function M.reittiLeveys(m)
+	local torso=m:FindFirstChild("UpperTorso")
+	local kasi=m:FindFirstChild("RightUpperArm")
+	return (torso and torso.Size.X/2 or 1)+(kasi and kasi.Size.X or 0.5)
+end
+
 local function kierra(m, lista, y, opt)
 	opt=opt or {}
 	local _, jalat = C.hahmonMitat(m)
 	jalat=opt.jalat or jalat
 	local params = esteParams()
 	local uusi, prev, muutettu = {}, opt.alku or C.juuri(m).Position, false
+	local leveys=M.reittiLeveys(m)
 	for _, p in ipairs(lista) do
-		local osa = este(prev, p, jalat, params)
+		local osa = este(prev, p, jalat, params,leveys)
 		if osa then
 			local ok, polku = pcall(function()
-				local path = PathfindingService:CreatePath({ AgentRadius = 1.4, AgentHeight = 5, AgentCanJump = false, WaypointSpacing = 3 })
+				local path = PathfindingService:CreatePath({ AgentRadius = math.ceil(leveys+0.25), AgentHeight = 5, AgentCanJump = false, WaypointSpacing = 3 })
 				path:ComputeAsync(Vector3.new(prev.X, jalat + 1, prev.Z), Vector3.new(p.X, jalat + 1, p.Z))
 				return path.Status == Enum.PathStatus.Success and path:GetWaypoints() or nil
 			end)
 			if ok and polku and #polku > 1 then
+				local ensimmainen=#uusi+1
 				for j = 2, #polku do
 					local w = polku[j].Position
 					table.insert(uusi, Vector3.new(w.X, y, w.Z))
 				end
-				uusi[#uusi] = p
+				-- PFS:n päätepistettä ei korvata: säilytä viimeinen kiertokulma.
+				if (uusi[#uusi]-p).Magnitude>0.01 then table.insert(uusi,p) end
+				local ed=prev
+				for j=ensimmainen,#uusi do
+					local q=uusi[j]
+					local osuma=este(ed,q,jalat,params,leveys)
+					if osuma then
+						if opt.virhe then opt.virhe(osuma,ed,q,false)
+						else warn("Elokuva: reitinhaun polku leikkaa hahmon leveydellä "..osuma:GetFullName().."; lisää välipiste") end
+					end
+					ed=q
+				end
 				muutettu = true
 			else
 				if opt.virhe then opt.virhe(osa,prev,p)
@@ -301,8 +320,7 @@ end
 function M.reitinKaaret(m,lista,ev,alku,jalat)
 	if ev.kaaret == false or C.asetukset.kaaret == false or #lista<=1 then return lista end
 	if jalat==nil then local _,f=C.hahmonMitat(m) jalat=f end
-	local torso=m:FindFirstChild("UpperTorso")
-	local leveys=(torso and torso.Size.X/2 or 1)+0.5
+	local leveys=M.reittiLeveys(m)
 	local params=esteParams()
 	return M.pehmennaReitti(alku,lista,tonumber(ev.kaaret) or 1.2,function(a,b)
 		return not este(a,b,jalat,params,leveys)
@@ -1316,34 +1334,65 @@ end
 ---------------------------------------------------------------- init
 -- Valinnainen osakohtainen testivahti: PostSimulation käyttää toteutuneita kehonosia.
 local tormaysAika, tormaysEdelliset, tormaysRaportti = -math.huge, {}, {}
+local alkuOsumat, hahmoRaportti, hahmoParit = {}, {}, {}
+local function osumaAvain(h)
+	local a,b=Tormaykset.nimi(h.a),Tormaykset.nimi(h.b)
+	return a<b and a.."|"..b or b.."|"..a
+end
+local function kirjaaOsuma(h, nyt, parit, raportti, otsikko)
+	local avain=osumaAvain(h)
+	local r=parit[avain]
+	if not r then
+		if #raportti>=500 then return end
+		r={alku=nyt,n=0,i=#raportti+1}
+		parit[avain]=r
+		if r.i<=10 then warn(otsikko.." t="..string.format("%.2f",nyt).." "..avain) end
+	end
+	r.n+=1
+	raportti[r.i]=("t=%.2f loppu=%.2f näytteitä=%d %s"):format(r.alku,nyt,r.n,avain)
+end
+local function tallennaAlkuOsumat()
+	if C.asetukset.tormaysvahti ~= true and workspace:GetAttribute("ElokuvaTormaysvahti") ~= true then return end
+	local f=C.kansio("Hahmot")
+	local ohita=ohitettavat()
+	if C.cam then table.insert(ohita,C.cam) end
+	for _,m in ipairs(f and f:GetChildren() or {}) do
+		if m:IsA("Model") and C.juuri(m) then
+			for _,h in ipairs(Tormaykset.hahmoLavaste(m,ohita)) do alkuOsumat[osumaAvain(h)]=true end
+		end
+	end
+end
 local function tormaysvahti()
 	if not C.kaynnissa or C.pysahtynyt then return end
-	if C.asetukset.tormaysvahti ~= true and workspace:GetAttribute("ElokuvaTormaysvahti") ~= true then return end
+	local lavaste=C.asetukset.tormaysvahti == true or workspace:GetAttribute("ElokuvaTormaysvahti") == true
+	local hahmot=C.asetukset.hahmoOsumat == true
+	if not lavaste and not hahmot then return end
 	local nyt, id = C.aika(), C.ajoId
 	if nyt < (C.asetukset.tormaysAlku or 0) then return end
 	if nyt - tormaysAika < 0.1 then return end
 	tormaysAika = nyt
 	local f, ohita = C.kansio("Hahmot"), ohitettavat()
 	if C.cam then table.insert(ohita, C.cam) end
-	local nykyiset = {}
 	for _, m in ipairs(f and f:GetChildren() or {}) do
 		if id ~= C.ajoId then return end
 		if not m:IsA("Model") or not C.juuri(m) or ragdollit[m] then continue end
 		local d = C.data(m)
 		local pohja = C.Ilmaisu and C.Ilmaisu.valvontaTila and C.Ilmaisu.valvontaTila(m)
 		local tuki = (d.istuin and d.istuin.osa) or (pohja and d.valvontaIstuin)
-		for _, h in ipairs(Tormaykset.hahmoLavaste(m, ohita, tuki)) do
-			local avain = Tormaykset.nimi(h.a) .. "|" .. Tormaykset.nimi(h.b)
-			nykyiset[avain] = true
-			if not tormaysEdelliset[avain] then
-				local s = ("t=%.2f %s.%s ↔ %s"):format(nyt, m.Name, h.a.Name, Tormaykset.nimi(h.b))
-				warn("Elokuva-törmäysvahti " .. s)
-				if #tormaysRaportti < 500 then table.insert(tormaysRaportti, s) end
+		if lavaste then
+			for _,h in ipairs(Tormaykset.hahmoLavaste(m,ohita,tuki)) do
+				if not alkuOsumat[osumaAvain(h)] then kirjaaOsuma(h,nyt,tormaysEdelliset,tormaysRaportti,"Elokuva-törmäysvahti") end
+			end
+		end
+		if hahmot then
+			for _,h in ipairs(Tormaykset.hahmoHahmo(m,f)) do
+				-- Molemmat hahmot kysellään, mutta pari mitataan vain kerran.
+				if Tormaykset.nimi(h.a)<Tormaykset.nimi(h.b) then kirjaaOsuma(h,nyt,hahmoParit,hahmoRaportti,"Elokuva-hahmo-osuma") end
 			end
 		end
 	end
-	tormaysEdelliset = nykyiset
 	workspace:SetAttribute("ElokuvaTormaysraportti", table.concat(tormaysRaportti, "\n"))
+	workspace:SetAttribute("ElokuvaHahmoOsumat", table.concat(hahmoRaportti, "\n"))
 end
 M.tormaysvahti = tormaysvahti
 
@@ -1476,9 +1525,12 @@ function M.init(c)
 	end)
 	C.kun("skaala", jaadyta)
 	C.kun("jalkisim", tormaysvahti)
+	C.kun("aloita", tallennaAlkuOsumat)
 
 	C.kun("palauta", function()
 		tormaysAika, tormaysEdelliset, tormaysRaportti = -math.huge, {}, {}
+		alkuOsumat, hahmoRaportti, hahmoParit = {}, {}, {}
+		workspace:SetAttribute("ElokuvaHahmoOsumat", nil)
 		workspace:SetAttribute("ElokuvaTormaysraportti", nil)
 		table.clear(valvottu)
 		table.clear(havainnot)

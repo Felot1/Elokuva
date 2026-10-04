@@ -471,4 +471,23 @@ end
 I.poosi,I.vapauta=originalPose,originalRelease
 workspace.Raycast=function(_,p) return math.abs(p.X-0.7)<0.11 and {Instance=solid} or nil end
 eq(Keho.este(vec(),vec(0,0,-10),0,{},1.5),solid,"kapea este vanhojen kolmen säteen välissä havaitaan")
+-- Animaattorin silmäkanava voi muuttua myös silloin, kun edellinen oma arvo oli 0.
+-- Pelkkä suu kirjoittaa silmien perustilan uudelleen laatu 1:ssäkin.
+moveC.asetukset.rapytys=false
+moveC.asetukset.elavoitys=false
+moveC.laatu=function() return 1 end
+I.init(moveC)
+local fc={Parent=true,LeftEyeClosed=0,RightEyeClosed=0}
+local puhuja={Name="SuuKoe",FindFirstChild=function(_,n)
+	if n=="Head" then return {FindFirstChildOfClass=function() return fc end} end
+end}
+I.puhe(puhuja,3)
+for _=1,20 do
+	fc.LeftEyeClosed,fc.RightEyeClosed=1,1
+	moveTime+=0.1
+	hooks.paivitys(0.1)
+	near(fc.LeftEyeClosed,0,"suu ei lukitse vasenta silmää")
+	near(fc.RightEyeClosed,0,"suu ei lukitse oikeaa silmää")
+end
+eq(fc.JawDrop>0,true,"suun liike jatkuu samalla")
 print("Turvarajat OK ("..count.." tarkistusta)")

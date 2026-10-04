@@ -273,20 +273,20 @@ function C.viive(s, fn, reaali)
 end
 
 local function paivitaViiveet(dts, dt)
-	local i = 1
-	while i <= #viiveet do
-		local v = viiveet[i]
+	-- Irrota kierroksen jono: herätetty säie voi lisätä uuden odotuksen.
+	-- Uusi odotus ei saa kuluttaa saman ruudun dt:tä uudelleen.
+	local kierros = viiveet
+	viiveet = {}
+	for _, v in ipairs(kierros) do
 		v.jaljella -= v.reaali and dt or dts
-		if v.peruttu or v.id ~= C.ajoId then
-			table.remove(viiveet, i)
-		elseif v.jaljella <= 0 then
-			table.remove(viiveet, i)
+		if v.peruttu or v.id ~= C.ajoId then continue end
+		if v.jaljella <= 0 then
 			task.spawn(function()
 				local ok, err = pcall(v.fn)
 				if not ok then warn("Elokuva (viive): " .. tostring(err)) end
 			end)
 		else
-			i += 1
+			table.insert(viiveet, v)
 		end
 	end
 end
@@ -294,7 +294,7 @@ end
 -- odottaa kohtausajassa (vain korutiineissa)
 function C.odota(s, reaali)
 	local th = coroutine.running()
-	C.viive(s, function() task.spawn(th) end, reaali)
+	C.viive(s, function() if coroutine.status(th)=="suspended" then task.spawn(th) end end, reaali)
 	coroutine.yield()
 end
 
@@ -932,6 +932,15 @@ end
 local function kaynnista()
 	if #yhteydet > 0 then return end
 	table.insert(yhteydet, RunService.RenderStepped:Connect(function(dt)
+		if C.esikelaus then
+			C.esikelausKierrokset = (C.esikelausKierrokset or 0) + 1
+			if C.esikelausKierrokset > 3000 then
+				C.esikelausVirhe = "Esikelaus ylitti 3000 päivitystä; tarkista pysäytysaika ja kellon nopeus"
+				C.esikelaus = false
+				C.jaadyta()
+				warn("Elokuva: "..C.esikelausVirhe)
+			end
+		else C.esikelausKierrokset = 0 end
 		local dts = dt * kello.skaala
 		if C.Kuvatarkastus then dts = C.Kuvatarkastus.rajaaAskel(dts) end
 		-- pikakelaus ei ylitä kohdetta (muuten kuva jää jopa 0.17 s liian myöhäiseen kohtaan)
@@ -1042,6 +1051,7 @@ end
 
 -- opt.alku: aloita kohdasta (pikakelaus hiljaa), ohittaa asetukset.alku (esim. kansikuvan esikatselu)
 function E.aja(kohtaus, opt)
+	C.esikelausKierrokset, C.esikelausVirhe = 0, nil
 	C.ajoId += 1
 	local oma = C.ajoId
 	-- ei pysäytyksiä (asetukset.pysahdy, ElokuvaPysahdy) ennen kuin uusi ajo alkaa (esilataus voi kestää)

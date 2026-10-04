@@ -69,6 +69,20 @@ function M.pinnat(osat)
 						end
 					end
 					if leikkaa then
+						-- Vain päällekkäinen pintalaikku merkitsee: sen ulkopuolella
+						-- oleva peittävä laatikko tekee koko laikkusta näkymättömän.
+						for _, c in ipairs(tiedot) do
+							local taso=a[puoli][akseli]
+							local ulos=puoli=="max" and c.max[akseli]>taso+0.005 or puoli=="min" and c.min[akseli]<taso-0.005
+							if not ulos or c.min[akseli]>taso+0.001 or c.max[akseli]<taso-0.001 then continue end
+							local peittaa=true
+							for _, muu in ipairs(AKSELIT) do
+								if muu~=akseli and (c.min[muu]>math.max(a.min[muu],b.min[muu])+0.001 or c.max[muu]<math.min(a.max[muu],b.max[muu])-0.001) then peittaa=false break end
+							end
+							if peittaa then leikkaa=false break end
+						end
+					end
+					if leikkaa then
 						table.insert(tulos, { a = a.osa, b = b.osa, akseli = akseli, puoli = puoli, taso = a[puoli][akseli] })
 					end
 				end
@@ -146,6 +160,24 @@ function M.poosi(m)
 	return tulos
 end
 
+function M.hahmoHahmo(m, kansio)
+	local op = OverlapParams.new()
+	op.FilterType = Enum.RaycastFilterType.Include
+	op.FilterDescendantsInstances = { kansio }
+	op.BruteForceAllSlow = true
+	local tulos = {}
+	for _, a in ipairs(m:GetChildren()) do
+		if not a:IsA("BasePart") or a.Name == "HumanoidRootPart" or not M.nakyva(a) then continue end
+		for _, b in ipairs(workspace:GetPartsInPart(a, op)) do
+			if b.Parent ~= m and b.Parent.Parent == kansio and b.Parent:IsA("Model")
+				and b.Name ~= "HumanoidRootPart" and M.nakyva(b) then
+				table.insert(tulos, { a = a, b = b })
+			end
+		end
+	end
+	return tulos
+end
+
 function M.hahmoLavaste(m, ohita, tuki)
 	local op = OverlapParams.new()
 	op.FilterType = Enum.RaycastFilterType.Exclude
@@ -154,7 +186,7 @@ function M.hahmoLavaste(m, ohita, tuki)
 	for _, a in ipairs(m:GetChildren()) do
 		if not a:IsA("BasePart") or a.Name == "HumanoidRootPart" or not M.nakyva(a) then continue end
 		for _, b in ipairs(workspace:GetPartsInPart(a, op)) do
-			if b ~= tuki and M.nakyva(b) and not b:IsDescendantOf(m) then
+			if b.CanCollide and b ~= tuki and M.nakyva(b) and not b:IsDescendantOf(m) then
 				table.insert(tulos, { a = a, b = b })
 			end
 		end

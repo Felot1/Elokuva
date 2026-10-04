@@ -1,3 +1,6 @@
+-- Siivoa vain tässä ajossa luodut testiosat, myös assert-virheen jälkeen.
+local ennen={} for _,o in ipairs(workspace:GetDescendants()) do ennen[o]=true end
+local onnistui,virhe=xpcall(function()
 -- Edit Command Bar, erillinen testiplace.
 assert(not game:GetService("RunService"):IsRunning(), "Aja Editissä")
 local T = require(game.ReplicatedStorage.Elokuva.Tyokalut:Clone())
@@ -26,9 +29,11 @@ local cam = assert(T.kameraKehys("K_Kehyskoe",{"KehysA","KehysB"},{paikka=Vector
 assert(Q.paaKuvassa(A.Head,cam.CFrame,70) and Q.paaKuvassa(B.Head,cam.CFrame,70), "Molempien päiden kulmat eivät mahdu 9:16-kuvaan")
 local alku = A.Head.CFrame
 A.Head.CFrame -= Vector3.new(0,2,0)
-local cf = E.C.Kamera.laske({kohde="KehysA",rajaus="lahi",kehys=true})
+E.C.data(A).istuin = {osa=L.malli.Lattia}
+local cf = E.C.Kamera.laske({kohde="KehysA",rajaus="lahi"})
 assert(cf and Q.paaKuvassa(A.Head,cf,70), "Istuvan pään todellinen korkeus ei mahdu kehykseen")
 A.Head.CFrame = alku
+E.C.data(A).istuin = nil
 local pylvas = L:osa("OhutPylvas",Vector3.new(0.1,5,0.3),CFrame.new(A.Head.Position:Lerp(cam.Position,0.5)))
 local _, _, paat = K.kohteet(E.C,{"KehysA"})
 local h = K.peitto(E.C,cam.CFrame,paat)
@@ -38,3 +43,7 @@ assert(uusi and #peitto == 0, "Sivusuunnan pitäisi kiertää kapea pylväs")
 assert(Q.paaKuvassa(A.Head,uusi,70) and Q.paaKuvassa(B.Head,uusi,70), "Väistö rajasi pään pois")
 assert(not E.C.Kamera.sisalla(uusi.Position,{A,B}), "Väistö päätyi esteeseen")
 print("KAMERAKEHYS EDIT OK: kaksi päätä, istumakorkeus, ohut este ja väistö. Katso myös kuva.")
+
+end,debug.traceback)
+for _,o in ipairs(workspace:GetDescendants()) do if not ennen[o] and o.Parent then o:Destroy() end end
+if not onnistui then error(virhe,0) end
