@@ -139,12 +139,16 @@ return T.yhteenveto()
 - Kerro rakentamisen jälkeen käyttäjälle lista hahmoista, kameroista (mitä kukin näyttää) ja pisteistä.
 
 ## Ohjaajan tyyliopas (meemi-shortsit)
-- Koukku ensimmäisessä sekunnissa: otsikko (`asetukset.otsikko`), lähikuva, äänellinen isku.
-- Kuvat 0.6–1.5 s; vaihda kulmaa ja rajausta usein (erlahi/lahi reaktioihin, koko/laaja tilanteen näyttämiseen, olan yli dialogiin).
-- Reaktio = ilme + poosi/ele + reaktiomerkki + ääni + zoomi-isku (`kombo = "vineboom"`). `katse = "kamera"` rikkoo neljännen seinän.
-- Eloa: `kasivara = 0.2–0.35` asetuksiin, `napakka = true` isoihin poseihin, eleet puheen aikana, `ajo` hitaaseen työntöön.
-- Loppu: `kombo = "meemiloppu"` / `"pysaytyskuva"` / `pysayta` + teksti, tai `valikortti`.
-- Äänet ja musiikin voi lisätä myös editoinnissa VEGAS Pro 23:ssa; T.aanilista tuottaa tuontia varten CSV:n.
+Pohjana [kilpailijatutkimus](TUTKIMUS_KILPAILIJAT_2026_10.md) ja OpenMontagen Shorts-ohjeet (parannuslista #109–#112).
+- Koukku 0–2 s: näytä ongelma heti, eli esine tai uhka ja Ketun reaktio samassa kuvassa. Ensimmäisessä ruudussa on jo liikettä (kamera tai hahmo) ja äänellinen isku; otsikko `asetukset.otsikko`. Älä aloita tilanteesta irrallisella `erlahi`-kasvokuvalla tai suljetulla ovella.
+- Rytmi: kuva muuttuu 1–3 s välein, ja muutos voi olla leikkaus tai kameraliike. FoxBlox leikkaa jo vertailukanavia nopeammin (otosmediaani noin 1,24 s vs 1,85 s), joten älä lisää leikkauksia samanarvoisten puhuvien päiden välille, vaan liikuta kameraa, kun tieto muuttuu. Ei yli 3 s otosta ilman tarkoituksellista kameraliikettä.
+- Kameraliike tarkoituksella, vähintään joka toisessa otoksessa: tajuaminen → `pushIn = 0.2` (0,7–1 s, `suunta = "Out"`), paljastus takaa → `pullOut = 0.4`, juoksu → `seuranta`, itsevarma suunnitelma → `kaariajo = 25`, esine ↔ kasvot → `whipPan`, huono uutinen → `dollyZoom = 1.5`. Rauhallisiin selostuskuviin `kameraElo` tai `drift`; valvonta- ja esinevertailukuviin `drift = false`. Yksi liiketapa per rivi. Reseptit: kilpailijatutkimuksen kohta B.
+- Rajaus: sama rajaus korkeintaan kahdesti peräkkäin (erlahi/lahi reaktioihin, puoli/laaja tilanteeseen, olan yli dialogiin). Suurin käänne (huippuhetki) eri rajauksella ja liikkeellä kuin viereiset kuvat.
+- Reaktio = ilme + poosi/ele + ääni + zoomi-isku (`kombo = "vineboom"`). Ei reaktiomerkkejä (`reaktio = "!"`, hiki) eikä hikipisaroita (#19). `katse = "kamera"` rikkoo neljännen seinän.
+- Puhelimen rajaus: Shortsin painikkeet ja kuvaus peittävät alimman noin 15 % (noin 300 px / 1920) ja oikean reunan noin 5 %. Pidä kasvot ja juonen esine näiden yläpuolella ja otsikon alapuolella.
+- Eloa: `napakka = true` isoihin poseihin, eleet puheen aikana. `kasivara` vain kevyesti (0,2–0,35); se ei korvaa tarkoituksellista liikettä.
+- Loppu: `kombo = "meemiloppu"` / `"pysaytyskuva"` / `pysayta` + teksti, `valikortti` tai paluu alkukuvaan (looppi).
+- Äänet ja musiikin voi lisätä myös editoinnissa VEGAS Pro 23:ssa; T.aanilista tuottaa tuontia varten CSV:n. Whoosh alkaa 10–20 ms ennen kuvan muutosta, ja sen huippu osuu suurimpaan muutokseen.
 
 ## Tokenien säästäminen (tärkeää)
 - Älä lue Elokuva-moduuleja; tämä ohje riittää. Jos jotain pitää muuttaa, etsi kohta `script_grep`illä ja muokkaa vain sitä (`multi_edit`).
