@@ -466,6 +466,52 @@ end
 -- fn(ev, v) jossa v(teksti) kirjaa virheen
 function C.tarkistaja(fn) table.insert(TARKISTAJAT, fn) end
 
+-- Kameramallit avataan jo aikajanan rakentamisessa, myös Edit-tarkistusta varten.
+-- Liikeperheen oma avain voittaa myös toisen nimisen preset-liikkeen (esim. liike vs pushIn).
+local KAMERALIIKKEET = { pushIn = true, pullOut = true, kaariajo = true, dollyZoom = true, liike = true }
+local function avaaKameramalli(ev)
+	local mallit = C.K and C.K.KAMERAMALLIT
+	local malli = mallit and mallit[ev.kameramalli]
+	if not malli then return ev end -- tuntematon nimi säilyy C.tarkistajan VIRHEEKSI
+	local uusi = table.clone(ev)
+	local omaLiike = false
+	for avain in pairs(KAMERALIIKKEET) do
+		if ev[avain] ~= nil then omaLiike = true break end
+	end
+	for avain, arvo in pairs(malli) do
+		local korvattuLiike = omaLiike and (KAMERALIIKKEET[avain] or (arvo == "$kohde" and malli.dollyZoom ~= nil))
+		if uusi[avain] == nil and not korvattuLiike then
+			if arvo == "$kohde" then
+				local kamera = type(ev.kamera) == "table" and ev.kamera or {}
+				local kuvassa = type(ev.kuvakohteet) == "table" and ev.kuvakohteet[1] or nil
+				local kohde = ev.kohde or kamera.kohde or kuvassa
+				if type(kohde) == "table" then kohde = kohde[1] end
+				uusi[avain] = kohde or "$kohde" -- puuttuva kohde antaa tarkistuksessa VIRHEEN
+			else
+				uusi[avain] = arvo
+			end
+		end
+	end
+	return uusi
+end
+
+C.parametrit({ "kameramalli", "huippu" })
+function C.tyylipohja(as)
+	local nimi = (as or C.asetukset).tyylipohja or "foxblox"
+	return C.K and C.K.TYYLIPOHJAT[nimi]
+end
+C.tarkistaja(function(ev, v)
+	if ev.kameramalli == nil then return end
+	if type(ev.kameramalli) ~= "string" or not (C.K and C.K.KAMERAMALLIT[ev.kameramalli]) then
+		v("tuntematon kameramalli '" .. tostring(ev.kameramalli) .. "'")
+	elseif ev.hahmo ~= nil then
+		v("kameramalli kuuluu kamerariville ilman hahmo-avainta")
+	elseif ev.dollyZoom ~= nil and ev.kameramalli == "huono_uutinen"
+		and (ev.kohde == nil or ev.kohde == false or ev.kohde == "$kohde") then
+		v("kameramalli '" .. ev.kameramalli .. "': kohde puuttuu (anna kohde, kamera.kohde tai kuvakohteet[1])")
+	end
+end)
+
 local function valitse(lista, ev)
 	local paa
 	for _, r in ipairs(lista) do
@@ -581,6 +627,7 @@ function C.suoritaRivi(ev, id) kasittele(ev, id or C.ajoId) end
 local function laajenna(tapahtumat, merkit)
 	local out = {}
 	local function lisaa(ev, n, syvyys)
+		if ev.kameramalli ~= nil then ev = avaaKameramalli(ev) end
 		if ev.kombo ~= nil and syvyys < 5 then
 			local k = C.K.KOMBOT[ev.kombo]
 			if not k then
@@ -911,6 +958,9 @@ function E.tarkista(kohtaus, hiljaa, tarkistettavat)
 	end
 	-- aloitaMustasta (oletus päällä): kuva pysyy mustana, kunnes häivytys avaa sen
 	local as = kohtaus and kohtaus.asetukset
+	if as and as.tyylipohja ~= nil and not (C.K and C.K.TYYLIPOHJAT[as.tyylipohja]) then
+		kirjaa("asetukset.tyylipohja: tuntematon tyyli '" .. tostring(as.tyylipohja) .. "' (foxblox)", true)
+	end
 	for _, key in ipairs({ "istuinsovitus", "poosiversio" }) do
 		if as and as[key] ~= nil and as[key] ~= 1 and as[key] ~= 2 then kirjaa("asetukset." .. key .. ": 1 tai 2", true) end
 	end

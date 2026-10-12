@@ -3029,10 +3029,32 @@ function T.tarkista(nimi)
 	local okOhjaus, ohjaus = pcall(function()
 		return require(RS.Elokuva.Ohjaustarkistus).tarkista(E.C,E.C.kaikkiRivit(kohtaus))
 	end)
-	for _,viesti in ipairs(okOhjaus and ohjaus or {"VAROITUS: ohjaustarkistus epäonnistui: "..tostring(ohjaus)}) do
-		table.insert(viestit,viesti) varoitusMaara+=1
-	end
-	local ok2, varoitukset = pcall(asettelu, E, kohtaus)
+		for _,viesti in ipairs(okOhjaus and ohjaus or {"VAROITUS: ohjaustarkistus epäonnistui: "..tostring(ohjaus)}) do
+			table.insert(viestit,viesti) varoitusMaara+=1
+		end
+		-- Kuvarytmi omana lukevana raporttinaan. INFO ja KUVARYTMI eivat ole varoituksia.
+		local okRytmi, rytmi = pcall(function()
+			local rivit = E.C.kaikkiRivit(kohtaus)
+			local loppu = 0
+			for _, x in ipairs(rivit) do
+				local ev = x.ev
+				if type(ev.t) == "number" then
+					local d = tonumber(ev.kesto) or 0
+					if ev.puhu ~= nil or ev.kertoja ~= nil then
+						local okKesto, puhe = pcall(E.C.puheKesto, ev)
+						if okKesto then d = math.max(d, puhe) end
+					end
+					loppu = math.max(loppu, ev.t + d)
+				end
+			end
+			local pohja = (kohtaus.asetukset or {}).tyylipohja or "foxblox"
+			return require(RS.Elokuva.Ohjaustarkistus).kuvarytmi(E.C,rivit,loppu,pohja)
+		end)
+		for _, viesti in ipairs(okRytmi and rytmi or {"VAROITUS: kuvarytmin tarkistus epäonnistui: "..tostring(rytmi)}) do
+			table.insert(viestit,viesti)
+			if viesti:sub(1,7) == "VAROITUS" then varoitusMaara+=1 end
+		end
+		local ok2, varoitukset = pcall(asettelu, E, kohtaus)
 	for _, v in ipairs(ok2 and varoitukset or { "VAROITUS: asettelun tarkistus epäonnistui: " .. tostring(varoitukset) }) do
 		table.insert(viestit, v)
 		varoitusMaara += 1

@@ -10,6 +10,10 @@ end
 
 function M.luo(kohtaus, opt)
 	opt=opt or {}
+	local whooshEnnen = opt.whooshEnnen == nil and 0.02 or tonumber(opt.whooshEnnen)
+	assert(whooshEnnen and whooshEnnen == whooshEnnen and math.abs(whooshEnnen) < math.huge,
+		"äänilista: whooshEnnen pitää olla äärellinen luku")
+	whooshEnnen = math.max(0, whooshEnnen)
 	local vanha=C.asetukset
 	C.asetukset=kohtaus.asetukset or {}
 	local ok,lista=pcall(C.kaikkiRivit,kohtaus)
@@ -34,6 +38,12 @@ function M.luo(kohtaus, opt)
 		if type(t)~="number" then error("äänilista: tarkista rivin "..tostring(x.n).." ajoitus") end
 		local h=type(ev.hahmo)=="table" and table.concat(ev.hahmo,", ") or tostring(ev.hahmo or ev.osa or "kuva")
 		local function cue(n,search,d,note) return lisaa(t,d,n,ev.aaniHaku or search,h..(note and "; "..note or "")) end
+		local function whoosh(n,search,d,note)
+			local alku = math.max(0, t - whooshEnnen)
+			return lisaa(alku,d,n,ev.aaniHaku or search,
+				h.."; todellinen kuvanmuutosaika "..("%.3f"):format(t).." s"..
+				(note and "; "..note or ""))
+		end
 		if ev.aani~=nil and ev.aani~=false and ev.aani~="pois" then
 			cue("aani: "..tostring(ev.aani),V.aani[ev.aani] or "sound effect",ev.pituus,
 				ev.pituus and "kohtauksen äänirivi" or "kohtauksen äänirivi; kesto ei määritelty")
@@ -47,7 +57,17 @@ function M.luo(kohtaus, opt)
 		if ev.sytyta then cue("valo päälle","light switch on, fluorescent buzz",0) end
 		if ev.pudota or ev.ragdoll==true or ev.heita then cue("putoaminen","object drop, body fall, thud",0,"alku; sovita osuma kuvaan") end
 		if ev.hyppaa then cue("hyppy","cartoon jump, boing",ev.kesto) end
-		if ev.siirtyma or ev.pyyhkaisy then cue("siirtymä: "..tostring(ev.siirtyma or ev.pyyhkaisy),"whoosh transition",ev.kesto) end
+		if ev.whipPan then
+			local kesto=ev.kesto or 0.25
+			whoosh("whipPan", "whoosh, fast swish", kesto,
+				"huippu "..("%.3f"):format(t+kesto/2).." s (t+kesto/2)")
+		elseif ev.siirtyma or ev.pyyhkaisy then
+			whoosh("siirtymä: "..tostring(ev.siirtyma or ev.pyyhkaisy),"whoosh transition",ev.kesto)
+		end
+		if ev.dollyZoom or ev.vertigo then
+			cue(ev.dollyZoom and "dollyZoom" or "vertigo", "riser, tension swell", ev.kesto or 1.2)
+		end
+		if ev.pullOut then cue("pullOut", "reveal sting", 0.25, "paljastuksen alku") end
 		if ev.zoomi and ev.zoomi~=1 then cue("kamera-isku","camera zoom impact, bass hit",ev.kesto or 0.12) end
 		if ev.heilunta then cue("kameran tärähdys","camera shake, rumble impact",ev.kesto) end
 		if ev.rajahdys then cue("räjähdys","explosion",ev.kesto) end

@@ -26,6 +26,12 @@ local t = {}
 -- { t=0, osa="Lavaste_Koe/Huone/Ovi", kaanna=-110, kesto=0.3 },
 -- { t=1, hahmo="Max", poosi="kadet_poskien_viereen", kesto=0.3 },
 -- VEGAS CSV: T.aanilista("Demo_Elokuva4") tulostaa kopioitavan CSV:n.
+-- Kuvarytmi: return T.tarkistaTeksti("Demo_Elokuva4")
+-- Aanen ennakko: T.aanilista("Demo_Elokuva4", {whooshEnnen=0.02})
+-- Kameramallin oma kesto/suunta voittaa vain, jos annat ne riville:
+-- { t=0, kamera={kohde="Max",rajaus="puoli"}, kameramalli="huono_uutinen", kesto=1.2 },
+-- { t=0, kamera={kohde="Max",rajaus="laaja"}, kameramalli="vauhti" },
+-- { t=0, kamera={kohde="Max",rajaus="lahi"}, kameramalli="nosto" },
 -- { t=7.125, aaniVihje="Kolikko putoaa lattialle", aaniHaku="coin drop on tile", kesto=0.4 },
 -- Eloisuus: { t=0, hahmo="Max", persoona="hermostunut" },
 -- { t=1, hahmo="Max", ele="aivastus" }, { t=3, hahmo="Max", ele="lasit_alas" },
@@ -59,7 +65,7 @@ L({
 	{ t = 0, hahmo = "Max", siirra = "Alku" },
 	{ t = 0, hahmo = "Commuter", siirra = "Juliste_Eteen" },
 	{ t = 0, hahmo = "Commuter", kaanny = "Max" },
-	{ t = 0, kamera = { kohde = "Max", rajaus = "puoli", kulma = "vino" } },
+		{ t = 0, kamera = { kohde = "Max", rajaus = "puoli", kulma = "vino" }, kameramalli = "koukku" },
 	{ t = 0.1, haivytys = "auki", kesto = 0.4 },
 	{ t = 0.3, hahmo = "Max", ele = "vilkuttaa" },
 	{ t = 0.3, hahmo = "Max", ilme = "hymy" },
@@ -67,13 +73,13 @@ L({
 	{ t = 1.9, hahmo = "Max", poosi = "osoita", ennakointi = true, pida = 0.2 }, -- ennakointi: vastaliike + ylilyönti
 
 	-- lähikuva, katse kameraan, vine boom
-	{ t = 2.2, kamera = { kohde = "Max", rajaus = "lahi", kulma = "edesta" }, siirtyma = "pyyhkaisy_oikea" },
+		{ t = 2.2, kamera = { kohde = "Max", rajaus = "lahi", kulma = "edesta" }, kameramalli = "tajuaa", siirtyma = "pyyhkaisy_oikea" },
 	{ t = 2.4, hahmo = "Max", katse = "kamera" },
 	{ t = 2.6, hahmo = "Max", kombo = "vineboom", ilme = "shokki", katse = "kamera", reaktio = "!", aani = "ding" },
 	{ t = 2.6, hahmo = "Max", poosi = "kadet_poskille", kesto = 0.15, napakka = true },
 
 	-- olan yli, zombi lähestyy
-	{ t = 4.0, kamera = { yli = "Max", kohde = "Commuter", rajaus = "puoli" } },
+		{ t = 4.0, kamera = { yli = "Max", kohde = "Commuter", rajaus = "puoli" }, kameramalli = "paljastus" },
 	{ t = 4.0, hahmo = "Max", poosi = false },
 	{ t = 4.0, hahmo = "Max", katse = false },
 	{ t = 4.0, hahmo = "Max", ilme = "normaali" },
@@ -83,7 +89,7 @@ L({
 	{ t = 5.4, hahmo = "Commuter", puhu = "Braaains...", kesto = 1.2, huuto = true },
 
 	-- lyönti, ragdoll ja räjähdys
-	{ t = 6.6, kamera = { kohde = "Commuter", rajaus = "laaja", kulma = "vino_vasen" } },
+		{ t = 6.6, kamera = { kohde = "Commuter", rajaus = "laaja", kulma = "vino_vasen" }, kameramalli = "kaari", huippu = true },
 	{ t = 6.8, hahmo = "Max", ele = "lyo" },
 	{ t = 7.0, hahmo = "Commuter", ragdoll = true, isku = "Max", voima = 22 },
 	{ t = 7.0, kombo = "isku" },
@@ -178,7 +184,7 @@ L({
 	-- elävä kamera (asetuksissa) ja kahden hahmon kosketus
 	{ t = 39.8, hahmo = "Max2_1", kavele = "Max", lahelle = 3 },
 	{ t = 39.8, hahmo = "Max2_1", poosi = false },
-	{ t = 40.2, kamera = { kohde = "Max", rajaus = "koko", kulma = "sivulta" } },
+		{ t = 40.2, kamera = { kohde = "Max", rajaus = "koko", kulma = "sivulta" }, kameramalli = "valvonta" },
 	{ t = 41.6, hahmo = "Max", kaanny = "Max2_1", kesto = 0.3 },
 	{ t = 42.0, kombo = "ylavitonen", hahmo = "Max", toinen = "Max2_1" },
 	{ t = 43.0, viesti = "where are you??", lahettaja = "Mom" },
@@ -269,7 +275,7 @@ L({
 })
 
 return {
-	asetukset = { pystyruutu = true, kellonaika = 12, aloitaMustasta = true, automaattinen = 1, kasivara = 0.25,
+		asetukset = { pystyruutu = true, kellonaika = 12, aloitaMustasta = true, automaattinen = 1, kasivara = 0.25, tyylipohja = "foxblox",
 		siansaksa = true, kuuntelijat = true, elavakamera = true, puhe_eleet = true,
 		otsikko = "Elokuva v4 <font color='#FF3B3B'>test demo</font>",
 		laatu = 2, -- elävämpi animaatio (lomitus, hengitys, silmät, pehmeä kävely ja tärähdys)

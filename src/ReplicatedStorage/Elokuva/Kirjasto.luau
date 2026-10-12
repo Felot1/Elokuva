@@ -682,6 +682,26 @@ K.KOMBOT = {
 		{ heilunta = 2.4, kesto = 0.35 }, { aani = "isku", voimakkuus = 1 } },
 }
 
+---------------------------------------------------------------- NIMETYT KUVAUSRESEPTIT: kamerarivin liikepresetsit
+-- Parametrit avataan ennen ajoa; rivin omat avaimet voittavat mallin oletukset.
+K.KAMERAMALLIT = {
+	koukku = { pushIn = 0.25, kesto = 0.6, suunta = "Out" },
+	tajuaa = { pushIn = 0.2, kesto = 0.8, suunta = "Out" },
+	paljastus = { pullOut = 0.4, kesto = 0.7, suunta = "Out" },
+	kaari = { kaariajo = 25, kesto = 1.5, suunta = "InOut" },
+	nosto = { liike = "nosto", kesto = 1 },
+	huono_uutinen = { dollyZoom = 1.5, kohde = "$kohde", kesto = 1 },
+	vauhti = { liike = "sivuliuku", kesto = 1.2 },
+	rauhallinen = { drift = 0.3 },
+	valvonta = { drift = false },
+}
+
+-- Uusien ohjausmittarien tavoitearvot; vanhojen kohtausten kameroita ei muuteta.
+K.TYYLIPOHJAT = {
+	foxblox = { liikeOsuus = 0.5, samaRajausMax = 2, staattinenMax = 3,
+		koukku = 2, lyhytMediaani = 1 },
+}
+
 ---------------------------------------------------------------- KANSIKUVAT (thumbnail-tyylit: kansikuva = { tyyli = "..." })
 -- tausta: "sumea" (oikea lavaste sumeana) | "sateet" (värikäs säteilevä taustalevy) | "vari" (liukuväri) | false
 -- reuna = hahmon ääriviiva, hehku = täyttöväri, sumeus = taustan sumennus (0..1), vinjetti = reunojen tummennus,
@@ -764,6 +784,7 @@ end
 K.AJOITUSSANAT = {
 	tunne = { "locked", "scared", "terrified", "afraid", "shocked", "panic", "cried", "angry", "happy", "pelko", "vihainen", "shokki" },
 	toiminta = { "ran", "run", "walk", "walked", "chased", "fell", "escaped", "opened", "jumped", "juoksi", "putosi", "avasi" },
+	kaanne = { "but", "suddenly", "actually", "until", "mutta", "yhtakkia", "kunnes" },
 }
 
 -- Paketin dialogipaikan lattian keskipiste; nimet saavat paketin etuliitteen.

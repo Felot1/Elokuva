@@ -3,6 +3,80 @@
 
 # Roblox Elokuva v4 – kohtaukset ja lavasteet
 
+## Kameramallit ja kuvarytmi (PR #23:n jatko; odottaa Studio-testiä)
+
+`kameramalli = "nimi"` on **kamerarivin ylätason avain**. Kirjasto avaa
+`Kirjasto.KAMERAMALLIT`-reseptin ennen ajoa ja tarkistusta; rivin oma
+`pushIn`, `pullOut`, `kesto`, `suunta` jne. voittaa reseptin arvon.
+`huippu = true` merkitsee tärkeän otoksen kuvarytmin laadunvarmistukseen.
+Tuntematon kameramalli ja puuttuva `$kohde` tuottavat `VIRHE`-raportin.
+
+```lua
+asetukset = { tyylipohja = "foxblox" } -- oletus; vanha scene ei tarvitse tätä
+tapahtumat = {
+	{ t=0, kamera={kohde="Kettu",rajaus="puoli"}, kameramalli="koukku" },
+	{ t=1.4, kamera={kohde="Kettu",rajaus="lahi"}, kameramalli="tajuaa", huippu=true },
+	{ t=3, kamera={kohde="Ovi",rajaus="laaja"}, kameramalli="paljastus", kesto=1.1 },
+	{ t=4.6, kamera={kohde="Kettu",rajaus="puoli"}, kameramalli="huono_uutinen" },
+}
+```
+
+| `Kirjasto.KAMERAMALLIT`-nimi | Ylätason resepti kamerariville |
+|---|---|
+| `koukku` | `pushIn=0.25, kesto=0.6, suunta="Out"` |
+| `tajuaa` | `pushIn=0.2, kesto=0.8, suunta="Out"` |
+| `paljastus` | `pullOut=0.4, kesto=0.7, suunta="Out"` |
+| `kaari` | `kaariajo=25, kesto=1.5, suunta="InOut"` |
+| `nosto` | `liike="nosto", kesto=1.0` |
+| `huono_uutinen` | `dollyZoom=1.5, kohde="$kohde", kesto=1.0` |
+| `vauhti` | `liike="sivuliuku", kesto=1.2` |
+| `rauhallinen` | `drift=0.3` |
+| `valvonta` | `drift=false` |
+
+`$kohde` tarkoittaa rivin `kohde`-avainta, `kamera.kohde`-arvoa tai
+`kuvakohteet[1]`-arvoa, tässä järjestyksessä. Esimerkiksi
+`{t=6,kamera={kohde="Kettu",rajaus="lahi"},kameramalli="huono_uutinen"}`
+tekee `dollyZoom`-liikkeen Kettua kohti. Ilman kohdetta tulee VIRHE.
+`seuranta`, `whipPan` ja kameraosien kaarisiirrot vaativat tarvittaessa
+omat kohteet, joten ne voi yhä kirjoittaa suoraan riville.
+
+`Kirjasto.TYYLIPOHJAT.foxblox` asettaa vain kuvarytmin raportin rajat:
+`liikeOsuus=0.5`, `samaRajausMax=2`, `staattinenMax=3.0`,
+`koukku=2.0` sekuntia ja `lyhytMediaani=1.0` sekuntia. `asetukset.tyylipohja`
+valitsee pohjan, oletus `foxblox`. **Tämä ei muuta kameran ajoa tai
+vanhojen kohtausten animointia.**
+
+`return T.tarkistaTeksti("Demo_Elokuva4")` näyttää
+**KUVARYTMI**-yhteenvedon: otosten lukumäärä, mediaanikesto ja
+tarkoituksellisten kameraliikkeiden osuus. `VAROITUS`-rivit koskevat
+liian alhaista liikeosuutta, yli 3 s liikkumatonta otosta (paitsi
+`drift=false`), yli kahta samaa rajausta, liikkumatonta alkukoukkua sekä
+`huippu=true`-otosta, joka toistaa naapurin rajauksen tai ei liiku.
+`INFO`-rivit ehdottavat huolehtimaan liian tiukasta `erlahi`-alusta,
+puuttuvasta huippuhetkestä ja alle 1 s otosmediaanista. INFO ei kasvata
+virhelukua eikä varoituslukua; aiempi erillinen 1,5 s -varoitus säilyy.
+`drift`, `kameraElo`, `kasivara`, `heilunta` ja zoomi-isku eivät yksin
+ole tarkoituksellista kameraliikettä. Myös kohdetta seuraavan otoksen
+hahmon `kavele`/`juokse`/`hyppaa` lasketaan liikkeeksi.
+
+`T.runko({{alku=0,loppu=1,teksti="I was scared"},
+{alku=1,loppu=2,teksti="But then"},
+{alku=2,loppu=3,teksti="I ran"}})` tuottaa kamerariveille
+`koukku`, `paljastus` ja `vauhti`. Tunnesanat ehdottavat `tajuaa`-mallia,
+muut vuorottelevat `kaari` / `rauhallinen`. Kolmas saman rajauksen kuva
+muuttuu viereiseen kokoluokkaan. `T.runko(merkit,{kameraliike=false})`
+palauttaa vanhan kamera-tekstin ja ajoituksen.
+
+`T.aanilista("Demo_Elokuva4", {whooshEnnen=0.02})` antaa
+`whipPan`-liikkeelle **whoosh, fast swish** -vihjeen, dollyZoomille
+ja vertigolle **riser, tension swell**, pullOutille **reveal sting**.
+Whoosh alkaa oletuksena 0,02 sekuntia ennen rivin muutosaikaa;
+`whooshEnnen=0` säilyttää vanhan ajankohdan. Huomio kertoo
+kuvan muutoksen ja whooshin huipun ajan (`t+kesto/2`).
+`T.aanilista` ei soita ääniä eikä muuta 5-sarakkeista VEGAS-CSV:tä
+(`aika_s;kesto_s;nimi;hakusana_en;huomio`). Todellinen kuuntelu ja
+Studio-Playn kameraliikkeet vaativat omistajan testin.
+
 Ohjaaja käynnistää kohtauksen oletuksena 2 sekuntia valmistelun jälkeen. `asetukset.automaattinen=false` jättää käynnistyksen R-näppäimelle; numero määrää viiveen sekunteina (0 = seuraava päivitys). Odotusaikana painettu R peruu vanhan automaattikäynnistyksen.
 
 Käyttäjä tekee YouTube Shorts -videoita (9:16, englanniksi) Roblox-animaatioina. Studioon on asennettu Elokuva v4 -työkalu, joka ajaa kohtauksen aikajanalta. Puhu käyttäjälle suomea. Käyttäjä ei ole kokenut Studion käyttäjä: anna tarkat, lyhyet ohjeet. Tavoitetyyli: nopeat meemi-shortsit (lähikuvat, ilmeet, eleet, zoomit, efektit, äänet).

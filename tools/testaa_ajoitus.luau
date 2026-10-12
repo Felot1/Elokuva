@@ -33,6 +33,11 @@ local task = {
 }
 local warnings = {}
 local function warn(s) table.insert(warnings, s) end
+-- Node-testiajuri korvaa kamerapidikkeen; varaa paikka ennen
+-- Kirjaston kameramallit-kommentteja, mutta älä käynnistä Blender/Studio-kameraa.
+local ajamatonKamera = function()
+-- KAMERA
+end
 local kirjasto = (function()
 -- KIRJASTO
 end)()
@@ -228,10 +233,104 @@ eq(order[3], "Locked_2", "samannimiset merkit erotetaan")
 eq(pcall(C.Ajoitus.tuoMerkit, "2\t1\tVirhe"), false, "käänteinen aikaväli hylätään")
 local source = C.Ajoitus.runko(imported, nil, kirjasto.AJOITUSSANAT)
 local generated = assert(loadstring(source))()
-eq(generated.tapahtumat[1].kamera.rajaus, "lahi", "tunteikas sana saa lähikuvan")
+eq(generated.tapahtumat[1].kamera.rajaus, "puoli", "uusi koukku ei rajaa tunnetta liian tiukasti")
 eq(generated.tapahtumat[2].kamera.rajaus, "laaja", "toiminta saa laajan kuvan")
 eq(generated.tapahtumat[2].t, "@I_ran", "runko seuraa merkkiä")
 eq(generated.tapahtumat[1].kamera.kohde, "Kettu", "runko käyttää Kettua")
+eq(generated.tapahtumat[1].kameramalli, "koukku", "ensimmäinen otos saa koukun")
+eq(generated.tapahtumat[2].kameramalli, "vauhti", "toimintasana saa vauhtimallin")
+eq(generated.tapahtumat[1].kamera.seuraa, nil, "kameramalli ei pakota suhteutetun kameran jatkuvaa seurantaa")
+eq(generated.tapahtumat[2].kamera.seuraa, nil, "mallin liike saa liikuttaa kameraa")
+local kolme = {
+	{alku=0,loppu=1,teksti="I was scared"},
+	{alku=2,loppu=3,teksti="But then"},
+	{alku=4,loppu=5,teksti="I ran"},
+}
+local kolmeUusi = assert(loadstring(C.Ajoitus.runko(kolme, {}, kirjasto.AJOITUSSANAT)))()
+eq(#kolmeUusi.tapahtumat,3,"I was scared / But then / I ran tuottaa vain kolme kamerariviä")
+for i,malli in ipairs({"koukku","paljastus","vauhti"}) do
+	eq(kolmeUusi.tapahtumat[i].kameramalli,malli,"kolmen repliikin kameramalli #"..i)
+end
+eq(kolmeUusi.tapahtumat[1].kamera.rajaus,"puoli","ensimmäinen tunnesana avarretaan koukussa")
+local kolmeVanha = assert(loadstring(C.Ajoitus.runko(kolme,{kameraliike=false}, kirjasto.AJOITUSSANAT)))()
+eq(#kolmeVanha.tapahtumat,3,"kameraliike=false ei lisää edes piiloriviä")
+for i,rajaus in ipairs({"lahi","puoli","laaja"}) do
+	eq(kolmeVanha.tapahtumat[i].kamera.rajaus,rajaus,"kolmen repliikin vanha rajaus #"..i)
+	eq(kolmeVanha.tapahtumat[i].kameramalli,nil,"kameraliike=false ei anna mallia #"..i)
+	eq(kolmeVanha.tapahtumat[i].kamera.seuraa,true,"kameraliike=false säilyttää seuraa=true #"..i)
+end
+local kameraSanat = { tunne={"afraid"}, toiminta={"ran"}, kaanne={"but","suddenly","actually","until","mutta","yhtakkia","kunnes"} }
+local kamerakohtaus = assert(loadstring(C.Ajoitus.runko({
+	{alku=0,loppu=1,teksti="I ran"},
+	{alku=2,loppu=3,teksti="but I ran afraid"},
+	{alku=4,loppu=5,teksti="I was afraid"},
+	{alku=6,loppu=7,teksti="I ran home"},
+	{alku=8,loppu=9,teksti="Just waiting"},
+	{alku=10,loppu=11,teksti="Still waiting"},
+}, {hahmo="Kissa"}, kameraSanat)))()
+local kamerat = kamerakohtaus.tapahtumat
+eq(#kamerat,6,"kameramallit eivät lisää kamera- tai apurivejä")
+for i,malli in ipairs({"koukku","paljastus","tajuaa","vauhti","kaari","rauhallinen"}) do
+	eq(kamerat[i].kameramalli,malli,"kamerarytmin oikea kameramalli #"..i)
+	eq(kamerat[i].kamera.seuraa,nil,"liikemalli ei pakota seuraa #"..i)
+	eq(kamerat[i].kamera.kohde,"Kissa","oma hahmo jokaiselle mallille")
+end
+eq(kamerat[1].kamera.rajaus,"laaja","koukun valmiiksi laaja toimintakuva säilyy")
+local avatut = C.laajenna(kamerat, kamerakohtaus.asetukset.merkit)
+eq(#avatut,6,"kameramalli avautuu ennen ajoa muuttamatta rivimäärää")
+eq(avatut[1].ev.pushIn,0.25,"koukku avautuu oikeaksi pushIn-liikkeeksi")
+eq(avatut[2].ev.pullOut,0.4,"paljastus avautuu oikeaksi pullOut-liikkeeksi")
+eq(avatut[3].ev.pushIn,0.2,"tajuaa avautuu oikeaksi pushIn-liikkeeksi")
+eq(avatut[4].ev.liike,"sivuliuku","vauhti avautuu sivuliikkeeksi")
+eq(avatut[5].ev.kaariajo,25,"kaari avautuu kameraliikkeeksi")
+eq(avatut[6].ev.drift,0.3,"rauhallinen avautuu hallittuna driftinä")
+for _, a in ipairs(avatut) do
+	eq(a.ev.kamera.seuraa,nil,"myös avattu kameramalli sallii liikkeen")
+end
+local samanRaja = assert(loadstring(C.Ajoitus.runko({
+	{alku=0,loppu=1,teksti="afraid"}, {alku=2,loppu=3,teksti="afraid"},
+	{alku=4,loppu=5,teksti="afraid"}, {alku=6,loppu=7,teksti="afraid"},
+}, {}, kameraSanat)))().tapahtumat
+eq(samanRaja[1].kamera.rajaus,"puoli","ensimmäinen liian tiukka lähikoukku avarretaan puolikuvaksi")
+eq(samanRaja[2].kamera.rajaus,"lahi","toinen otos voi olla lähikuva")
+eq(samanRaja[3].kamera.rajaus,"lahi","kaksi samaa lähikuvaa sallitaan")
+eq(samanRaja[4].kamera.rajaus,"puoli","kolmas sama lähikuva muuttuu puolikuvaksi")
+local laajat = assert(loadstring(C.Ajoitus.runko({
+	{alku=0,loppu=1,teksti="a word"}, {alku=2,loppu=3,teksti="ran"},
+	{alku=4,loppu=5,teksti="ran"}, {alku=6,loppu=7,teksti="ran"}
+}, {}, kameraSanat)))().tapahtumat
+eq(laajat[2].kamera.rajaus,"laaja","toiminta säilyttää laajan rajauksen")
+eq(laajat[3].kamera.rajaus,"laaja","toiminnan toinen laaja on sallittu")
+eq(laajat[4].kamera.rajaus,"puoli","kolmas laaja muuttuu puoleksi")
+local kaanteet = assert(loadstring(C.Ajoitus.runko({
+	{alku=0,loppu=1,teksti="wait"}, {alku=2,loppu=3,teksti="suddenly"},
+	{alku=4,loppu=5,teksti="actually"}, {alku=6,loppu=7,teksti="until"},
+	{alku=8,loppu=9,teksti="mutta"}, {alku=10,loppu=11,teksti="yhtäkkiä"},
+	{alku=12,loppu=13,teksti="kunnes"}
+}, {}, {tunne={}, toiminta={}})))().tapahtumat
+for i=2,#kaanteet do eq(kaanteet[i].kameramalli,"paljastus","käänne (myös ääkköset) #"..i) end
+local vanhaRunko = C.Ajoitus.runko(imported, {kameraliike=false}, kirjasto.AJOITUSSANAT)
+local vanhaKohtaus = assert(loadstring(vanhaRunko))()
+eq(vanhaKohtaus.tapahtumat[1].kameramalli,nil,"kameraliike=false ei lisää mallia")
+eq(vanhaKohtaus.tapahtumat[1].kamera.seuraa,true,"kameraliike=false säilyttää vanhan seurannan")
+eq(vanhaKohtaus.tapahtumat[2].kamera.rajaus,"laaja","kameraliike=false säilyttää rajauksen")
+local vanhaYksi = C.Ajoitus.runko({{alku=0,loppu=1,teksti="run"}}, {kameraliike=false}, {toiminta={"run"}})
+local vanhaOdotettu = table.concat({
+	"-- Äänen kohtausrunko: muuta merkkien aikoja, kamerarivit seuraavat mukana.",
+	"return {",
+	"\tasetukset = { aloitaMustasta = false, pystyruutu = true, merkit = {",
+	'\t\t["Rivi_1"] = { alku = 0.000000, loppu = 1.000000, teksti = "run" },',
+	"\t} },\n\ttapahtumat = {",
+	"\t\t-- run",
+	'\t\t{ t = "@Rivi_1", kamera = { kohde = "Kettu", rajaus = "laaja", seuraa = true } },',
+	"\t},\n}\n",
+}, "\n")
+eq(vanhaYksi,vanhaOdotettu,"kameraliike=false on vanhan koodin täsmällinen lähdetuloste")
+local tiivisRunko = assert(loadstring(C.Ajoitus.runko({
+	{alku=0,loppu=2,teksti="ran"},
+	{alku=2,loppu=2.1,teksti="afraid"},
+}, {yhdistaLyhyet=true}, kameraSanat)))()
+eq(#tiivisRunko.tapahtumat,1,"yhdistaLyhyet ei lisää yhtään kamerariviä")
 local markerCombo = C.kaikkiRivit({asetukset={merkit=marks},tapahtumat={{t="@Locked",hahmo="Kettu",kombo="vineboom",ilme="shokki"}}})
 eq(markerCombo[#markerCombo].ev.t,14.53,"kombo ja nimetty merkki toimivat yhdessä")
 
@@ -290,12 +389,49 @@ eq(cue("ovi / ravistus").d,0.7,"oven ravistuksen kesto")
 eq(cue("valo pois").h,"light switch off, electrical click","valo pois -hakusana")
 eq(cue("valo päälle").t,8,"valo päälle mukana")
 eq(cue("putoaminen").t,9,"putoaminen mukana")
-eq(cue("siirtymä: musta").t,10,"siirtymä mukana")
+eq(cue("siirtymä: musta").t,9.98,"whoosh alkaa 20 ms ennen leikkausta")
+eq(cue("siirtymä: musta").huomio:find("todellinen kuvanmuutosaika 10.000 s",1,true)~=nil,true,"whoosh-huomio säilyttää leikkausajan")
 eq(cue("kamera-isku").t,11,"kamera-isku mukana")
 eq(cue("äänivihje").t,12.1,"äänivihje osion suhteellisessa ajassa")
 eq(cue("äänivihje").h,"coin drop","oma englanninkielinen haku")
 eq(csv:find('"kuva; Kettu; sanoi ""ei"""',1,true)~=nil,true,"CSV suojaa puolipisteet ja lainaukset")
 eq(csv:find("1.126;0.000",1,true)~=nil,true,"millisekunnin päässä oleva ääni ei katoa deduplikoinnissa")
+local kameraCsv, kameraCue = C.Aanilista.luo({tapahtumat={
+	{t=0.01,whipPan={alku="Kettu",loppu="Isa"}},
+	{t=1,siirtyma="pyyhkaisy_oikea",kesto=0.4},
+	{t=2,pyyhkaisy="vasen",kesto=0.3},
+	{t=3,dollyZoom=1.5,kesto=1.1},
+	{t=4,vertigo=1.7},
+	{t=5,pullOut=0.35,kesto=1.0},
+}}, {yhdista=false})
+local function kameraCueNimi(nimi)
+	for _,r in ipairs(kameraCue) do if r.n==nimi then return r end end
+	error("puuttuva kameran äänivihje "..nimi)
+end
+eq(kameraCsv:match("^([^\n]*)"),"aika_s;kesto_s;nimi;hakusana_en;huomio","CSV-sarakkeet eivät muutu")
+eq(#kameraCue,6,"uusista kameraliikkeistä oikea määrä vihjeitä")
+eq(kameraCueNimi("whipPan").t,0,"whoosh ei ala ennen nollaa")
+eq(kameraCueNimi("whipPan").d,0.25,"whipPanin oletuskesto")
+eq(kameraCueNimi("whipPan").h,"whoosh, fast swish","whipPan hakusana")
+eq(kameraCueNimi("whipPan").huomio:find("huippu 0.135 s",1,true)~=nil,true,"whipPan huippu varsinaisesta t+kesto/2")
+eq(kameraCueNimi("siirtymä: pyyhkaisy_oikea").t,0.98,"siirtymä aloittaa etuajassa")
+eq(kameraCueNimi("siirtymä: vasen").t,1.98,"pyyhkäisy aloittaa etuajassa")
+eq(kameraCueNimi("dollyZoom").h,"riser, tension swell","dollyZoom hakusana")
+eq(kameraCueNimi("dollyZoom").d,1.1,"dollyZoom oma kesto")
+eq(kameraCueNimi("vertigo").h,"riser, tension swell","vertigon hakusana")
+eq(kameraCueNimi("vertigo").d,1.2,"vertigon oletuskesto")
+eq(kameraCueNimi("pullOut").h,"reveal sting","pullOut hakusana")
+local vanhaWhooshCsv, vanhaWhoosh = C.Aanilista.luo({tapahtumat={
+	{t=3,siirtyma="musta",kesto=0.4}, {t=4,whipPan={alku="A",loppu="B"},kesto=0.6},
+}}, {yhdista=false,whooshEnnen=0})
+eq(vanhaWhoosh[1].t,3,"whooshEnnen=0 säilyttää vanhan siirtymäajan")
+eq(vanhaWhoosh[2].t,4,"whooshEnnen=0 säilyttää whipPanin leikkausajan")
+eq(vanhaWhoosh[2].huomio:find("huippu 4.300 s",1,true)~=nil,true,"huippu tulee rivin alkuajan mukaan")
+local _, kielteinenWhoosh = C.Aanilista.luo({tapahtumat={{t=3,pyyhkaisy="oikea"}}},
+	{yhdista=false,whooshEnnen=-4})
+eq(kielteinenWhoosh[1].t,3,"negatiivinen whooshEnnen rajataan nollaan")
+eq(pcall(function() C.Aanilista.luo({tapahtumat={{t=3,pyyhkaisy="oikea"}}}, {whooshEnnen="virhe"}) end),
+	false,"virheellinen whoosh-ennakko ei hiljaa muutu ajoitukseksi")
 local bad=pcall(function() C.Aanilista.luo({tapahtumat={{t="@Puuttuu",aani="ding"}}}) end)
 eq(bad,false,"CSV ei siirrä tuntematonta merkkiä aikaan nolla")
 local merged,group=C.Aanilista.luo({tapahtumat={

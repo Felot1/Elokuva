@@ -599,9 +599,9 @@ end
 function M.kameraAvaimet(ev)
 	local r = table.clone(ev)
 	if r.seuranta then r.seuraa = r.seuranta end
-	if r.pushIn then r.liike, r.maara = "tyonto", r.pushIn end
-	if r.pullOut then r.liike, r.maara = "veto", r.pullOut end
-	if r.kaariajo then r.liike, r.maara = r.kaariajo < 0 and "kaari_vasen" or "kaari", math.abs(r.kaariajo) end
+	if r.pushIn then r.liike, r.maara = "tyonto", (r.kameramalli and r.maara) or r.pushIn end
+	if r.pullOut then r.liike, r.maara = "veto", (r.kameramalli and r.maara) or r.pullOut end
+	if r.kaariajo then r.liike, r.maara = r.kaariajo < 0 and "kaari_vasen" or "kaari", (r.kameramalli and r.maara) or math.abs(r.kaariajo) end
 	if r.dollyZoom then r.vertigo = r.dollyZoom end
 	return r
 end
@@ -708,6 +708,9 @@ end
 
 local function leikkaus(ev)
 	S.viimeLeikkaus = C.aika()
+	-- Uusi nimetty otos lopettaa vanhan otoksen S.liikkeen myös drift-only-presetillä.
+	-- Uusi malliliike asetetaan kameraTapahtumassa heti leikkauksen jälkeen.
+	if ev.kameramalli ~= nil then S.liike = nil end
 	S.liikkumaton = nil
 	S.elo = M.elo(C.asetukset, ev)
 	S.uusiElo = ev.drift ~= nil or C.asetukset.kameraElo ~= nil

@@ -51,6 +51,24 @@ function A.repliikkiMerkit(ajat)
 	return merkit
 end
 
+-- Korostettujen käännesanojen vertailu myös suomen ääkkösillä.
+local function sanatJoukkona(teksti)
+	local joukko = {}
+	teksti = tostring(teksti):gsub("Ä", "a"):gsub("Ö", "o"):gsub("ä", "a"):gsub("ö", "o"):lower()
+	for sana in teksti:gmatch("[%w_]+") do joukko[sana] = true end
+	return joukko
+end
+
+local function loytyy(joukko, sanat)
+	for _, sana in ipairs(sanat or {}) do
+		sana = tostring(sana):gsub("Ä", "a"):gsub("Ö", "o"):gsub("ä", "a"):gsub("ö", "o"):lower()
+		if joukko[sana] then return true end
+	end
+	return false
+end
+
+local OLETUS_KAANNE = { "but", "suddenly", "actually", "until", "mutta", "yhtakkia", "kunnes" }
+
 function A.runko(merkit, opt, sanat)
 	assert(type(merkit) == "table", "runko: anna merkkitaulukko")
 	opt, sanat = opt or {}, sanat or {}
@@ -73,6 +91,7 @@ function A.runko(merkit, opt, sanat)
 		table.insert(out, ("\t\t[%q] = %s,"):format(r.nimi, arvo))
 	end
 	table.insert(out, "\t} },\n\ttapahtumat = {")
+	local edellinenRajaus, samaRajaus, tavallisia = nil, 0, 0
 	for i, r in ipairs(lista) do
 		local sanatRivilla = {}
 		for sana in r.teksti:lower():gmatch("[%w_]+") do sanatRivilla[sana] = true end
@@ -85,8 +104,35 @@ function A.runko(merkit, opt, sanat)
 		if yhdista then
 			table.insert(out, "\t\t-- Jatkuu edellisessä kuvassa: @" .. r.nimi)
 		else
-		table.insert(out, ("\t\t{ t = %q, kamera = { kohde = %q, rajaus = %q, seuraa = true } },")
-			:format("@" .. r.nimi, opt.hahmo or "Kettu", rajaus))
+			if opt.kameraliike == false then
+				-- Täsmälleen vanha tuloste, myös seuraa=true ja rajauksen etusijajärjestys.
+				table.insert(out, ("\t\t{ t = %q, kamera = { kohde = %q, rajaus = %q, seuraa = true } },")
+					:format("@" .. r.nimi, opt.hahmo or "Kettu", rajaus))
+			else
+				local sanatNyt = sanatJoukkona(r.teksti)
+				local malli
+				if i == 1 then
+					malli = "koukku"
+					if rajaus == "lahi" or rajaus == "erlahi" then rajaus = "puoli" end
+				elseif loytyy(sanatNyt, sanat.kaanne or OLETUS_KAANNE) then
+					malli = "paljastus"
+				elseif loytyy(sanatNyt, sanat.tunne) then
+					malli = "tajuaa"
+				elseif loytyy(sanatNyt, sanat.toiminta) then
+					malli = "vauhti"
+				else
+					tavallisia += 1
+					malli = tavallisia % 2 == 1 and "kaari" or "rauhallinen"
+				end
+				local putki = rajaus == edellinenRajaus and samaRajaus + 1 or 1
+				if putki >= 3 then
+					if rajaus == "lahi" or rajaus == "laaja" then rajaus = "puoli" else rajaus = "lahi" end
+					putki = rajaus == edellinenRajaus and samaRajaus + 1 or 1
+				end
+				edellinenRajaus, samaRajaus = rajaus, putki
+				table.insert(out, ("\t\t{ t = %q, kameramalli = %q, kamera = { kohde = %q, rajaus = %q } },")
+					:format("@" .. r.nimi, malli, opt.hahmo or "Kettu", rajaus))
+			end
 		if opt.elava==true and loppu and loppu-r.alku>1.5 then
 			table.insert(out,("\t\t{ t = %q, hahmo = %q, ele = \"nyokkaa\" },"):format("@"..r.nimi.."+0.3",opt.hahmo or "Kettu"))
 			table.insert(out,("\t\t{ t = %q, hahmo = %q, ele = false },"):format("@"..r.nimi.."+1.2",opt.hahmo or "Kettu"))
