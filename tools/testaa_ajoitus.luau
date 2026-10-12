@@ -326,6 +326,95 @@ local vanhaOdotettu = table.concat({
 	"\t},\n}\n",
 }, "\n")
 eq(vanhaYksi,vanhaOdotettu,"kameraliike=false on vanhan koodin täsmällinen lähdetuloste")
+eq(C.Ajoitus.runko({{alku=0,loppu=1,teksti="run"}}, {kameraliike=false},
+	{toiminta={"run"},ilmeet={run="shokki"}}), vanhaOdotettu,
+	"vanha lähdetuloste ei muutu vaikka Kirjastossa on uudet ilmesanat")
+local puhutut, puheJarjestys = C.Ajoitus.tuoMerkit(
+	"0\t1.5\tKettu|I was SCARED of the DOOR\n2\t3\tNarrator|The door opened\n4\t5\tNo speaker\n")
+eq(puhutut.Kettu_I_was_SCARED_of_the_DOOR.puhuja,"Kettu","Audacityn puhujanimi tallettuu")
+eq(puhutut.Kettu_I_was_SCARED_of_the_DOOR.teksti,"I was SCARED of the DOOR",
+	"puhujan nimi erotetaan repliikin tekstistä")
+eq(puhutut.Narrator_The_door_opened.puhuja,"Narrator","kertojan merkki säilyy")
+eq(puhutut.No_speaker.puhuja,nil,"vanhassa Audacity-labelissa ei ole puhujaa")
+eq(puheJarjestys[1],"Kettu_I_was_SCARED_of_the_DOOR","puhuja kuuluu uniikkiin avaimen nimeen")
+local vanhaEka = C.Ajoitus.runko({{alku=0,loppu=1,teksti="run"}}, {kameraliike=false},
+	{toiminta={"run"},ilmeet={run="shokki"}})
+eq(vanhaEka,vanhaYksi,"uusien ilmeiden oletus ei riko vanhaa tulostetta")
+eq(C.Ajoitus.runko(kolme, {}, kameraSanat),
+	C.Ajoitus.runko(kolme, {}, {tunne=kameraSanat.tunne,toiminta=kameraSanat.toiminta,
+	kaanne=kameraSanat.kaanne,ilmeet={scared="pelko"}}),
+	"puhujattoman uuden kameramallin byte-identtinen tuloste ilman uusia valintoja")
+local kasin = {ilmeet={scared="pelko"},toiminta={"opened"}}
+local uusiTulkinta = assert(loadstring(C.Ajoitus.runko({
+	{alku=0,loppu=1.5,puhuja="NAINEN",teksti="I was scared at the door"},
+	{alku=2,loppu=3,puhuja="NARRATOR",teksti="The door opened"},
+	{alku=4,loppu=5,teksti="The doorway opened"},
+	{alku=6,loppu=7,teksti="The DOOR opened"},
+}, {hahmo="Kettu",hahmot={"Kettu","Kissa","Nainen"},kohteet={
+	door={nimi="Ovi",tyyppi="BasePart"}, scared="Kissa",
+}}, kasin)))()
+local tulkinnat = uusiTulkinta.tapahtumat
+eq(tulkinnat[1].kamera.kohde,"Nainen","puhuja voittaa aiheen kamera-kohteena")
+eq(tulkinnat[1].kamera.rajaus,"puoli","puhuja kuvataan hahmona")
+eq(tulkinnat[2].hahmo,"Nainen","ilme kohdistuu puhujaan")
+eq(tulkinnat[2].ilme,"pelko","tunnesana aiheuttaa nimetyn ilmeen")
+eq(tulkinnat[3].hahmo,"Nainen","puhujan suu kohdistuu samaan hahmoon")
+eq(tulkinnat[3].suu,1.5,"puhujan suu liikkuu repliikin loppuun")
+eq(tulkinnat[4].kamera.kohde,"Ovi","kertoja valitsee puheen aiheen")
+eq(tulkinnat[4].kamera.rajaus,"insertti","BasePart-aihe saa inserttikuvan")
+eq(tulkinnat[5].kamera.kohde,"Kettu","doorway ei osu kokonaisen door-sanan sääntöön")
+eq(tulkinnat[6].kamera.kohde,"Ovi","isot ja pienet kirjaimet osuvat samaan aiheeseen")
+eq(tulkinnat[6].kamera.rajaus,"insertti","aihetta vastaava lavaste tuottaa insertin")
+eq(#tulkinnat,6,"vain hahmo-puhujalle lisätään suun rivi; kertojalle ei")
+eq(uusiTulkinta.asetukset.merkit.Rivi_1.puhuja,"NAINEN","puhuja säilyy generoituun merkkiin")
+local kettuKertoja = assert(loadstring(C.Ajoitus.runko({
+	{alku=0,loppu=1,puhuja="KETTU",teksti="I ran"}}, {},
+	{toiminta={"ran"}})))().tapahtumat
+eq(#kettuKertoja,1,"oletuskertoja Kettu ei automaattisesti liikuttele suuta")
+eq(kettuKertoja[1].kamera.kohde,"Kettu","kertoja-Ketun kamera kohdistuu edelleen Kettuun")
+local kettuPuhuu = assert(loadstring(C.Ajoitus.runko({
+	{alku=0,loppu=1,puhuja="KETTU",teksti="I ran"}}, {kertojaSuu=true},
+	{toiminta={"ran"}})))().tapahtumat
+eq(#kettuPuhuu,2,"kertojaSuu=true sallii myös KETTU-puhujan huulisynkan")
+eq(kettuPuhuu[2].hahmo,"Kettu","KETTU-niminen kertojahahmo saa suun")
+eq(kettuPuhuu[2].suu,1,"KETTU-nimisen kertojan puhekesto")
+local kertojaSuu = assert(loadstring(C.Ajoitus.runko({
+	{alku=0,loppu=1,puhuja="NARRATOR",teksti="Door"}}, {kertojaSuu=true,hahmo="Kettu"},
+	{ilmeet={scared="shokki"}})))().tapahtumat
+eq(#kertojaSuu,2,"kertojaSuu=true lisää huulisynkan ilman automaatti-ilmettä")
+eq(kertojaSuu[2].hahmo,"Kettu","kertojaSuu ohjaa opt.hahmo-hahmoa")
+eq(kertojaSuu[2].suu,1,"kertojan huulisynkan kesto tulee äänimerkistä")
+local tunnistamaton = assert(loadstring(C.Ajoitus.runko({
+	{alku=0,loppu=1,puhuja="OTHER",teksti="This door"}}, {hahmot={"Kettu"},
+	kohteet={door="Ovi"},hahmo="Kettu",ilmeet=false}, kasin)))().tapahtumat
+eq(tunnistamaton[1].kamera.kohde,"Ovi","vain tunnettu puhuja voittaa tekstin aiheen")
+eq(#tunnistamaton,1,"tuntemattoman puhujan suu ja opt-out-ilme jätetään pois")
+local aiheJarjestys = assert(loadstring(C.Ajoitus.runko({
+	{alku=0,loppu=1,teksti="An APPLE and the door"},
+	{alku=2,loppu=3,teksti="A secret DOOR suddenly appeared"},
+}, {kohteet={door="Ovi",apple="Omena",["secret door"]="Salaovi"}}, {})))().tapahtumat
+eq(aiheJarjestys[1].kamera.kohde,"Omena","ensimmäinen tekstissä esiintyvä aihe ratkaisee")
+eq(aiheJarjestys[2].kamera.kohde,"Salaovi","pisin osuva monisanainen aihe voittaa samassa kohdassa")
+local vanhaEtsi = workspace.FindFirstChild
+workspace.FindFirstChild = function(_, nimi) if nimi == "Ovi" then
+	return {IsA=function(_, luokka) return luokka=="BasePart" end} end end
+local oikeaOsa = assert(loadstring(C.Ajoitus.runko({
+	{alku=0,loppu=1,teksti="The DOOR"},
+}, {kohteet={door="Ovi"}}, {})))().tapahtumat
+eq(oikeaOsa[1].kamera.rajaus,"insertti","Studion oikea BasePart tunnistetaan myös tekstinimellä")
+workspace.FindFirstChild = function(_, nimi)
+	if nimi == "Hahmot" then return {GetChildren=function() return {{Name="Nainen"}} end} end
+	return nil
+end
+local studionPuhujat = assert(loadstring(C.Ajoitus.runko({
+	{alku=0,loppu=1,puhuja="NAINEN",teksti="The door"},
+	{alku=2,loppu=3,puhuja="OTHER",teksti="The door"},
+}, {kohteet={door="Ovi"}}, {})))().tapahtumat
+eq(studionPuhujat[1].kamera.kohde,"Nainen","Studion Hahmot-kansio tunnistaa todellisen puhujan")
+eq(studionPuhujat[2].hahmo,"Nainen","Studio-hahmolle muodostetaan suun liike")
+eq(studionPuhujat[3].kamera.kohde,"Ovi","ei-hahmo-puhuja ei ohita aiheen kameraa")
+eq(#studionPuhujat,3,"Studion tuntematon puhuja ei saa suun riviä")
+workspace.FindFirstChild = vanhaEtsi
 local tiivisRunko = assert(loadstring(C.Ajoitus.runko({
 	{alku=0,loppu=2,teksti="ran"},
 	{alku=2,loppu=2.1,teksti="afraid"},

@@ -52,6 +52,12 @@ function M.luo(kohtaus, opt)
 			local s=type(ev[kentta])=="string" and V[kentta][ev[kentta]]
 			if s and not (kentta=="ilme" and (ev.aani or ev.aaniVihje)) then cue(kentta..": "..ev[kentta],s,ev.kesto) end
 		end
+		if ev.sivulliset and V.sivulliset and V.sivulliset[ev.reagoi] then
+			local hahmot = C.Keho and C.Keho.haeSivulliset(ev.sivulliset) or {}
+			cue("sivulliset: "..ev.reagoi, V.sivulliset[ev.reagoi], ev.kesto or 1.2,
+				#hahmot.." sivullista; reaktiot alkavat satunnaisesti 0–0.25 s sisalla"
+					..(ev.reagoi=="kuvaa" and "; puhelimen nosto vain jos puhelin on hahmolla" or ""))
+		end
 		if ev.ravista then cue("ovi / ravistus","door rattle, handle shake",tonumber(ev.ravista) or ev.kesto) end
 		if ev.sammuta then cue("valo pois","light switch off, electrical click",0) end
 		if ev.sytyta then cue("valo päälle","light switch on, fluorescent buzz",0) end

@@ -18,6 +18,7 @@ tuloste näyttää jokaisen repliikin alun ja lopun.
 import argparse
 import json
 import math
+import re
 import subprocess
 import sys
 
@@ -114,47 +115,112 @@ def nimeksi(teksti, kaytetyt):
     return nimi
 
 
+def tulkitse_repliikit(teksti):
+    """Vain ISOLLA kirjoitettu NIMI: tulkitaan puhujaksi, muu teksti pysyy ennallaan."""
+    tulos = []
+    for rivi in teksti.split("|"):
+        rivi = rivi.strip()
+        if not rivi:
+            continue
+        osat = re.fullmatch(r"([A-ZÅÄÖ][A-ZÅÄÖ0-9_ -]*):\s*(.+)", rivi)
+        if osat:
+            puhuja, rivi = osat.group(1).strip().title(), osat.group(2).strip()
+        else:
+            puhuja = None
+        tulos.append({"puhuja": puhuja, "teksti": rivi})
+    return tulos
+
+
+def srt_aika(sekuntia):
+    millit = round(sekuntia * 1000)
+    tunnit, millit = divmod(millit, 3600000)
+    minuutit, millit = divmod(millit, 60000)
+    sekunnit, millit = divmod(millit, 1000)
+    return f"{tunnit:02d}:{minuutit:02d}:{sekunnit:02d},{millit:03d}"
+
+
+def tekstityslohkot(rivit):
+    """Enintään 3 sanaa kerrallaan; blokit jakautuvat tasaisesti kunkin repliikin ajalle."""
+    for rivi in rivit:
+        sanat = rivi["teksti"].split()
+        if not sanat or rivi["loppu"] <= rivi["alku"]:
+            continue
+        maara = math.ceil(len(sanat) / 3)
+        perus, ylijaama = divmod(len(sanat), maara)
+        alkuindeksi = 0
+        for i in range(maara):
+            pituus = perus + (i < ylijaama)
+            loppuindeksi = alkuindeksi + pituus
+            alku = rivi["alku"] + (rivi["loppu"] - rivi["alku"]) * alkuindeksi / len(sanat)
+            loppu = rivi["alku"] + (rivi["loppu"] - rivi["alku"]) * loppuindeksi / len(sanat)
+            yield alku, loppu, " ".join(sanat[alkuindeksi:loppuindeksi])
+            alkuindeksi = loppuindeksi
+
+
+def kirjoita_srt(polku, rivit):
+    with open(polku, "w", encoding="utf-8") as tiedosto:
+        for i, (alku, loppu, teksti) in enumerate(tekstityslohkot(rivit), 1):
+            tiedosto.write(f"{i}\n{srt_aika(alku)} --> {srt_aika(loppu)}\n{teksti}\n\n")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("aani")
     ap.add_argument("repliikit", nargs="?", help='repliikit pystyviivalla erotettuna: "Yksi|Kaksi"')
     ap.add_argument("--audacity", metavar="TIEDOSTO", help="kirjoita labelit (alku TAB loppu TAB teksti)")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--srt", metavar="TIEDOSTO", help="kirjoita 2–3 sanan SRT-tekstitykset")
     a = ap.parse_args()
 
+    if a.srt and not a.repliikit:
+        ap.error("--srt vaatii repliikit")
     segm, kesto = segmentit(lataa(a.aani))
-    if a.json and not a.repliikit:
-        print(json.dumps({"kesto": round(kesto, 2), "segmentit": segm}, ensure_ascii=False))
-        return
-
-    print(f"Kesto {kesto:.2f} s, {len(segm)} segmenttiä (kynnys {KYNNYS_DB:.0f} dB huipusta)")
-    for i, s in enumerate(segm, 1):
-        huom = "  (kuiskaus/huohotus?)" if s["zcr"] > 3500 else ""
-        print(f"  {i:2d}  {s['alku']:6.2f} – {s['loppu']:6.2f}  {s['taso_db']:6.1f} dB{huom}")
-
     if not a.repliikit:
+        if a.json:
+            print(json.dumps({"kesto": round(kesto, 2), "segmentit": segm}, ensure_ascii=False))
+            return
+        print(f"Kesto {kesto:.2f} s, {len(segm)} segmenttiä (kynnys {KYNNYS_DB:.0f} dB huipusta)")
+        for i, s in enumerate(segm, 1):
+            huom = "  (kuiskaus/huohotus?)" if s["zcr"] > 3500 else ""
+            print(f"  {i:2d}  {s['alku']:6.2f} – {s['loppu']:6.2f}  {s['taso_db']:6.1f} dB{huom}")
         return
-    repliikit = [r.strip() for r in a.repliikit.split("|") if r.strip()]
+
+    repliikit = tulkitse_repliikit(a.repliikit)
     ryhmat = jaa_repliikeille(segm, repliikit)
     if ryhmat is None:
         sys.exit(f"Segmenttejä ({len(segm)}) on vähemmän kuin repliikkejä ({len(repliikit)}): "
                  "jaa repliikit käsin tai laske kynnystä (KYNNYS_DB).")
-    print("\nRepliikit:")
     rivit, kaytetyt = [], set()
-    for teksti, g in zip(repliikit, ryhmat):
+    for r, g in zip(repliikit, ryhmat):
         alku, loppu = g[0]["alku"], g[-1]["loppu"]
-        nimi = nimeksi(teksti, kaytetyt)
-        print(f"  {alku:6.2f} – {loppu:6.2f}  [{nimi}]  {teksti}")
-        rivit.append((alku, loppu, teksti, nimi))
+        nimi = nimeksi(r["teksti"], kaytetyt)
+        rivit.append({"alku": alku, "loppu": loppu, "nimi": nimi, **r})
     if a.audacity:
         with open(a.audacity, "w", encoding="utf-8") as f:
-            for alku, loppu, teksti, nimi in rivit:
-                f.write(f"{alku:.6f}\t{loppu:.6f}\t{teksti}\n")
+            for r in rivit:
+                otsake = f'{r["puhuja"]}|' if r["puhuja"] else ""
+                f.write(f'{r["alku"]:.6f}\t{r["loppu"]:.6f}\t{otsake}{r["teksti"]}\n')
+    if a.srt:
+        kirjoita_srt(a.srt, rivit)
+    if a.json:
+        print(json.dumps({"kesto": round(kesto, 2), "segmentit": segm, "repliikit": rivit}, ensure_ascii=False))
+        return
+    print(f"Kesto {kesto:.2f} s, {len(segm)} segmenttiä (kynnys {KYNNYS_DB:.0f} dB huipusta)")
+    for i, s in enumerate(segm, 1):
+        huom = "  (kuiskaus/huohotus?)" if s["zcr"] > 3500 else ""
+        print(f"  {i:2d}  {s['alku']:6.2f} – {s['loppu']:6.2f}  {s['taso_db']:6.1f} dB{huom}")
+    print("\nRepliikit:")
+    for r in rivit:
+        teksti = (r["puhuja"] + ": " if r["puhuja"] else "") + r["teksti"]
+        print(f'  {r["alku"]:6.2f} – {r["loppu"]:6.2f}  [{r["nimi"]}]  {teksti}')
+    if a.audacity:
         print(f"\nKirjoitettu {a.audacity}: Studiossa `T.runko(T.tuoMerkit(teksti))` tekee kohtausrungon.")
+    if a.srt:
+        print(f"\nKirjoitettu {a.srt}: SRT-tekstitykset.")
     print("\nLuau-merkit (asetukset.merkit):")
     print("merkit = {")
-    for alku, loppu, teksti, nimi in rivit:
-        print(f"\t{nimi} = {alku:.2f},")
+    for r in rivit:
+        print(f'\t{r["nimi"]} = {r["alku"]:.2f},')
     print("}")
 
 

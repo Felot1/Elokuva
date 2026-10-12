@@ -4,6 +4,15 @@ Luau-koodi, joka ajaa Roblox Studiossa kohtauksia aikajanalta YouTube Shorts -vi
 
 **Lue ensin `docs/KAYTTO.md`**: se kuvaa kohtaustiedostojen kaikki avaimet, poosit, ilmeet, kombot ja Tyokalut-apurit.
 
+**Tarinavideoiden pysyvä lähdekartta:** kun käyttäjä pyytää
+FoxBlox-/PurpleHat-tyylistä käsikirjoitusta tai antaa MP3:n, lue myös
+`docs/TARINAKERRONTA_TYONKULKU.md` (mitkä lähteet, missä järjestyksessä,
+ääniaikaleimat, kuvakohteet, Studio-testit) ja
+`docs/TARINAKERRONTA_JATKOSUUNNITELMA_20261013.md` (vaiheittainen eteneminen).
+`docs/TARINAKERRONTA_TYYLIOPAS_20261013.md` toimii omana käsikirjoitus-
+ja kuvausmuistilistana, vaikka käyttäjän tutkimusliite ei olisi enää näkyvissä.
+Nämä täydentävät `CLAUDE.md`- ja `KAYTTO.md`-ohjeita, eivät syrjäytä niitä.
+
 ## Rakenne (repo → Studio)
 
 | Tiedosto | Studiossa | Sisältö |

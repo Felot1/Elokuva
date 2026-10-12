@@ -875,6 +875,18 @@ function M.klassinenIlme(m,nimi)
 	local kartta=m:FindFirstChild("ElokuvaIlmeet")
 	local arvo=type(nimi)=="string" and kartta and kartta:FindFirstChild(nimi)
 	local uri=arvo and (arvo:IsA("StringValue") and arvo.Value or arvo:IsA("Decal") and arvo.Texture)
+	-- KASVOT on omistajan tayttama vapaaehtoinen nimetty kuvakirjasto.
+	-- Jos nimea ei ole kirjastossa, vanha hahmokohtainen ElokuvaIlmeet toimii.
+	local omaId = type(nimi) == "string" and K.KASVOT and K.KASVOT[nimi]
+	if type(omaId) == "number" and omaId > 0 then uri="rbxassetid://"..tostring(math.floor(omaId)) end
+	if not face and head and uri then
+		face=Instance.new("Decal")
+		face.Name="face"
+		face.Face=Enum.NormalId.Front
+		face.Texture=uri
+		face.Parent=head
+		decalAlut[face]=false -- luotu tarra poistetaan palauta-koukussa
+	end
 	if face and uri then
 		if decalAlut[face]==nil then decalAlut[face]=face.Texture end
 		face.Texture=uri
@@ -889,8 +901,95 @@ function M.klassinenIlme(m,nimi)
 end
 
 function M.palautaKlassiset()
-	for face,uri in pairs(decalAlut) do if face.Parent then face.Texture=uri end end
+	for face,uri in pairs(decalAlut) do
+		if face.Parent then
+			if uri == false then face:Destroy() else face.Texture=uri end
+		end
+	end
 	decalAlut,decalVaroitukset={},{}
+end
+
+-- Kasvojen punastus ja paidan teksti ovat opt-in-ominaisuuksia, eivat
+-- muuta klassisten/dynaamisten vanhojen kohtauksien ulkonakoa.
+local punastukset, paitatekstit = {}, {}
+local PUNAINEN = Color3.fromRGB(255, 70, 60)
+
+function M.punastu(m, voimakkuus, kesto)
+	local head = m and m:FindFirstChild("Head")
+	if not (head and head:IsA("BasePart")) then return end
+	local vanha = punastukset[m]
+	if vanha then
+		C.peru(vanha.sisaan)
+		C.peru(vanha.ulos)
+		vanha.token += 1
+	end
+	if voimakkuus == false then
+		if vanha then
+			head.Color = vanha.alku
+			punastukset[m] = nil
+		end
+		return
+	end
+	local voima = voimakkuus == true and 1 or tonumber(voimakkuus) or 1
+	voima = math.clamp(voima, 0, 1)
+	local tieto = vanha or { alku = head.Color, token = 0 }
+	tieto.token += 1
+	punastukset[m] = tieto
+	local token, id = tieto.token, C.ajoId
+	local kohde = tieto.alku:Lerp(PUNAINEN, voima)
+	tieto.sisaan = C.tween(function(arvo)
+		if head.Parent and punastukset[m] == tieto and tieto.token == token then head.Color = arvo end
+	end, head.Color, kohde, 0.16, "Quad")
+	C.viive(math.max(0, tonumber(kesto) or 0.8), function()
+		if id ~= C.ajoId or not head.Parent or punastukset[m] ~= tieto or tieto.token ~= token then return end
+		tieto.ulos = C.tween(function(arvo)
+			if head.Parent and punastukset[m] == tieto and tieto.token == token then head.Color = arvo end
+		end, head.Color, tieto.alku, 0.24, "Sine", nil, {
+			valmis = function()
+				if punastukset[m] == tieto and tieto.token == token then
+					head.Color = tieto.alku
+					punastukset[m] = nil
+				end
+			end,
+		})
+	end)
+end
+
+function M.paita(m, teksti, vari, koko)
+	local vartalo = m and (m:FindFirstChild("UpperTorso") or m:FindFirstChild("Torso"))
+	if not (vartalo and vartalo:IsA("BasePart")) then return end
+	local nykyinen = paitatekstit[m] or vartalo:FindFirstChild("ElokuvaPaitateksti")
+	if nykyinen then
+		nykyinen:Destroy()
+		paitatekstit[m] = nil
+	end
+	if teksti == false then return end
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "ElokuvaPaitateksti"
+	gui.Face = Enum.NormalId.Front
+	gui.LightInfluence = 0
+	gui.AlwaysOnTop = false
+	gui.PixelsPerStud = 200
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.Adornee = vartalo
+	local lappu = Instance.new("TextLabel")
+	lappu.Name = "Teksti"
+	lappu.BackgroundTransparency = 1
+	lappu.Size = UDim2.fromScale(1, 1)
+	lappu.Font = Enum.Font.GothamBold
+	lappu.Text = tostring(teksti)
+	lappu.TextColor3 = C.vari(vari, Color3.new(1, 1, 1))
+	lappu.TextScaled = true
+	lappu.TextWrapped = true
+	lappu.TextStrokeColor3 = Color3.new(0, 0, 0)
+	lappu.TextStrokeTransparency = 0.2
+	lappu.Parent = gui
+	local kirjasinkoko = Instance.new("UITextSizeConstraint")
+	kirjasinkoko.MinTextSize = 8
+	kirjasinkoko.MaxTextSize = math.max(8, math.floor(tonumber(koko) or 56))
+	kirjasinkoko.Parent = lappu
+	gui.Parent = vartalo
+	paitatekstit[m] = gui
 end
 
 function M.ilme(m, nimi, kesto)
@@ -1306,6 +1405,15 @@ function M.init(c)
 		end
 		table.clear(kasvot)
 		M.palautaKlassiset()
+		for m, tieto in pairs(punastukset) do
+			C.peru(tieto.sisaan)
+			C.peru(tieto.ulos)
+			local head = m:FindFirstChild("Head")
+			if head and head:IsA("BasePart") then head.Color = tieto.alku end
+		end
+		table.clear(punastukset)
+		for _, gui in pairs(paitatekstit) do if gui.Parent then gui:Destroy() end end
+		table.clear(paitatekstit)
 		for o,d in pairs(lasiAlut) do C.peru(d.tw) if o.Parent then o[d.ominaisuus]=d.alku end end
 		lasiAlut={}
 		local fo = C.kansio("Hahmot")
@@ -1413,21 +1521,41 @@ function M.init(c)
 		tila(m).katseKaanto = ev.kaanny ~= nil and ev.kaanny == ev.katse
 		M.katse(m, ev.katse, not onLisa and ev.kesto or nil, ev)
 	end, { lisa = true })
-	C.rekisteroiHahmo("ilme", function(m, ev, id, i, n, onLisa)
-		M.ilme(m, ev.ilme, (not onLisa and ev.kesto) or 0.15)
-	end, { lisa = true })
+		C.rekisteroiHahmo("ilme", function(m, ev, id, i, n, onLisa)
+			M.ilme(m, ev.ilme, (not onLisa and ev.kesto) or 0.15)
+		end, { lisa = true })
+		C.parametrit({ "vari", "koko" })
+		C.rekisteroiHahmo("punastu", function(m, ev)
+			M.punastu(m, ev.punastu, ev.kesto)
+		end, { lisa = true })
+		C.rekisteroiHahmo("paita", function(m, ev)
+			M.paita(m, ev.paita, ev.vari, ev.koko)
+		end, { lisa = true })
 
-	C.tarkistaja(function(ev, v, w)
-		if w and type(ev.ilme)=="string" then
-			for _,m in ipairs(C.hahmot(ev.hahmo)) do
-				local h=m:FindFirstChild("Head")
-				local kartta=m:FindFirstChild("ElokuvaIlmeet")
-				if h and not h:FindFirstChildOfClass("FaceControls") and not (kartta and kartta:FindFirstChild(ev.ilme)) then
-					w(m.Name..": klassinen pää ei tue ilmettä "..ev.ilme.."; lisää T.ilmekartta/decal (kasvot) tai dynaaminen pää")
+		C.tarkistaja(function(ev, v, w)
+			if w and type(ev.ilme)=="string" then
+				for _,m in ipairs(C.hahmot(ev.hahmo)) do
+					local h=m:FindFirstChild("Head")
+					local kartta=m:FindFirstChild("ElokuvaIlmeet")
+					local id = K.KASVOT and K.KASVOT[ev.ilme]
+					if h and not h:FindFirstChildOfClass("FaceControls")
+						and not (kartta and kartta:FindFirstChild(ev.ilme))
+						and not (type(id) == "number" and id > 0) then
+						w(m.Name..": klassinen pää ei tue ilmettä "..ev.ilme.."; lisää T.ilmekartta/decal (kasvot) tai dynaaminen pää")
+					end
 				end
 			end
-		end
-		if ev.hahmo == nil then return end
+			if ev.hahmo == nil then return end
+			if ev.punastu ~= nil and ev.punastu ~= false and ev.punastu ~= true and
+				(type(ev.punastu) ~= "number" or ev.punastu < 0 or ev.punastu > 1) then
+				v("punastu: käytä numeroa 0..1 tai false")
+			end
+			if ev.paita ~= nil and ev.paita ~= false and (type(ev.paita) ~= "string" or ev.paita == "") then
+				v("paita: anna näkyvä teksti tai false")
+			end
+			if ev.paita ~= nil and ev.koko ~= nil and (type(ev.koko) ~= "number" or ev.koko < 8 or ev.koko > 200) then
+				v("paita.koko: fonttikoon yläräjä on 8..200")
+			end
 		if ev.raja ~= nil and (type(ev.raja) ~= "number" or ev.raja ~= ev.raja or ev.raja < 0 or ev.raja > 110) then v("katse.raja: luku 0…110 astetta") end
 		if ev.vartalo ~= nil and type(ev.vartalo) ~= "boolean" then v("katse.vartalo: true tai false") end
 		if type(ev.poosi) == "string" and ev.poosi ~= "pois" and not K.POOSIT[ev.poosi] then v("tuntematon poosi '" .. ev.poosi .. "'") end

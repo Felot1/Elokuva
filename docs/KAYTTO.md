@@ -3,6 +3,142 @@
 
 # Roblox Elokuva v4 – kohtaukset ja lavasteet
 
+## Tarinakerronta: puhuja, insertti, meemikasvot ja sivulliset (2026-10-13)
+
+**Toteutushaarassa `parannus/tarinakerronta`; odottaa omistajan Studio-testiä.**
+Näitä uusia avaimia käytetään **vain erikseen valituissa riveissä**.
+Vanhojen kohtauksien oletuksia ei ole muutettu. Tehtävän 30–60 sekunnin
+Shorts-esimerkit, MP3:n käsittely ja kuvallinen hyväksyntä:
+`docs/TARINAKERRONTA_TYONKULKU.md`; järjestyksellinen jatko:
+`docs/TARINAKERRONTA_JATKOSUUNNITELMA_20261013.md`.
+
+### 1. Puhujallinen MP3, Audacity ja Vegas-SRT
+
+```bash
+python3 tools/aanen_sanat.py testi.mp3 'KETTU: I was driving|NAINEN: He hit me' --audacity m.txt --srt m.srt
+python3 tools/aanen_sanat.py testi.mp3 'KETTU: I was driving|NAINEN: He hit me' --json
+```
+
+Jos tekstin alussa on **isoin kirjaimin** `PUHUJA:` ennen repliikkiä,
+työkalu kirjoittaa Audacityn `alku<TAB>loppu<TAB>Puhuja|teksti` ja
+JSON-repliikille `puhuja`-kentän. Ilman etuliitettä puhujaa ei ole
+eikä nykyinen teksti-/label-työnkulku muutu. `--srt TIEDOSTO`
+tekee 2–3 sanan lohkot, joiden ajat jakautuvat **tasaisesti repliikin
+ajalle**, eivät todellisen sanan tarkkaan aloituskohtaan. Kuuntele ja
+tarkista automaattiset rajat Audacityssä ja Vegasissa.
+
+Roblox Editissä:
+
+```lua
+local merkit = T.tuoMerkit("0\t1.5\tKettu|I was driving\n1.5\t2.5\tNainen|He hit me")
+local runko = T.runko(merkit, {
+    hahmo = "Kettu", kertoja = "Kettu",
+    kohteet = { she = "Nainen", woman = "Nainen", cop = "Poliisi", dent = "Lommo" },
+})
+-- runko sisältää kamera-/suu-/ilmerivit MP3:n merkeissä.
+```
+
+`T.runko` ja `A.runko` valitsevat kameran kuvakohteen järjestyksessä:
+**merkin hahmopuhuja**, sitten **ensimmäisen kokonaisen asiasanan
+`opt.kohteet`-osuma**, lopuksi `opt.hahmo` (Kettu).
+Kohteet-taulukon avaimet kirjoitetaan pienillä kirjaimilla.
+Jos kohde on oikea BasePart/Model-esine, rungossa on `rajaus="insertti"`.
+Kertoja `opt.kertoja` on oletuksena Kettu; hänen puheeseensa ei
+lisätä suu-riviä, ellei `kertojaSuu=true`. Muut hahmot saavat
+`suu=loppu-alku`-rivin omana `@merkki`-ajanhetkenään.
+`opt.ilmeet=false` estää automaattiset ilmeet;
+Kirjaston `AJOITUSSANAT.ilmeet` tunnistaa:
+`angrily→raivo, angry→vihainen, confidently→omahyvainen,
+shocked→shokki, scared→pelko, laughed→naurava,
+confused→hammentynyt, smiled→virne`.
+`opt.kohteet` ja `puhuja` ovat opt-in: ilman niitä tulos on sama
+kuin aiemmassa versiossa. `opt.kameraliike=false` säilyttää vanhan
+kameran muodon. Äänien ElevenLabs-toteutuksen tekee käyttäjä omissa
+MP3-tiedostoissaan.
+
+### 2. Esineinsertti, kuvakohteet ja laaja lähikuva
+
+```lua
+{ t = 5.2, kamera = { kohde = "Lommo", rajaus = "insertti" }, kuvakohteet = { "Lommo" } },
+{ t = 6.5, kamera = { kohde = "Kettu", rajaus = "lahi", kulma = "laaja" } },
+```
+
+`kamera.kohde` ja `kuvakohteet` sallivat oikeat `BasePart`-
+sekä `Model`-kohteet; Modelin kuvakoko perustuu `GetBoundingBox`-
+mittoihin. `insertti` pyrkii näyttämään esineen noin **60 % kuvan
+9:16-leveydestä**, hieman yläviistosta ja kevyellä syväterävyydellä.
+Tuntematon nimi aiheuttaa `E.tarkista`-virheen eikä enää hiljaista
+väärää kamerakohdetta. Kuvatarkastus raportoi esineen nimellä,
+eikä väitä päähahmon puuttuvan silloin, kun kuvakohde on osa.
+`kulma="laaja"` on **uusi FOV 95° -hahmokuva**. Rajaus `lahi` tai
+`puoli` säilyy leveämmän FOV:n etäisyyttä muuttamalla, ja kamera
+on noin rinnan korkeudella. Molemmat ovat valinnaisia.
+
+### 3. Nimetyt meemikasvot, ilme ja punastuminen
+
+`Kirjasto.KASVOT = {}` on tarkoituksella tyhjä. **Omistaja täyttää
+vain omat, käyttöoikeudeltaan sopivat** asset-ID:t, esimerkiksi
+`KASVOT.shokki = 123` (123 on vain havainnollistava numero).
+Todellista ääni-/kuva-assetia ei tehdä siitä automaattisesti.
+
+```lua
+{ t = 8.0, hahmo = "Kettu", kasvot = "shokki" },
+{ t = 8.2, hahmo = "Nainen", ilme = "raivo", punastu = 1, kesto = 0.8 },
+{ t = 9.2, hahmo = "Nainen", punastu = false },
+```
+
+`kasvot="nimi"` hakee ID:n `KASVOT`-taulukosta,
+tuntematon nimi antaa `VIRHE`. Vanha numero- ja
+`rbxassetid://...`-arvo toimii ennallaan. `ilme="shokki"` vaihtaa
+klassisen (ei FaceControls-dynaamista) pään nimettyyn tarraan, jos
+`KASVOT.shokki` on asetettu; hahmon oma `ElokuvaIlmeet`-kartta
+toimii edelleen. `punastu=0..1` värjää pään hetkeksi kohti
+`Color3.fromRGB(255,70,60)`, `kesto` oletuksena 0.8 sekuntia,
+ja palauttaa alkuperäisen värin. `punastu=false` palauttaa heti.
+Kaikki poistetaan/palautetaan myös kohtauksen `palauta`-koukussa.
+
+### 4. Vakioroolit ja sivullisten reaktiot
+
+`Kirjasto.ROOLIT` saa `vastapuoli`, `poliisi`, `lapsi`,
+`sivullinen`, joiden vastaavat R15-pohjat pitää lisätä
+`ServerStorage.Hahmopohjat`-kansioon nimillä Vastapuoli,
+Poliisi, Lapsi ja Sivullinen. Puuttuvan pohjan virhe kertoo nimen
+ja täsmällisen sijoituspaikan. Älä arvaa hahmon asset-ID:tä.
+
+```lua
+-- Editissä: T.hahmoLavasteeseen("Nainen","vastapuoli")
+{ t = 12.0, sivulliset = { "S1", "S2" }, reagoi = "nauraa", kesto = 1.2 },
+{ t = 13.4, sivulliset = "Ryhma", reagoi = "kuvaa", kesto = 1 },
+```
+
+`sivulliset` hyväksyy hahmojen nimilistan tai Model/Folder-
+ryhmän, jonka lapset ovat oikeita hahmoja. `reagoi` on
+`nauraa|henkaisee|taputtaa|kuvaa`; jokainen viivästyy
+satunnaisesti **0–0.25 sekuntia** ja saa sopivan ilmeen sekä eleen.
+`kuvaa` käyttää puhelinta, jos sellainen on jo rekvisiittana;
+ilman puhelinta ei luoda näkymätöntä puhelinta.
+`siemen=42` voidaan antaa toistettavia reaktioita varten.
+`T.aanilista` ehdottaa vastaavasti `crowd laughing`,
+`audience gasp`, `crowd clapping` tai `phone camera shutter`.
+
+### 5. Teksti hahmon paidassa
+
+```lua
+{ t = 19.0, hahmo = "Lapsi", paita = "Sorry ladies I have too much aura", vari = "valkoinen", koko = 56 },
+{ t = 21.0, hahmo = "Lapsi", paita = false },
+```
+
+`paita` luo `UpperTorso`-/`Torso`-osan eteen `SurfaceGui`-
+tekstin, jonka `LightInfluence=0`, `PixelsPerStud=200` (yli
+vaaditun 150), oletusväri valkoinen ja `koko` on kirjasinkoon
+yläraja (8–200). `paita=false` poistaa tämän tekstin. Kohtauksen
+`palauta` myös poistaa sen. Tarkista tekstin luettavuus oikeasta
+9:16-Studio-kuvasta.
+
+**Demo:** `src/ReplicatedStorage/Kohtaukset/Demo_Elokuva4.luau` sisältää
+yhden esimerkkirivin jokaisesta uudesta kentästä. Vanhojen kohtauksien
+käyttö ilman näitä avaimia säilyy ennallaan.
+
 ## Kameramallit ja kuvarytmi (PR #23:n jatko; odottaa Studio-testiä)
 
 `kameramalli = "nimi"` on **kamerarivin ylätason avain**. Kirjasto avaa

@@ -3121,8 +3121,8 @@ function T.hahmoLavasteeseen(nimi,rooli,opt)
 		print("Ei muutoksia: "..ohje)
 		error(ohje)
 	end
-	local pohjat=assert(SS:FindFirstChild("Hahmopohjat"),"ServerStorage.Hahmopohjat puuttuu")
-	local pohja=assert(pohjat:FindFirstChild(spec.pohja),"Lisää valmis, puettu roolipohja ServerStorage.Hahmopohjat."..spec.pohja)
+		local pohjat=assert(SS:FindFirstChild("Hahmopohjat"),"ServerStorage.Hahmopohjat puuttuu; luo kansio ja tallenna sinne roolipohja "..spec.pohja)
+		local pohja=assert(pohjat:FindFirstChild(spec.pohja),"ServerStorage.Hahmopohjat."..spec.pohja.." puuttuu; lisää valmis, puettu R15-hahmopohja tähän sijaintiin")
 	local head=assert(pohja:FindFirstChild("Head"),"roolipohjalta puuttuu Head")
 	local fc=head:FindFirstChildOfClass("FaceControls")
 	assert(fc or spec.klassinen and pohja:FindFirstChild("ElokuvaIlmeet"),

@@ -785,7 +785,15 @@ K.AJOITUSSANAT = {
 	tunne = { "locked", "scared", "terrified", "afraid", "shocked", "panic", "cried", "angry", "happy", "pelko", "vihainen", "shokki" },
 	toiminta = { "ran", "run", "walk", "walked", "chased", "fell", "escaped", "opened", "jumped", "juoksi", "putosi", "avasi" },
 	kaanne = { "but", "suddenly", "actually", "until", "mutta", "yhtakkia", "kunnes" },
+	ilmeet = {
+		angrily = "raivo", angry = "vihainen", confidently = "omahyvainen", shocked = "shokki",
+		scared = "pelko", laughed = "naurava", confused = "hammentynyt", smiled = "virne",
+	},
 }
+
+-- Klassisten paiden ilmekuvien omat hyvaksytyt asset-ID:t lisataan tanne.
+-- Ei ladattuja kolmannen osapuolen tarroja tai oletus-ID:ita.
+K.KASVOT = {}
 
 -- Paketin dialogipaikan lattian keskipiste; nimet saavat paketin etuliitteen.
 K.LAVASTEPAKETIT = {
@@ -796,6 +804,8 @@ K.ROOLIT = {
 	paahenkilo={pohja="Kettu"}, kettu={pohja="Kettu"},
 	vartija={pohja="Vartija"}, opettaja={pohja="Opettaja"},
 	aiti={pohja="Aiti"}, johtaja={pohja="Johtaja",klassinen=true},
+	vastapuoli={pohja="Vastapuoli"}, poliisi={pohja="Poliisi"},
+	lapsi={pohja="Lapsi"}, sivullinen={pohja="Sivullinen"},
 }
 K.PERSOONAT = {
 	hermostunut={tahti=1.8,liike=1.4,katse=1.5},
@@ -825,6 +835,7 @@ K.AANIVIHJEET = {
 		raivo = "angry growl", naurava = "laugh track, kids laughing", irvistys = "awkward cringe sound", bruh = "bruh sound effect" },
 	ele = { lyo = "punch sound", lyo_sarja = "punch combo, fight sounds", potkaisee = "kick impact", taputtaa = "clapping", nauraa = "laughing sound",
 		itkee = "crying sound", kaatuu_taakse = "cartoon fall, thud", hyppii_ilosta = "boing, yay", paniikki = "panic scream, alarm", facepalm = "facepalm slap" },
+	sivulliset = { nauraa = "crowd laughing", henkaisee = "audience gasp", taputtaa = "crowd clapping", kuvaa = "phone camera shutter" },
 	efekti = { rajahdys = "explosion", salama = "thunder crack", savu = "poof", konfetti = "party popper", shokkiaalto = "shockwave boom",
 		valahdys = "camera flash", rewind = "rewind sound, vhs rewind", kyyneleet = "sad violin" },
 }

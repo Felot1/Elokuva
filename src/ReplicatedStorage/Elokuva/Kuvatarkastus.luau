@@ -82,8 +82,28 @@ end
 local function kohteet(ev)
 	local k = type(ev.kamera) == "table" and ev.kamera or {}
 	local nimet = ev.kuvakohteet or k.kohde or ev.seuraa or ev.kiertaa or ev.katso
-	local lista = nimet and C.hahmot(nimet) or {}
-	if #lista > 0 then viimeKohde=lista[1] return lista, false end
+	local lista = {}
+	for _, ehdokas in ipairs(nimet and C.hahmot(nimet) or {}) do
+		-- C.hahmo hyväksyy myös suoran Instance-viitteen. Rajataan
+		-- oikeisiin hahmoihin, jotta BasePart ei joudu Head-tarkastukseen.
+		if ehdokas:IsA("Model") and ehdokas:FindFirstChildOfClass("Humanoid") then
+			table.insert(lista, ehdokas)
+		end
+	end
+	local esineet = {}
+	-- Kuvakohteet voivat nyt olla myos yksittaisia todellisia BasePart/Model-
+	-- esineita. Ne eivat ole "puuttuvia paahahmoja" eika niille ole paata.
+	for _, nimi in ipairs(type(nimet) == "table" and nimet or (nimet ~= nil and { nimet } or {})) do
+		local osuma = C.etsiMika(nimi)
+		if typeof(osuma) == "Instance" and (osuma:IsA("BasePart") or osuma:IsA("Model"))
+			and not (osuma:IsA("Model") and osuma:FindFirstChildOfClass("Humanoid")) then
+			table.insert(esineet, osuma)
+		end
+	end
+	if #lista > 0 or #esineet > 0 then
+		if #lista > 0 then viimeKohde=lista[1] end
+		return lista, false, esineet
+	end
 	-- Suosi viimeisen 2 s aktiivista keskushahmoa. Varavalinnan havainnot ovat INFO-tasoa.
 	local ehdokkaat = {}
 	local fo = C.kansio("Hahmot")
@@ -112,13 +132,43 @@ local function kohteet(ev)
 		end
 	end
 	if viimeKohde then table.insert(lista,viimeKohde) end
-	return lista, true
+	return lista, true, esineet
+end
+
+local function esineenKehys(o)
+	if o:IsA("BasePart") then return o.CFrame, o.Size end
+	if o:IsA("Model") then
+		local ok, cf, koko = pcall(function() return o:GetBoundingBox() end)
+		if ok then return cf, koko end
+	end
+	return nil, nil
 end
 
 function M.tarkista(ev, alku)
 	alku = alku or (nykyinen and nykyinen.alku) or C.aika()
 	local rivit, nimet = {}, {}
-	local lista, arvio = kohteet(ev)
+	local lista, arvio, esineet = kohteet(ev)
+	for _, o in ipairs(esineet or {}) do
+		table.insert(nimet, o.Name)
+		local cf, koko = esineenKehys(o)
+		if not cf then
+			table.insert(rivit, o.Name .. ": esineella ei ole naytettavaa BasePart-kehysta")
+		else
+			local sisalla, nahty = true, false
+			for _, sx in ipairs({ -0.5, 0.5 }) do
+				for _, sy in ipairs({ -0.5, 0.5 }) do
+					for _, sz in ipairs({ -0.5, 0.5 }) do
+						local p = cf * Vector3.new(sx*koko.X, sy*koko.Y, sz*koko.Z)
+						local nx, ny = M.projisoi(p, C.cam.CFrame, C.cam.FieldOfView)
+						if nx and math.abs(nx) <= 1 and math.abs(ny) <= 1 then nahty = true end
+						if not nx or math.abs(nx) > 1 or math.abs(ny) > 1 then sisalla = false end
+					end
+				end
+			end
+			if not nahty then table.insert(rivit, o.Name .. ": esine ei nay 9:16-kuvassa")
+			elseif not sisalla then table.insert(rivit, o.Name .. ": esine rajautuu osittain 9:16-kuvan ulkopuolelle") end
+		end
+	end
 	for _, m in ipairs(lista) do
 		table.insert(nimet,m.Name)
 		local head = m:FindFirstChild("Head")
@@ -145,7 +195,7 @@ function M.tarkista(ev, alku)
 			table.insert(rivit,m.Name .. ": ilme ei näy, kasvot ovat poispäin kamerasta")
 		end
 	end
-	if #lista == 0 then table.insert(rivit,"päähahmoa ei voitu päätellä; anna kuvakohteet") end
+	if #lista == 0 and #(esineet or {}) == 0 then table.insert(rivit,"päähahmoa ei voitu päätellä; anna kuvakohteet") end
 	if arvio then for i,rivi in ipairs(rivit) do rivit[i]="INFO: "..rivi end end
 	return rivit, nimet, arvio
 end
@@ -161,7 +211,7 @@ local function julkaise(otos, lyhyt)
 	local rivi = ("| %d | %.2f | %.2f | %s | %s%s | %s |"):format(otos.n,otos.alku,C.aika(),nimi,
 		table.concat(nimet,", "),arvio and " (päätelty)" or "",huomio):gsub("[\r\n]"," ")
 	table.insert(raportti,rivi)
-	local txt = "# Kamerakuvaraportti\n\n| Kuva | Leikkaus | Tarkistus | Kamera | Hahmot | Tulos |\n|---|---|---|---|---|---|\n"
+	local txt = "# Kamerakuvaraportti\n\n| Kuva | Leikkaus | Tarkistus | Kamera | Hahmot/kohteet | Tulos |\n|---|---|---|---|---|---|\n"
 		.. table.concat(raportti,"\n")
 	workspace:SetAttribute("ElokuvaKuvaraportti",txt)
 	workspace:SetAttribute("ElokuvaKuvaNumero",otos.n)
@@ -199,7 +249,11 @@ function M.init(c)
 	C.tarkistaja(function(ev,v)
 		if ev.kuvakohteet ~= nil then
 			for _,nimi in ipairs(type(ev.kuvakohteet)=="table" and ev.kuvakohteet or {ev.kuvakohteet}) do
-				if not C.hahmo(nimi) then v("kuvakohteet: hahmoa '" .. tostring(nimi) .. "' ei löydy") end
+					local kohde = C.etsiMika(nimi)
+					if not (typeof(kohde) == "Instance"
+						and (kohde:IsA("BasePart") or kohde:IsA("Model"))) then
+						v("kuvakohteet: hahmoa tai osaa/mallia '" .. tostring(nimi) .. "' ei löydy")
+					end
 			end
 		end
 	end)

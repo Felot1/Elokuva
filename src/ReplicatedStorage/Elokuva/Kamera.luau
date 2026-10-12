@@ -22,6 +22,7 @@ local RAJAUS = {
 	lahi = { h = 0.36, w = 0.55, kohta = "paa", yla = 0.25, dof = 0.35 },
 	puoli = { h = 0.62, w = 0.75, kohta = "paa", yla = 0.3, dof = 0.22 },
 	amerikkalainen = { h = 0.85, w = 0.9, kohta = "paa", yla = 0.36, dof = 0.12 },
+	insertti = { h = 1.2, w = 1 / 0.6, kohta = "keski", dof = 0.16 },
 	koko = { h = 1.3, w = 1.1, kohta = "keski" },
 	laaja = { h = 2.6, w = 2.2, kohta = "keski" },
 	erlaaja = { h = 5.5, w = 4.5, kohta = "keski" },
@@ -30,6 +31,7 @@ local KULMAT = {
 	edesta = { 0, 3 }, takaa = { 180, 6 }, oikea = { 90, 3 }, vasen = { -90, 3 }, sivulta = { 90, 3 },
 	vino = { 35, 6 }, vino_oikea = { 35, 6 }, vino_vasen = { -35, 6 }, takavino = { 145, 8 }, takavino_vasen = { -145, 8 },
 	yla = { 0, 30 }, ylhaalta = { 0, 30 }, ala = { 0, -20 }, alhaalta = { 0, -20 }, lintu = { 0, 82 }, sammakko = { 0, -40 },
+	laaja = { 0, 0 },
 }
 local PISTEKORKEUS = { paa = 5.0, keski = 2.7 }
 
@@ -333,6 +335,15 @@ local function ankkuri(m, raj, frameH, paikat)
 	return Vector3.new(p.X, jalat + (p.Y-r.Position.Y) + h / 2, p.Z)
 end
 
+-- Esineen todellinen rajalaatikko, myös useasta osasta koostuvalla mallilla.
+-- Palautetaan mallin suunta, jotta insertti katsoo esinettä edestä.
+function M.esineMitat(o)
+	if typeof(o) ~= "Instance" then return nil end
+	if o:IsA("BasePart") then return o.CFrame, o.Size end
+	if o:IsA("Model") then return o:GetBoundingBox() end
+	return nil
+end
+
 -- spec: kohde (nimi tai lista = ryhmäkuva), rajaus, kulma, suunta (astetta, + = hahmon oikealle), korkeus (astetta), etaisyys,
 -- sommittelu ("vasen"/"oikea"). Palauttaa CFrame, päähahmo, rajaus, etäisyys kohteeseen.
 function M.laske(spec, paikat, sivuutetut)
@@ -409,22 +420,48 @@ function M.laske(spec, paikat, sivuutetut)
 		local p = C.paikka(o or kohde)
 		if not p then error("kamera: kohdetta '" .. tostring(kohde) .. "' ei löydy") end
 		lattiaKohta = p
-		h = 5.5
-		frameH = math.max(h * raj.h, 4 * raj.w / suhde) * (spec.vali or 1)
-		aim = p + Vector3.new(0, raj.kohta == "paa" and (PISTEKORKEUS.paa - frameH * (raj.yla or 0)) or PISTEKORKEUS.keski, 0)
-		local look = (typeof(o) == "Instance" and o:IsA("BasePart")) and o.CFrame.LookVector or Vector3.new(0, 0, -1)
+		local cf, koko = M.esineMitat(o)
+		if cf and spec.rajaus == "insertti" then
+			h = math.max(koko.Y, 0.1)
+			-- 9:16-insertissä esine vie noin 60 % kuvan leveydestä.
+			-- Myös korkea esine säilyy kokonaan kuvassa.
+			frameH = math.max(h * raj.h, koko.X * raj.w / suhde) * (spec.vali or 1)
+			aim = cf.Position
+			lattiaKohta = cf.Position
+			table.insert(ohita, o)
+		else
+			-- Pisteet ja muut vanhat kohdemuodot säilyttävät aikaisemman rajauksen.
+			h = 5.5
+			frameH = math.max(h * raj.h, 4 * raj.w / suhde) * (spec.vali or 1)
+			aim = p + Vector3.new(0, raj.kohta == "paa" and (PISTEKORKEUS.paa - frameH * (raj.yla or 0)) or PISTEKORKEUS.keski, 0)
+		end
+		local look = (cf and o:IsA("BasePart")) and cf.LookVector
+			or (cf and spec.rajaus == "insertti" and cf.LookVector) or Vector3.new(0, 0, -1)
 		eteen = Vector3.new(look.X, 0, look.Z)
 	end
+	if spec.kulma == "laaja" and m then
+		local vartalo = m:FindFirstChild("UpperTorso") or m:FindFirstChild("Torso")
+		if vartalo then
+			aim = Vector3.new(aim.X, Kehys.siirretty(C, m, vartalo.CFrame, paikat).Position.Y, aim.Z)
+		end
+	end
 	ohita = sivuutetut or ohita
+	if not m and not ryhma and spec.rajaus == "insertti" then
+		local o = C.etsiMika(kohde)
+		if M.esineMitat(o) and not table.find(ohita, o) then table.insert(ohita, o) end
+	end
 	local minY = M.lattiaraja(lattiaKohta, ohita)
 	aim = nostaLattialta(aim, minY)
 	if eteen.Magnitude < 0.01 then eteen = Vector3.new(0, 0, -1) end
 	eteen = eteen.Unit
 	local oikea = eteen:Cross(Vector3.yAxis)
 	local kulma = KULMAT[spec.kulma or (ryhma and "vino" or "edesta")] or KULMAT.edesta
+	if spec.rajaus == "insertti" and spec.kulma == nil then kulma = { 0, 12 } end
 	local yaw = math.rad(spec.suunta or kulma[1])
 	local pitch = math.rad(math.clamp(spec.korkeus or kulma[2], -85, 85))
-	local dist = spec.etaisyys or (frameH / 2) / math.tan(math.rad(S.fov) / 2)
+	-- Laaja-kulma levittää perspektiiviä samoilta kuvausetäisyyksiltä.
+	local fovEtays = spec.kulma == "laaja" and (S.laajaKulmaFov or S.fov) or S.fov
+	local dist = spec.etaisyys or (frameH / 2) / math.tan(math.rad(fovEtays) / 2)
 	-- ryhmäkuva pystykuvassa: leveä ryhmä kasvattaa kuva-alaa ja laskisi kameran vyötärön korkeudelle (pöytien sekaan).
 	-- Kamera nostetaan silmien korkeudelle ja se katsoo loivasti alas, ellei korkeutta ole annettu.
 	if ryhma and ylinPaa and ylinPaa > -math.huge and spec.korkeus == nil and spec.kulma == nil then
@@ -723,6 +760,11 @@ local function leikkaus(ev)
 	local k = ev.kamera
 	if type(k) == "table" then k = M.lahikuvaKehys(k) end
 	if type(k) == "table" and k.kehys then k = table.clone(k) end
+	-- Kulman väliaikainen FOV ei saa jäädä seuraavaan tavalliseen kuvaan.
+	local palautettavaLaaja = S.laajaKulmaFov
+	if palautettavaLaaja then
+		S.fov, S.laajaKulmaFov = palautettavaLaaja, nil
+	end
 	local oliLeikkaus = true
 	S.kohde, S.lahikuva = nil, false
 	S.fokus = nil
@@ -796,7 +838,8 @@ local function leikkaus(ev)
 				end
 				return viimeCF
 			end, liuku, tyyli, k.kehys and 0 or ((k.seuraa or ryhma) and (k.pehmeys or 7) or 0))
-			autoDof(m, m and raj.dof, ev)
+			local tarkennettava = m or (k.rajaus == "insertti" and C.etsiMika(k.kohde))
+			autoDof(tarkennettava, tarkennettava and raj.dof, ev)
 		end
 	elseif ev.katso then
 		oliLeikkaus = false
@@ -870,6 +913,11 @@ local function leikkaus(ev)
 		if S.vertigoFov then
 			if ev.ajo ~= nil then S.ajo = CFrame.new() end
 			S.fov, S.vertigoFov = S.vertigoFov, nil
+		end
+		if palautettavaLaaja then S.fov = palautettavaLaaja end
+		if type(k) == "table" and k.kulma == "laaja" then
+			S.laajaKulmaFov = S.fov
+			S.fov = 95
 		end
 	end
 	C.kameraVaihtui(ev._alkuperainen or ev) -- aikajanan rivin identiteetti säilyy aliasavaimissa
@@ -1070,7 +1118,8 @@ function M.automaattiReaktio(m)
 		for _, x in ipairs(lista) do
 			if not table.find(nimet, x.Name) then table.insert(nimet, x.Name) end
 		end
-		local ennen = { base = S.base, moodi = S.moodi, kohde = S.kohde, lahikuva = S.lahikuva, tarkennus = S.tarkennus, liike = S.liike, fokus = S.fokus }
+		local ennen = { base = S.base, moodi = S.moodi, kohde = S.kohde, lahikuva = S.lahikuva, tarkennus = S.tarkennus, liike = S.liike, fokus = S.fokus,
+			fov = S.fov, laajaKulmaFov = S.laajaKulmaFov }
 		local spec = #nimet == 1 and { kohde = nimet[1], rajaus = o.rajaus or "lahi", kulma = "vino" } or { kohde = nimet, rajaus = "puoli" }
 		leikkaus({ kamera = spec, zoomi = false })
 		local insertti = S.viimeLeikkaus
@@ -1081,6 +1130,7 @@ function M.automaattiReaktio(m)
 			peruTw("base")
 			S.base, S.moodi, S.kohde, S.lahikuva, S.tarkennus, S.liike = ennen.base, ennen.moodi, ennen.kohde, ennen.lahikuva, ennen.tarkennus, ennen.liike
 			S.fokus = ennen.fokus
+			S.fov, S.laajaKulmaFov = ennen.fov, ennen.laajaKulmaFov
 			if S.moodi then S.moodi.blend, S.moodi.eka = nil, true end
 			S.viimeLeikkaus = C.aika()
 		end)
@@ -1364,6 +1414,7 @@ function M.init(c)
 		S.whip = { yaw = 0, pitch = 0, roll = 0, zoom = 1 }
 		S.tarkennus = nil
 		S.vertigoFov = nil
+		S.laajaKulmaFov = nil
 		S.vertigo = nil
 		S.liike = nil
 		S.elo, S.otosKesto, S.uusiElo = nil, nil, nil

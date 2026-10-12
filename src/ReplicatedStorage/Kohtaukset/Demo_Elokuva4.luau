@@ -10,6 +10,25 @@
 -- T.rekvisiitta("puhelin",CFrame.new(0,1,0)); L:teksti(osa,"HELLO",{hehku=true})
 -- Testaus: T.testiajo("Demo_Elokuva4", {0.3, 3.3}); T.tormaysvahti("Demo_Elokuva4", 0, 4) clientissä.
 -- Runko: T.runko({{alku=0,loppu=2,teksti="Hello"}}, {yhdistaLyhyet=true})
+-- TARINAKERRONTA 2026-10-13 (opt-in; esimerkit ovat kommentteja, jotta vanha Demo toimii ilman ulkoisia assetteja):
+-- MP3: python3 tools/aanen_sanat.py testi.mp3 "KETTU: I was driving|NAINEN: He hit me" --audacity m.txt --srt m.srt
+-- Puhemerkki: T.tuoMerkit("0\t1\tKettu|I was driving\n1\t2\tNainen|He hit me") -- puhuja pysyy merkin kentassa.
+-- Aihekohteet: T.runko(T.tuoMerkit(...), {kohteet={she="Nainen",cop="Poliisi",dent="Lommo"},hahmo="Kettu",kertoja="Kettu",kertojaSuu=false,ilmeet=true}) -- Nainen puhuttaessa Nainen, Kettu kertojana ilman suu-rivia.
+-- { t=1, kamera={kohde="Lommo",rajaus="insertti"},kuvakohteet={"Lommo"} }, -- auton osan/Modelin lommo tayttaa n. 60% 9:16-leveydesta.
+-- { t=2, kamera={kohde="Max",rajaus="lahi",kulma="laaja"} }, -- 95 asteen FOV, suuressa kuvassa koko paa nakyy.
+-- Kirjasto.KASVOT.shokki=123 -- vain omistajan hyvaksytty ID; numero 123 on paikkamerkki.
+-- { t=3, hahmo="Max",kasvot="shokki" }, -- klassisen paan oma shokki-tarra.
+-- { t=3.1,hahmo="Max",ilme="shokki" }, -- vaihtaa myos nimetyn kasvotarran, kun klassinen paa ja ID olemassa.
+-- { t=3.2,hahmo="Max",punastu=1,kesto=0.8 }, -- punainen paa palaa takaisin, ilman muutosta muissa hahmoissa.
+-- { t=3.8,hahmo="Max",punastu=false }, -- palauttaa paan varin heti.
+-- T.hahmoLavasteeseen("Nainen","vastapuoli") -- pohja ServerStorage.Hahmopohjat.Vastapuoli.
+-- T.hahmoLavasteeseen("Poliisi","poliisi") -- pohja ServerStorage.Hahmopohjat.Poliisi.
+-- T.hahmoLavasteeseen("Lapsi","lapsi") -- pohja ServerStorage.Hahmopohjat.Lapsi.
+-- T.hahmoLavasteeseen("S1","sivullinen") -- pohja ServerStorage.Hahmopohjat.Sivullinen.
+-- { t=4,sivulliset={"S1","S2"},reagoi="nauraa",kesto=1.2,siemen=42 }, -- sivulliset nauravat pienella eri viiveella; Aanilista crowd laughing.
+-- { t=5,sivulliset="Ryhma",reagoi="kuvaa",kesto=1 }, -- Modelin lapsihahmot nostavat puhelimen, jos puhelin olemassa; Aanilista shutter.
+-- { t=6,hahmo="Lapsi",paita="Sorry ladies I have too much aura",vari="valkoinen",koko=56 }, -- tarkka teksti paidan etupuolella.
+-- { t=7,hahmo="Lapsi",paita=false }, -- paitateksti poistuu ja palautus toimii R-uudelleenkaynnistyksessa.
 -- Demo: Elokuva v4 -ominaisuudet (testikohtaus LastLoop-lavasteella). Toimii myös esimerkkinä uusista komennoista.
 local t = {}
 -- Liike-erä: {t=0,hahmo="Max",kavele="Alku",esteet=true,kadet="rauhallinen",askelNopeus=8},

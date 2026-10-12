@@ -1281,7 +1281,11 @@ local function kasvot(m, ev)
 	elseif not kasvoAlku[dec] then
 		kasvoAlku[dec] = { tekstuuri = dec.Texture }
 	end
-	dec.Texture = tonumber(ev.kasvot) and ("rbxassetid://" .. ev.kasvot) or tostring(ev.kasvot)
+	local arvo = ev.kasvot
+	if type(arvo) == "string" and arvo:match("^[%a_][%w_]*$") then
+		arvo = C.K.KASVOT[arvo] or error("kasvot: tuntematon nimi '" .. arvo .. "' (lisaa oma asset-ID Kirjasto.KASVOT-taulukkoon)")
+	end
+	dec.Texture = tonumber(arvo) and ("rbxassetid://" .. tostring(arvo)) or tostring(arvo)
 end
 
 ---------------------------------------------------------------- joukot
@@ -1346,6 +1350,91 @@ local function joukko(ev)
 	end
 	pohja.Archivable = vanha
 	if ev.piilotapohja then nakyvyys(pohja, 1) end
+end
+
+---------------------------------------------------------------- sivullisten reaktiot
+local SIVULLISREAKTIOT = {
+	nauraa = { ele = "nauraa", ilme = "naurava", emoji = "🤣" },
+	henkaisee = { ele = "henkaisee", ilme = "shokki", emoji = "😱" },
+	taputtaa = { ele = "taputtaa", ilme = "hymy", emoji = "👏" },
+	kuvaa = { ele = "selfie", ilme = "keskittynyt", emoji = "📱" },
+}
+
+-- Ryhmaksi kelpaa nimilista, yksi hahmo tai hahmoja sisaltava Model/Folder.
+-- Hahmon kopiotkin loytyvat, kun ne on jo luotu joukko-toiminnolla.
+function M.haeSivulliset(arvo)
+	local tulos, nahty, puuttuvat = {}, {}, {}
+	local function poimi(o)
+		if typeof(o) ~= "Instance" then return false end
+		if o:IsA("Model") and C.juuri(o) then
+			if not nahty[o] then nahty[o] = true table.insert(tulos, o) end
+			return true
+		elseif o:IsA("Model") or o:IsA("Folder") then
+			local loytyi = false
+			for _, lapsi in ipairs(o:GetChildren()) do if poimi(lapsi) then loytyi = true end end
+			return loytyi
+		end
+		return false
+	end
+	local function lisaa(kohde)
+		local loytyi = false
+		if type(kohde) == "string" then
+			for _, m in ipairs(C.hahmot(kohde)) do if poimi(m) then loytyi = true end end
+			if not loytyi then loytyi = poimi(C.etsiMika(kohde)) end
+		else
+			loytyi = poimi(kohde)
+		end
+		if not loytyi then table.insert(puuttuvat, tostring(kohde)) end
+	end
+	if typeof(arvo) == "Instance" then
+		lisaa(arvo)
+	elseif type(arvo) == "table" then
+		if #arvo == 0 then table.insert(puuttuvat, "tyhja lista") end
+		for _, kohde in ipairs(arvo) do lisaa(kohde) end
+	else
+		lisaa(arvo)
+	end
+	return tulos, puuttuvat
+end
+
+local function onPuhelin(m)
+	local function puhelin(o)
+		local nimi = o.Name:lower()
+		return nimi:find("puhelin", 1, true) or nimi:find("phone", 1, true) or nimi:find("kanny", 1, true)
+	end
+	for o, p in pairs(pitelyt) do
+		if p.m == m and o.Parent and puhelin(o) then return true end
+	end
+	for _, o in ipairs(m:GetDescendants()) do
+		if (o:IsA("Tool") or o:IsA("Accessory") or o:IsA("BasePart")) and puhelin(o) then return true end
+	end
+	return false
+end
+
+function M.sivulliset(ev, id)
+	local spec = SIVULLISREAKTIOT[ev.reagoi]
+	if not spec then error("sivulliset: reagoi on nauraa, henkaisee, taputtaa tai kuvaa") end
+	local hahmot, puuttuvat = M.haeSivulliset(ev.sivulliset)
+	if #puuttuvat > 0 then error("sivulliset: hahmo tai ryhma puuttuu: " .. table.concat(puuttuvat, ", ")) end
+	local kesto = ev.kesto or 1.2
+	local rnd = ev.siemen and Random.new(ev.siemen) or Random.new()
+	for _, m in ipairs(hahmot) do
+		local viive = rnd:NextNumber(0, 0.25)
+		C.viive(viive, function()
+			if id ~= C.ajoId or not m.Parent then return end
+			local kuvaa = ev.reagoi == "kuvaa"
+			local puhelin = kuvaa and onPuhelin(m)
+			if C.Ilmaisu then
+				C.Ilmaisu.ilme(m, spec.ilme, 0.2)
+				if not kuvaa or puhelin then C.Ilmaisu.ele(m, spec.ele, { kesto = kesto }) end
+			end
+			if C.Ruutu then
+				-- Kamera=false estaa yksittaisen sivullisen automaattisen reaktiokatkaisun.
+				C.Ruutu.reaktio(m, { reaktio = kuvaa and not puhelin and "👀" or spec.emoji,
+					kesto = kesto, kamera = false }, false)
+			end
+		end)
+	end
 end
 
 ---------------------------------------------------------------- init
@@ -1712,8 +1801,22 @@ function M.init(c)
 	C.rekisteroiHahmo("muunnu", function(m, ev) muunnu(m, ev) end)
 	C.rekisteroiHahmo("kasvot", function(m, ev) kasvot(m, ev) end)
 	C.rekisteroi("joukko", joukko)
+	C.parametrit({ "reagoi" })
+	C.rekisteroi("sivulliset", function(ev, id) M.sivulliset(ev, id) end)
 
 	C.tarkistaja(function(ev, v)
+		if type(ev.kasvot) == "string" and ev.kasvot:match("^[%a_][%w_]*$")
+			and not C.K.KASVOT[ev.kasvot] then
+			v("kasvot: tuntematon nimi '" .. ev.kasvot .. "' (lisaa oma asset-ID Kirjasto.KASVOT-taulukkoon)")
+		end
+		if ev.sivulliset ~= nil then
+			if not SIVULLISREAKTIOT[ev.reagoi] then v("sivulliset: reagoi on nauraa, henkaisee, taputtaa tai kuvaa") end
+			if ev.kesto ~= nil and (type(ev.kesto) ~= "number" or ev.kesto <= 0 or ev.kesto == math.huge) then
+				v("sivulliset: kesto on positiivinen sekuntimaara")
+			end
+			local _, puuttuvat = M.haeSivulliset(ev.sivulliset)
+			if #puuttuvat > 0 then v("sivulliset: hahmo tai ryhma puuttuu: " .. table.concat(puuttuvat, ", ")) end
+		end
 		if ev.kyydissa ~= nil and ev.kyydissa ~= false then
 			local o = type(ev.kyydissa) == "string" and C.etsiOsa(ev.kyydissa)
 			if not o or not o:IsA("PVInstance") then v("kyydissa: anna mallin tai osan polku") end
